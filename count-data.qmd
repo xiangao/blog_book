@@ -61,7 +61,6 @@ A hurdle model models the zero's and other values separately; that is, the zero'
 library(MASS)
 library(pscl)
 library(parallel)
-set.seed(666)
 
 gen.sim <- function(df) {
   nobs <- df["nobs"]; th <- df["th"]
@@ -95,7 +94,9 @@ data.grid <- expand.grid(
   th   = seq(-4, 4, 2)
 )
 
-cl      <- makeCluster(detectCores() - 1)
+workers <- 6L
+cl <- makeCluster(workers)
+clusterSetRNGStream(cl, 666)
 clusterEvalQ(cl, { library(MASS); library(pscl) })
 clusterExport(cl, "gen.sim")
 results <- parApply(cl, data.grid, 1, gen.sim)
@@ -110,7 +111,7 @@ Count data models can be used even if data is not "counts"; for example, some no
 
 We simulate 100 times with $\theta$ ranging from -4 to 4, lower number means higher percentage of zeros; number of observations from $e^4$ to $e^9$ (roughly from 50 to 8000).
 
-Since there are many simulations, we use base R's `parallel` library to speed things up.
+We use six socket workers with reproducible random streams. Keep the worker count and the static task allocation in `parApply` fixed to reproduce the draws.
 
 For raw code, please visit [case1: poisson](https://github.com/xiangao/poisson) and [case2: normal](https://github.com/xiangao/poisson2). The code above updates the original `snowfall`-based version to use base R `parallel`.
 

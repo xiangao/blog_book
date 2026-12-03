@@ -32,16 +32,11 @@ N0       = length(ctrl_idx)
 T0       = findfirst(==(1989), years) - 1   # 19 pre-treatment years
 california = vec(Y[N0 + 1, :])
 
-# Helper: build counterfactual path from donor weights + level intercept
-# (so pre-period matches California's mean when intercept=true)
-function cfact_path(Y, N0, T0, omega; intercept=true)
+# Shift the weighted donor path by the fitted pre-treatment gap.
+function adjusted_path(Y, N0, T0, omega, lambda)
     path = vec(omega' * Y[1:N0, :])
-    if intercept
-        ca_pre_mean  = mean(Y[N0 + 1, 1:T0])
-        ctrl_pre_mean = mean(path[1:T0])
-        path .+= (ca_pre_mean - ctrl_pre_mean)
-    end
-    return path
+    gap = Y[N0 + 1, 1:T0] .- path[1:T0]
+    path .+ sum(lambda .* gap)
 end
 
 # ── Four estimators ───────────────────────────────────────────────────────────
@@ -49,9 +44,9 @@ tau_did  = did_estimate(Y, N0, T0)
 tau_sdid = synthdid_estimate(Y, N0, T0)
 tau_sc   = sc_estimate(Y, N0, T0)
 
-cfact_did  = cfact_path(Y, N0, T0, tau_did.weights.omega;  intercept=true)
-cfact_sdid = cfact_path(Y, N0, T0, tau_sdid.weights.omega; intercept=true)
-cfact_sc   = cfact_path(Y, N0, T0, tau_sc.weights.omega;   intercept=false)  # SC: no intercept
+cfact_did  = adjusted_path(Y, N0, T0, tau_did.weights.omega, fill(1 / T0, T0))
+cfact_sdid = adjusted_path(Y, N0, T0, tau_sdid.weights.omega, tau_sdid.weights.lambda)
+cfact_sc   = vec(tau_sc.weights.omega' * Y[1:N0, :])
 
 # TASC: treated row first
 Y_tasc = vcat(Y[(N0+1):end, :], Y[1:N0, :])
@@ -65,6 +60,7 @@ tasc_upper = cfact_tasc .+ 1.96 .* tasc_se
 # ── ATTs ─────────────────────────────────────────────────────────────────────
 att(ca, cf, T0) = mean(ca[(T0+1):end] .- cf[(T0+1):end])
 println("DiD  ATT: $(round(att(california, cfact_did,  T0), digits=2))")
+@assert isapprox(att(california, cfact_sdid, T0), tau_sdid.estimate; atol=1e-8)
 println("SDiD ATT: $(round(att(california, cfact_sdid, T0), digits=2))")
 println("SC   ATT: $(round(att(california, cfact_sc,   T0), digits=2))")
 println("TASC ATT: $(round(att(california, cfact_tasc, T0), digits=2))")
