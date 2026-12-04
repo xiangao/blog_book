@@ -165,27 +165,27 @@ panelview(Y ~ D, data = simdata,  index = c("id","time"), pre.post = TRUE)
 panelview(Y ~ D, data = simdata,  index = c("id","time"), type = "outcome")
 set.seed(2017)  # cross-validation and the parametric bootstrap are random
 system.time(
-    out <- gsynth(Y ~ D + X1 + X2, data = simdata, index = c("id","time"), force = "two-way", CV = TRUE, r = c(0, 5), se = TRUE, inference = "parametric", nboots = 100, parallel = FALSE)
+    out_serial <- gsynth(Y ~ D + X1 + X2, data = simdata, index = c("id","time"), force = "two-way", CV = TRUE, r = c(0, 5), se = TRUE, inference = "parametric", nboots = 100, parallel = FALSE)
 )
 
-print(out)
-out$est.att
-out$est.avg
-out$est.beta
+print(out_serial)
+out_serial$est.att
+out_serial$est.avg
+out_serial$est.beta
 
 set.seed(2017)
 system.time(
-out <- gsynth(Y ~ D + X1 + X2, data = simdata, index = c("id","time"),
+out_parallel <- gsynth(Y ~ D + X1 + X2, data = simdata, index = c("id","time"),
     force = "two-way", CV = TRUE, r = c(0, 5), se = TRUE,
-    inference = "parametric", nboots = 100, parallel = TRUE, cores = 4)
+    inference = "parametric", nboots = 100, parallel = TRUE, cores = 4, seed = 2017)
 )
 
 
 # cumuEff was removed in newer gsynth versions (now a wrapper for fect)
-# cumu1 <- cumuEff(out, cumu = TRUE, id = NULL, period = c(0,5))
+# cumu1 <- cumuEff(out_parallel, cumu = TRUE, id = NULL, period = c(0,5))
 # cumu1$est.catt
 
-plot(out)
+plot(out_parallel)
 
 ```
 
@@ -193,8 +193,8 @@ plot(out)
 30 periods, with treatment starting in period 21 for the treated group, an
 interactive fixed-effect structure, and two covariates.
 
-The estimated average ATT is 5.084 with a bootstrap standard error of 0.319 and a
-95% interval of $[4.460, 5.709]$. The covariate coefficients come out at 1.454 for
+The serial fit gives an average ATT of 5.084 with a bootstrap standard error of 0.319 and a
+95% interval of $[4.460, 5.709]$. The plot uses the parallel fit. Its point estimate is also 5.084 and its bootstrap standard error in this run is `r sprintf("%.3f", out_parallel$est.avg[1, "S.E."])`. We pass the seed to the parallel fit so the workers use reproducible random-number streams. Its bootstrap draws can still differ from those in the serial run. The covariate coefficients come out at 1.454 for
 `X1` and 3.507 for `X2`. The period-by-period table is the part worth reading,
 because it includes the pre-treatment periods: those run from $-19$ to $-1$ and
 should be centred on zero if the interactive fixed-effect model has absorbed the
