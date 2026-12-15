@@ -6,7 +6,7 @@ date: "2019-01-25"
 
 ## Marginal effects in a linear model
 
-Stata's `margins` command computes predicted means and marginal effects, but care is needed when fixed effects are present. In a linear model the issue is benign: demeaning and dummy-variable approaches return the same coefficients and the same marginal effects.
+Stata's `margins` command computes predicted means and marginal effects, but care is needed when fixed effects are present. In a linear model, demeaning and unit dummies give the same identified slopes on the same rows. We form the interaction before demeaning. The intercept depends on the normalization.
 
 We check that on the `auto` data, treating the 5-category repair record `rep78`
 as the panel identifier and regressing `price` on `mpg` interacted with `trunk`
@@ -30,16 +30,16 @@ margins , dydx(mpg)
 
 ```
 
-The two agree exactly. Both give $-98.12003$ on `mpg`, 295.0544 on `trunk` and
+The two fits agree on the slopes. Both give $-98.12003$ on `mpg`, 295.0544 on `trunk` and
 $-12.23318$ on the interaction, and both average marginal effects are
-$-268.4981$ with a standard error of 74.12513. The only difference is that
-`xtreg` reports a $z$ statistic and `reg` a $t$, so the confidence intervals
-differ in the fourth digit. Nothing here needs care.
+$-268.4981$ with a standard error of 74.12513. The `xtreg` margin uses a
+$z$ reference and gives a 95% interval of $[-413.78,-123.22]$. The `reg`
+margin uses a $t$ reference and gives $[-416.72,-120.28]$.
 
 ## Marginal effects in a non-linear model
 
-In a nonlinear model the two approaches diverge. We now need a genuine panel and
-a count outcome, so we simulate one: 250 observations, 50 units observed over 5
+For a nonlinear model we must specify what we want to predict. We simulate a
+count outcome in a panel of 250 observations, 50 units observed over 5
 periods. Within each unit, $\text{mpg} \sim N(20, 4^2)$ and
 $\text{trunk} \sim N(15, 3^2)$ vary period to period, while the unit effect
 $\alpha_i \sim N(0,1)$ is drawn once and held fixed. The conditional mean is
@@ -73,22 +73,19 @@ margins , dydx(mpg)
 
 ```
 
-(We use a simulated count outcome `accidents` and a proper panel with 50 units of 5 periods each, rather than `auto`'s continuous `price` and its 5-category `rep78` — a true panel needs many units, and a fixed-effect count model needs an actual count dependent variable.)
+Both Poisson fits give 0.0487946 on `mpg`, with standard errors of 0.0090524 and 0.0090525.
+For conditionally independent Poisson draws in a unit with a positive total count, maximizing over its intercept gives the
+conditional Poisson log likelihood up to a term independent of the slopes.
+The two methods therefore give the same slope estimates whenever the common optimum is unique.
 
-In this example, "xtpoisson, fe" and "poisson ... i.id" return the
-same coefficients (both give `mpg` = .0487946 with a standard error of .0090524).  Fixed effect Poisson model (sometimes called
-conditional fixed effect Poisson) is the same model as a Poisson
-model with dummies, just like a linear model (OLS with dummies is the
-same as fixed effect OLS). Poisson model and OLS are unique in this
-sense that there is no "incidental parameter" problem.
-
-Both recover the truth: 0.0488 against a true 0.05 for `mpg`, and $-0.0316$
+The estimates are close to the generating values. We get 0.0488 against a true 0.05 for `mpg`, and $-0.0316$
 against $-0.03$ for `trunk`. Note the sample sizes differ, 245 against 250 —
-`xtpoisson, fe` drops the one group whose outcome is zero in every period,
-because such a group contributes nothing to the conditional likelihood. It
-changes neither coefficient here.
+`xtpoisson, fe` drops the one group whose outcome is zero in every period.
+Its conditional likelihood contributes no slope information. In a dummy
+regression the intercept for this group tends to minus infinity. Its limiting
+fitted count is zero. Including these rows in an average changes the denominator.
 
-The `margins` calls return different marginal effects even though the models are the same, and the spread is not small:
+We can use these slopes to differentiate either a linear index or a predicted count.
 
 | call | AME of `mpg` | std. err. |
 |---|---|---|
@@ -96,30 +93,25 @@ The `margins` calls return different marginal effects even though the models are
 | `margins, dydx(mpg) predict(nu0)` | 0.0850 | 0.0341 |
 | `margins, dydx(mpg)` after `poisson ... i.id` | 0.2239 | 0.0421 |
 
-Three answers from one coefficient, the largest 4.6 times the smallest. In the conditional fixed-effect Poisson the fixed effects are conditioned out — they are not estimated. The first row is not really a marginal effect at all. After `xtpoisson, fe`, `margins` defaults to the linear prediction `xb` (the output says `Expression: Linear prediction`), so it returns $\partial(X\beta)/\partial x = \beta$, the coefficient itself. After `poisson`, the default is the expected count. `margins, predict(nu0)` sets the fixed effect to zero, which is arbitrary, and note that the conditional model has no intercept either — it was swept out with the $\alpha_i$. So `nu0` exponentiates $X\beta$ alone, giving a baseline count no unit in the data actually has. The Poisson with dummies estimates the fixed effects, so `margins` uses actual estimates and gets the largest value.
+The first row differentiates `xb`, the linear index. Its slope is just $\beta$. The other rows differentiate counts. For those rows $\partial\lambda/\partial x=\beta\lambda$. The `nu0` option exponentiates $X\beta$ with no intercept or unit effect. With unit dummies we use the fitted unit effects. Dividing these two slopes by 0.0487946 gives average predicted counts of 1.74 and 4.59.
 
-The arithmetic is easy to follow, since for a Poisson $\partial\lambda/\partial x = \beta\lambda$ and therefore every one of these AMEs is $\beta$ times an average $\lambda$. Divide each row by 0.0488 and the implied baselines are 1.00, 1.74 and 4.59; the 1.00 only restates that the first row is $\beta$. The last matches $E[\lambda] = e^{1.05}E[e^{\alpha}] = 4.71$ from the DGP; the middle matches $E[e^{X\beta}]$ without intercept or fixed effect, $E[e^{0.05\,\text{mpg} - 0.03\,\text{trunk}}] = e^{0.55 + (0.05^2 \cdot 16 + 0.03^2 \cdot 9)/2} = 1.78$ from the DGP. The three rows differ only in what they assume about $\alpha_i$, and none of them is a modelling subtlety — it is a choice of baseline. The third is the defensible one, but for the conditional model the safest route is to report the original coefficients and avoid `margins` for marginal effects entirely.
+The two covariates contribute variance $v=0.05^2(16)+0.03^2(9)=0.0481$ to the index. Under the independent normal draws, $E[\exp(X\beta)]=\exp(0.55+v/2)=1.775$. Including the intercept and unit heterogeneity gives $E[\lambda]=\exp(1.05+(1+v)/2)=4.826$. Averaging over the unit effects at the mean covariates gives 4.711.
 
-The conditional logit is worse. The fixed effects are not estimated, and unlike Poisson there is an incidental-parameter problem, so logit with dummies is inconsistent unless the panel is deep (roughly 20+ observations per unit). With conditional logit the predicted probability depends on the unestimated $\alpha_i$; `margins` after `clogit` or `xtlogit, fe` offers options like `pu0` (set all fixed effects to zero), but none is defensible.
+For a fixed estimation sample, each fitted Poisson unit total equals its observed total, using the limiting fit for any all-zero group. Thus the average count slope here is the slope coefficient times the sample mean count. This identity concerns the sample average. It does not give an absolute prediction for a new unit.
+
+In logit with unit dummies, incidental-parameter bias can persist when the number of units grows at fixed panel length. There is no universal threshold. For example, take ten independent trials at $x=1$ and ten at $x=-1$, with true intercept zero and slope 0.5. Summing the profiled score over the two binomial counts gives a population root of 0.5274.
 
 In a fixed effect logit model,
 
-$$ log(P(y=1)/(1-P(y=1))) = \alpha_i +  \beta_1 x_1 + \beta_2 x_2 + \beta_{12} x_1*x_2 $$ {#eq-marginal-effects-fe-1}
+$$ \log(P(y=1)/(1-P(y=1))) = \alpha_i +  \beta_1 x_1 + \beta_2 x_2 + \beta_{12} x_1*x_2 $$ {#eq-marginal-effects-fe-1}
 
-Here $\alpha_i$ is the unit fixed effect. Therefore
+Here $\alpha_i$ is the unit fixed effect. Write $F$ for the logistic distribution function. Then
 
 $$ P(y=1) = F(\alpha_i +  \beta_1 x_1 + \beta_2 x_2 + \beta_{12} x_1*x_2) $$ {#eq-marginal-effects-fe-2}
 
-Without estimating $\alpha_i$ there is no way to predict $P$ in a meaningful way. But the log-odds are linear in the covariates, and the marginal effect of $x_1$ or $x_2$ on the log-odds does not involve $\alpha_i$. So `margins` with the `predict(xb)` option — marginal effects on the log-odds scale — is interpretable.  Note that `xb` here
-is $X_{it}\beta$ only — the individual fixed effect $\alpha_i$ is not
-estimated in conditional logit and so is not part of the prediction.
-The logged-odds *effect* of a covariate ($\partial(X\beta)/\partial x$)
-therefore matches the original coefficient exactly and does not depend
-on $\alpha_i$, but `xb` itself is a log-odds relative to each
-individual's (unidentified) baseline, not the individual's absolute
-log-odds. This lets you make linear extrapolations of relative
-log-odds across values of the covariates, but not of absolute
-predicted probabilities, since those would require $\alpha_i$.
+With conditionally independent outcomes we can condition on each unit's total successes. All allocations with that total share the same intercept factor, which cancels. We can predict how those successes are distributed over the dates. To predict the unconditional probability of success on a given date we need a value or distribution for the unit effect.
+
+The `predict(xb)` option gives $X_{it}\beta$. Its slope in $x_1$ is $\beta_1+\beta_{12}x_2$. The unit intercept drops out of this derivative.
 
 ```{r}
 #| label: stata-chunk3
@@ -139,16 +131,10 @@ graph export "marginsplot-clogit.svg", as(svg) replace
 
 
 
-This fits a conditional logit of union status on age, south, and their interaction, on 12,035 person-years from the `union` panel. The age coefficient is 0.0097 with a standard error of 0.0050, and the south indicator is $-1.382$ with a standard error of 0.277. `margins` with `predict(xb)` then returns fitted indices at six ages crossed with south — twelve combinations — but not predicted probabilities, since those require $\alpha_i$.
+This conditional logit uses 12,035 person-years from the `union` panel. The age slope on the log-odds scale is 0.0097 outside the South and $0.0097+0.0209=0.0306$ in the South. The south coefficient of $-1.382$ refers to age zero. The twelve `predict(xb)` margins report fitted indices at six ages for the two regions.
 
-Read the vertical axis of that plot as a *relative* scale.  Because $\alpha_i$ is
-not estimated, `xb` is each individual's log-odds measured from an unidentified
-baseline, so the level of any single point is arbitrary; what is interpretable is
-how the curves move across age and how far apart the south and non-south curves
-sit.  Differences within the plot are the estimable quantities, not heights.
+The plot holds the averaging sample fixed. At age $x$, the South contrast on the log-odds scale is $-1.3822+0.02090x$. It changes from $-1.069$ at age 15 to $-0.546$ at age 40. The plotted heights omit each person's intercept.
 
 ## Summary
 
-In a linear model, within-demeaning and unit dummies give the same coefficients and the same marginal effects, so fixed effects need no special care. In nonlinear models they diverge. Fixed-effects Poisson and Poisson with dummies give identical coefficients, because Poisson has no incidental-parameters problem. But the conditional model does not estimate the unit effects, so `margins` after it effectively sets the unit effect to zero. Since a Poisson marginal effect is the coefficient times an average predicted mean, the three `margins` calls give three different answers.
-
-In the simulated panel both fits recover the true coefficient, 0.0488 against 0.05. The average marginal effects of the same coefficient are 0.0488, 0.0850 and 0.2239, depending on the baseline each prediction assumes. Conditional logit is worse, since the unit effects are not estimated and dummies would be inconsistent in short panels. Only effects on the log-odds, read relative to each unit's unknown baseline, are meaningful there.
+Linear fixed effects and unit dummies give the same identified slopes on the same data. The two Poisson fits also agree on the slopes. We still need to specify the prediction. In the simulation the index slope is 0.0488. The count slopes are 0.0850 at the zero-effect reference and 0.2239 using the fitted unit effects. In conditional logit we can compare log-odds within a unit without knowing its intercept.

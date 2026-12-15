@@ -21,54 +21,42 @@ The natural objective function is a value function $V(\pi) = E[Y_i(\pi(X_i))]$, 
 $$
 V(\pi) = E[Y_i(\pi(X_i))] = E[Y_i(0)]  + E[\tau(X) \pi(X)]
 $$ {#eq-policytree-2}
-Since $\pi$ only enters through $E[\tau(X)\pi(X)]$, the maximizer is exactly
-$\pi(X) = 1\{\tau(X) > 0\}$ --- treat everyone with a positive effect.  A
-threshold $c \neq 0$ is not a free choice here: it appears once treatment is
-costly, where maximizing $E[(\tau(X) - c)\pi(X)]$ gives the rule
-$\tau(X) > c$ with $c$ the per-unit cost.  However, estimating $\tau(X)$ is different from maximizing $V$.
+With unrestricted binary decisions and a constant cost $c$, we maximize $E[(\tau(X)-c)\pi(X)]$. We treat where $\tau(X)>c$. Either action is optimal at equality. Set $c=0$ for @eq-policytree-2. The loss relative to this rule is
 
-First, we don't have the true $\tau$.  The loss function in estimating $\tau(X)$ is different from the loss function in maximizing $V$.  The loss function in estimating $\tau(X)$ is the squared error loss.  We'll see maximizing $V$ is a different problem.
+$$ E[|\tau(X)-c|\,1\{\pi(X)\ne\pi^*(X)\}]. $$
 
-Second, the $X$ we use to estimate $\tau$ is different from the ones we can use for policy.  For example, we have some variables used in CATE estimation that we cannot use for policy, like gender, or age, for discrimination reasons.  Or there are variables we have after the experiment that we cannot use for CATE estimation, but we'd like to use for policy learning.
+This weights a wrong decision by the net gain forgone. The covariates available when we assign treatment may be a subset of those used for adjustment. When only $Z$ is allowed at decision time, we treat where $E[Y(1)-Y(0)\mid Z]>c$. Either action is optimal at equality.
 
 ## IPW loss
 
 @kitagawa-tetenov-2018 proposed a loss function for policy learning.  The loss function is based on the inverse propensity weighting.
 
 $$
-\hat \pi = argmax \{ \hat V(\pi) : \pi \in \Pi \}
+\hat\pi\in\operatorname*{arg\,max}_{\pi\in\Pi}\widehat V(\pi)
 $$ {#eq-policytree-3}
 $$
  \hat V(\pi) = \frac{1}{n} \sum_{i=1}^n \frac{1({W_i=\pi(X_i)})} {P[W_i=\pi(X_i) | X_i]} Y_i
 $$ {#eq-policytree-4}
 
-This is to say when we have $W_i=\pi(X_i)$, we can use the outcome $Y_i$ to estimate the value function.  That is, when we have a policy, we then select the observations that matches that policy then weight the outcome by the inverse propensity score.  This is to adjust for the fact that there is selection bias for that policy.  Therefore we re-weight it by IPW.
-
-Obviously we don't have the true propensity score of  $W_i=\pi(X_i)$, so we need to estimate it.  We can estimate it by machine learning.
+For a fixed rule, consistency, conditional exchangeability and positive probability of its assigned actions identify the value in @eq-policytree-2. Each matching observation receives the inverse of its matching probability. We can use known assignment probabilities in a randomized experiment. Otherwise we generally estimate them.
 
 ## AIPW loss
 
-The IPW loss can be not robust to model misspecification. @athey-wager-2021-policy proposed a loss function that is robust to model misspecification.  The loss function is based on the doubly robust estimator, AIPW.
+We can estimate the reward for each action using an outcome regression and a propensity model [@athey-wager-2021-policy]. For a fixed rule and fixed nuisance functions, the expected augmented reward is correct under the identification assumptions if either model is correct. We need integrable scores and positive working probabilities for the assigned actions.
 
 $$
-\hat \pi = argmax \{ \hat V(\pi) : \pi \in \Pi \}
+\hat \pi \in \operatorname*{arg\,max}_{\pi\in\Pi}\widehat J(\pi)
 $$ {#eq-policytree-5}
 $$
- \hat V(\pi) = \frac{1}{n} \sum_{i=1}^n (2\pi(X_i)-1) \hat \Gamma_i
+ \widehat J(\pi)=\frac1n\sum_{i=1}^n(2\pi(X_i)-1)\hat\Gamma_i
 $$ {#eq-policytree-6}
 $$
- \Gamma_i = \hat \mu(1)(X_i) - \hat \mu(0)(X_i) + \frac{W_i}{\hat e(X_i)}(Y_i - \hat \mu(1) (X_i)) - \frac{1-W_i}{1-\hat e(X_i)}(Y_i - \hat \mu(0) (X_i))
+ \hat\Gamma_i=\hat\mu_1(X_i)-\hat\mu_0(X_i)+\frac{W_i}{\hat e(X_i)}(Y_i-\hat\mu_1(X_i))-\frac{1-W_i}{1-\hat e(X_i)}(Y_i-\hat\mu_0(X_i))
 $$ {#eq-policytree-7}
 
-Note the $\Gamma_i$ is the score from the AIPW estimator. It's basically the efficient influence function we learned from the nonparametric estimation of ATE.
+The score is the difference of augmented rewards $S_1-S_0$. Under overlap and square integrability, subtracting the ATE from the true score gives the influence function for the ATE in the nonparametric model. The estimated outcome value of a rule uses $S_0+\pi\hat\Gamma$. Equation @eq-policytree-6 equals twice that estimated value minus the average of $S_1+S_0$, which is constant across rules.
 
-One clarification about @eq-policytree-6, because the name is easy to over-read. With scalar doubly robust effect scores $\hat\Gamma_i$, that quantity is a *centered empirical welfare objective*, not an estimate of the outcome-level policy value $E[Y(\pi(X))]$. It has the same maximizer, up to an additive constant and a factor of two, which is all the optimization needs. An estimator of the value itself uses action-specific scores, or adds a control-outcome score to $\pi(X_i)\hat\Gamma_i$. So maximize @eq-policytree-6, but do not report its value as the welfare of the learned rule.
-
-We'd like to maximize this objective.
-
-The basic idea is for each policy, calculate the score from AIPW estimator.  Then calculate the value function.  Then search over the policy space for the policy that maximizes the value function.
-
-This is very computationally intensive task.  Right now seems it would work for "shallow" trees.  That is, we allow 2 or 3 levels of trees.  Otherwise, the search space could be too large to search.
+We calculate the two reward columns once and use them to search over shallow trees. Evaluating the chosen tree on its search sample can overstate its performance even when the inputs are out-of-bag predictions.
 
 ## Policytree
 
@@ -85,7 +73,7 @@ and the outcome is $Y = X_3 + W\tau(X) + N(0,1)$.
 Because $\tau(X) > 0$ exactly when $X_1 + X_2 < 0$, the optimal policy is the
 half-plane below the line $X_1 + X_2 = 0$ — which is the diagonal drawn on the
 last plot. Note that only $X_1$ and $X_2$ matter for the policy, $X_3$ matters
-only for selection, and $X_4$ through $X_{10}$ are pure noise.
+only for selection and baseline outcomes, and $X_4$ through $X_{10}$ are pure noise.
 
 ```{r}
 #| echo: true
@@ -104,11 +92,11 @@ tt <- 1 / (1 + exp((X[, 1] + X[, 2]) / 2)) - 0.5
 W <- rbinom(n, 1, ee)
 Y <- X[, 3] + W * tt + rnorm(n)
 
-cf <- causal_forest(X, Y, W)
+cf <- causal_forest(X, Y, W, num.threads = 4)
 
-plot(tt, predict(cf)$predictions)
+plot(tt, predict(cf, num.threads = 4)$predictions)
 
-dr <- double_robust_scores(cf)
+dr <- double_robust_scores(cf, num.threads = 4)
 tree <- policy_tree(X, dr, 2)
 tree
 pp <- predict(tree, X)
@@ -119,40 +107,17 @@ plot(X[, 1], X[, 2], col = pp)
 abline(0, -1, lwd = 4, col = 4)
 ```
 
-In the example, first "causal_forest" is used to estimate the CATE.  "double_robust_scores" is used to calculate the AIPW score.  Then "policy_tree" is used to estimate the policy tree. The level of tree is set to 2.
+The forest supplies out-of-bag predictions. `double_robust_scores` gives one column per action. `policy_tree` searches over depth-two rules. The returned actions 1 and 2 mean control and treatment, so the binary decision is `pp - 1`.
 
-Read the fitted tree against the truth rather than on its own terms. The optimal
-rule is a *diagonal* boundary, $X_1 + X_2 < 0$, and a depth-2 axis-aligned tree
-cannot represent it exactly. That is approximation error. It need not be large:
-a depth-2 tree that splits on $X_1$ and $X_2$ can follow the diagonal with a
-coarse staircase. Runs of this chunk often
-split instead on noise covariates such as $X_8$ and $X_{10}$. That is a different
-error, estimation error: the doubly robust scores are noisy, and searching over
-every covariate and threshold in one sample can pick splits that fit the noise.
-The last plot shows both: the coloured regions are rectangles, the true boundary is
-the drawn line, and the gap between them mixes the class's approximation error
-with the estimated rule's mistakes. Comparing the estimated rule with the best
-depth-2 tree in population would separate the two.
+A finite tree using one coordinate at a time cannot reproduce the entire diagonal. Beyond its last split on $X_1$, varying $X_1$ at fixed $X_2$ cannot change the action, yet we can still cross the diagonal. The boxplot compares true effects within the two recommendations on the search sample.
 
-The `boxplot(tt ~ pp)` is the honest summary: it shows the distribution of the
-*true* effect within each recommended action. A good rule puts most of the
-positive-$\tau$ mass in the "treat" box.
+With seed 31 the tree first splits on $X_1$. For $X_1\le -0.17968$ it treats when $X_8\le 1.04220$. For larger $X_1$ it treats when $X_2\le-1.20838$. We have rounded the cutoffs. The median true effect is 0.103 among those assigned treatment and −0.073 among those assigned control. The standard deviation of the true effect is 0.157. That of $X_3$ plus noise is 1.388.
 
-In this draw (seed 31) the tree splits first on $X_1$ at $-0.18$. Below it, it
-treats unless the noise covariate $X_8$ exceeds 1.04; above it, it treats only
-when $X_2 < -1.21$. That is a coarse staircase along the true boundary
-$X_1 + X_2 < 0$, plus one split on noise. The boxplot passes the check: the
-median true effect is about 0.10 among units the rule treats and about $-0.07$
-among those it does not, though both boxes contain units on the wrong side of
-zero. With another seed the splits, and how well the rule does, can change,
-because the signal is weak: the true effect has a standard deviation of about
-0.16, against $X_3$ plus noise with a standard deviation of about 1.4.
+The fitted tree maximizes the training objective. We can check this by searching the 9,990 possible root splits. In each child, sort the reward differences by each potential split variable. If the sum up to the cutoff is $A$ and the total in the child is $B$, the best gain over control is the largest of $0$, $A$, $B-A$ and $B$. The best training gain is 0.1697.
 
 ## Summary
 
-Policy learning chooses whom to treat so as to maximize the expected outcome. With no cost the best rule treats everyone with a positive conditional effect, and with a cost $c$ everyone whose effect exceeds $c$. Estimating the effects well is a different problem from choosing the rule, and the variables a policy may use can differ from those used to estimate effects. Kitagawa and Tetenov maximize an inverse-propensity-weighted estimate of the policy's value. Athey and Wager use doubly robust AIPW scores, and `policytree` searches over shallow trees with those scores.
-
-In the simulation the optimal rule is a diagonal boundary. A depth-2 tree can only make perpendicular cuts, so its splits often land on noise variables and say little about which variables matter. The useful check is the distribution of the true effect within each recommended action. The simulation sets seed 31. Splits can change with a different training sample. Estimate welfare on independent evaluation rows and compare the tree with the best attainable rule of the same depth.
+In this simulation we can evaluate a fixed rule by integrating $\tau(X)\pi(X)$ over new covariates. The learned tree gains 0.04588 over treating nobody. The unrestricted rule gains 0.06556. A depth-two comparison splits first at $X_1=0$ and treats below $X_2=0.79362$ in the left branch and below $X_2=-0.79362$ in the right branch. It gains 0.06006. We lose at least 0.01418 from the choice of tree within the class, up to rounding. At most 0.00550 of the gap comes from restricting the rule to a depth-two tree.
 
 ---
 

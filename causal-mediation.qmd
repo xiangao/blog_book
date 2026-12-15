@@ -16,17 +16,17 @@ $$ M = c A + \epsilon_2 $$ {#eq-causal-mediation-2}
 
 There are three main variables, A (treatment, or exposure), M (mediator) and Y (outcome). There are two pathways from A to Y, a direct effect, and an indirect effect through A -\> M -\> Y.
 
-The traditional approach is to model these two equations directly, and get the estimates of direct and indirect effects.
+For centered data, the two least-squares fits give a total slope of $a+bc$. A causal interpretation needs more. For instance, correlation between the two disturbances can leave the observed relationship unchanged while changing the separate path effects.
 
 ## Causal mediation analysis
 
 The traditional method is criticized for lack of causal interpretation. The causal mediation analysis makes assumptions up front. If those assumptions are met, then you have a causal interpretation.
 
-In a random experiment, usually A is randomly assigned, but M is not. If there is a confounder on the M to Y pathway, then we don't have a causal effect, or say we cannot estimate causal effect without confounder bias.
+In a random experiment, usually A is randomly assigned, but M is not. If we leave a common cause of M and Y unadjusted, randomization of A alone need not identify the mediator effect.
 
 Causal mediation analysis needs that too; it's not like if you use a causal mediation package then you get the causal effect.
 
-The other shortcoming of the traditional mediation method is that it assumes a homogeneous treatment indirect effect; that is, there is no $A$ - $M$ interaction. With causal mediation, this interaction can be allowed.
+The displayed outcome model omits an $A$ by $M$ interaction. We can include one. Then the outcome change from shifting the mediator can depend on the treatment level at which we evaluate it.
 
 ### Controlled direct effect
 
@@ -36,7 +36,7 @@ Controlled direct effect (CDE) is defined as $$ CDE(m) = E(Y(1,m)-Y(0,m)) $$ {#e
 
 #### Assumptions
 
-What are the assumptions for CDE to be identified (estimable)?
+For the controlled effect we assume consistency of the outcome under the observed joint treatment and mediator level. We also use the following conditions on the support of $W$.
 
 1.  Conditional treatment randomization. Suppose we observe confounders W, which can be a joint set of confounders for the A to Y pathway, or the M to Y pathway.
 
@@ -56,21 +56,21 @@ What are the assumptions for CDE to be identified (estimable)?
 
 3.  Positivity.
 
-    There are two positivity assumptions:
+    For each arm $a\in\{0,1\}$ and almost every $w$ in the target population, we require
 
     $$
-    P(A=a | W=w) > 0
-    $$ {#eq-causal-mediation-6} for all w.
+    P(A=a\mid W=w)>0.
+    $$ {#eq-causal-mediation-6}
 
-    This is the usual positivity assumption.
+    For a discrete mediator we also require positive probability at the chosen level $m$ in both arms at those same covariate values,
 
     $$
-    P(M=m | W=w, A=a) > 0
+    P(M=m\mid W=w,A=a)>0.
     $$ {#eq-causal-mediation-7}
 
-    for all w. This is the mediator positivity.
+    A continuously distributed mediator has zero probability at any single point. To identify a mean at a fixed dose we can, for example, require support in a neighborhood of $m$ in each arm and continuity of the conditional mean at $m$.
 
-If these assumptions can be met, then we can do causal mediation analysis. In reality, the ignorability assumptions are untestable. Positivity is not testable either, though it is partly diagnosable: estimated propensity distributions and observed cell counts reveal practical violations, and a fitted propensity close to zero or one in some region is a warning. What cannot be established from a finite sample is the population condition itself. Consistency is the third requirement, alongside exchangeability and positivity.
+With consistency, these conditions let us identify the controlled direct effect. We can inspect observed counts and fitted probabilities for sparse cells. A finite sample cannot establish population positivity or conditional exchangeability.
 
 #### Estimation
 
@@ -81,7 +81,9 @@ G-computation is to model the outcome equation:
 $$
 CDE_G(m) = E_W \bigl[ Q(1, m, W) - Q(0, m, W) \bigr],
 \qquad Q(a, m, w) = E[Y \mid A=a, M=m, W=w]
-$$ {#eq-causal-mediation-8} $$
+$$ {#eq-causal-mediation-8}
+
+$$
 CDE_G(m) = \sum_w \bigl[ Q(1, m, w) - Q(0, m, w) \bigr] P(W=w)
 $$ {#eq-causal-mediation-9}
 
@@ -90,7 +92,7 @@ regression on observed variables, and the outer expectation is over the covariat
 distribution. Both equations are the same statement, the second spelling out the
 outer expectation for discrete $W$.
 
-IPW is to model the treatment assignment equation and the mediator assignment equation:
+For a discrete mediator write $g_A(a\mid w)=P(A=a\mid W=w)$ and $g_m(m\mid a,w)=P(M=m\mid A=a,W=w)$. Inverse probability weighting uses their product.
 
 $$
 E[Y(a,m)] = E[{\frac{I(A=a, M=m)}{P(A=a, M=m | W)}} Y]
@@ -102,17 +104,30 @@ $$
 CDE_{ipw}(m) = E[{\frac{I(A=1,M=m)}{g_m(m|1,W)g_A(1|W)} - \frac{I(A=0,M=m)}{g_m(m|0,W)g_A(0|W)}} Y]
 $$ {#eq-causal-mediation-11}
 
-These indicator-based IPW and AIPW formulas are written for a **discrete (here binary) mediator**. For a continuous mediator the indicator $I(M=m)$ and the probability $g_m$ must be replaced by a conditional density (or a kernel / stochastic-intervention formulation); the formulas do not apply as written.
+These weights use an exact match on $M$. For a continuous mediator, replacing a probability by a density leaves the indicator zero almost surely. A stochastic intervention can use a density ratio.
 
-where $g_m$ is the probability of mediator, $g_A$ is the probability of treatment.
-
-For the AIPW estimator:
-
-$$ CDE_{AIPW} = CDE_G(m) + B(\bar Q, g_M, g_A) $$ {#eq-causal-mediation-12} where $\bar Q$ is the mean outcome function.
+For the discrete case, let $\hat Q$, $\hat g_m$ and $\hat g_A$ denote the fitted regression and probabilities. We average the predicted differences over the sample,
 
 $$
-B(\bar Q, g_M, g_A) = \frac{1}{n} \sum_n {\frac{I(M=m, A=1)}{g_m(m|1, W) g_A(1|W)}[Y-\bar Q(m,1,W)]}  - \frac{1}{n} \sum_n {\frac{I(M=m, A=0)}{g_m(m|0, W) g_A(0|W)}[Y-\bar Q(m,0,W)]}
+\widehat{CDE}_G(m)=\frac1n\sum_{i=1}^n
+\bigl\{\hat Q(1,m,W_i)-\hat Q(0,m,W_i)\bigr\}.
+$$
+
+The augmented estimator adds a correction for prediction errors,
+
+$$
+\widehat{CDE}_{AIPW}(m)=\widehat{CDE}_G(m)+\hat B(m),
+$$ {#eq-causal-mediation-12}
+
+where
+
+$$
+\hat B(m)=\frac1n\sum_{i=1}^n\sum_{a=0}^1(2a-1)
+\frac{I(A_i=a,M_i=m)\{Y_i-\hat Q(a,m,W_i)\}}
+{\hat g_m(m\mid a,W_i)\hat g_A(a\mid W_i)}.
 $$ {#eq-causal-mediation-13}
+
+We add the weighted residual in the treated arm and subtract it in the control arm. Both terms use observations at $M=m$.
 
 #### simulation example
 
@@ -214,13 +229,7 @@ aiptw_EY_A1_M0 - aiptw_EY_A0_M0
 AIPW gives 0.2554.
 
 The three estimates cluster at 0.25 against a true 0.222, all about 0.03 high.
-That is one unlucky draw rather than bias: every model here is correctly
-specified, and over 400 replications of this design the g-computation estimator
-averages 0.2206 with a sampling standard deviation of 0.0159, so this seed sits
-about 1.9 standard deviations above the truth. Note that the three agree with
-each other far more closely than any of them agrees with the truth — they share
-the same data and the same fitted nuisance models, so their agreement checks the
-implementation, not the sampling error.
+The simulation uses correctly specified models. In a separate run of 400 samples, the regression, IPW and AIPW estimates averaged 0.2218, 0.2224 and 0.2224, with SDs of 0.0149, 0.0171 and 0.0169. Their errors are strongly correlated. The IPW and AIPW estimates had a correlation of 0.993. Agreement in a single sample therefore tells us little about the size of the sampling error.
 
 ### Natural direct and indirect effect
 
@@ -232,17 +241,13 @@ $$ {#eq-causal-mediation-14}
 
 There are two different ways to decompose the $ATE$ in terms of $NIE$ and $NDE$. Above is one of them.
 
-The advantage of NDE and NIE comparing to CDE is that it's more "natural"; that is, you don't set the level of mediator deterministically. And it can decompose the ATE into direct and indirect effects.
+The natural effects use the same person's potential mediator values. Changing the reference treatment can change the decomposition when treatment and mediator interact.
 
-However, there is an additional assumption for NDE and NIE identified.
-
-Assumption 4:
+To recover the natural effects by the mediation formula we also need consistency for the mediator and nested outcome, conditional exchangeability of $M(a)$ with treatment given $W$, and support for the mediator levels used in the other arm. A sufficient additional independence condition is
 
 $$ Y(a, m) \perp M(a^*) | W$$ {#eq-causal-mediation-15}
 
-This is the "cross-world" condition: the outcome under $(a,m)$ is independent of $M$ under $a^*$. These two situations cannot happen in the same world; you cannot set $A$ to both $a$ and $a^*$. No experiment can implement it.
-
-This cross-world condition is *in addition to* assumptions 1–3 (treatment and mediator ignorability, positivity), not a replacement for them. The standard mediation formula for natural effects also requires **no treatment-induced confounding** of the mediator–outcome relationship: no variable affected by $A$ may confound $M$ and $Y$. When such a confounder exists, natural effects are not identified by this formula and interventional direct/indirect effects are used instead.
+For $a\ne a^*$ this links potential outcomes under different treatments. We cannot observe both assignments for the same person. A treatment-induced confounder of the mediator and outcome generally invalidates the baseline mediation formula. We discuss this case below.
 
 Simulation example from the same website materials:
 
@@ -307,19 +312,25 @@ round(c(E_Y1M1 = E_Y1M1, E_Y1M0 = E_Y1M0, E_Y0M0 = E_Y0M0,
 
 ```
 
-The natural direct effect is $0.5099 - 0.2625 = 0.2475$ and the natural indirect effect is $0.5002 - 0.5099 = -0.0098$; they sum to the total effect, 0.2377. The signs match the DGP: treatment raises the outcome directly, and it raises the probability of the mediator, which lowers the outcome, so the indirect effect is small and negative.
+Using unrounded fitted means, we estimate a natural direct effect of 0.2475 and an indirect effect of $-0.0098$. Their sum is 0.2377. Integrating the specified model gives population effects of 0.2182 and $-0.0075$, with total 0.2107.
 
-There are other methods to estimate natural effects, some of them are doubly robust. The "mediation" package can be used to do it.
+The R package `mediation` can estimate natural effects using fitted mediator and outcome models. Double robustness is a property of specific estimators and assumptions.
 
 ### When there is an exposure-induced confounder
 
-When there is an exposure-induced confounder, say $Z$, that means in the pathway of $A$ to $M$ there is an intermediate confounder $Z$ which is the child of $A$. When that happens and we observe $Z$, $CDE$ can still be estimated, but $NIE$ and $NDE$ cannot. The reason is that the presence of $Z$ implies that the cross-world assumption cannot hold.
+If $A$ affects a confounder $Z$ of the mediator and outcome, the baseline adjustment formula generally fails. With $Z$ observed, consistency, sequential exchangeability and support, we can identify a controlled mean by averaging the outcome regression at fixed $(a,m)$ over $Z\mid A=a,W$ and then over $W$. The observed law alone generally does not determine how $Z(0)$ and $Z(1)$ are coupled for each person. Natural effects can depend on that coupling.
 
 ### Interventional direct and indirect effects
 
-People are not happy with the cross-world assumption in general. Interventional direct and indirect effects are introduced to avoid this assumption and still be able to decompose the $ATE$.
+Interventional effects use a fresh mediator draw and decompose an overall interventional contrast.
 
-$$ IIE + IDE = (E[ Y(1,G_1)] - E[Y(1,G_0)]) + (E[Y(1,G_0)]-E[Y(0,G_0)]) = E[Y(1,G_1)] - E[Y(0,G_0)]
+$$
+\begin{aligned}
+IIE+IDE
+ &= E[Y(1,G_1)]-E[Y(1,G_0)]\\
+ &\quad + E[Y(1,G_0)]-E[Y(0,G_0)]\\
+ &= E[Y(1,G_1)]-E[Y(0,G_0)].
+\end{aligned}
 $$ {#eq-causal-mediation-16}
 
 The different point here is to replace the unit's own mediator by a random draw:
@@ -331,16 +342,9 @@ Note carefully what this sum is, because it is easy to write down as the $ATE$ a
 it is not. $E[Y(1,G_1)] - E[Y(0,G_0)]$ is the **overall interventional effect**,
 which need not equal $ATE = E[Y(1,M(1))] - E[Y(0,M(0))]$: substituting a random
 draw for the unit's own mediator breaks the within-unit dependence between
-$M(a)$ and $Y(a,\cdot)$, and that dependence matters precisely when a
-treatment-induced confounder sits between treatment and mediator --- which is the
-case these estimands exist to handle. The companion
-[causal econometrics guide](https://xiangao.github.io/causal_econometrics_guide/mediation.html)
-makes the same point; these are the estimands `medoutcon` implements.
+$M(a)$ and $Y(a,\cdot)$. For instance, with an intermediate confounder $Z$, that substitution preserves the same-arm mean if the conditional outcome mean is additive in $Z$ and $M$ within each baseline stratum. Interactions can make the two means differ.
 
-The advantage of this is that it does not need the cross-world assumption to
-identify $IIE$ and $IDE$, and it remains identified in the presence of a
-treatment-induced confounder. The price is that the decomposition adds up to the
-overall interventional effect rather than to the $ATE$.
+Identification still requires consistency, exchangeability and support. In particular, at each recipient history $(a,z,w)$ we need support for every mediator value given positive probability by the draw from the donor arm.
 
 #### an example
 
@@ -376,7 +380,11 @@ make_example_data <- function(n_obs = 1000) {
   m_names <- "M"
 
   ## outcome
-  y <- rbinom(n_obs, 1, plogis(1 / (rowSums(w) - z + a + m)))
+  den <- rowSums(w) - z + a + m
+  # Make the original plogis(1/0) convention explicit.
+  prob_y <- rep(1, n_obs)
+  prob_y[den != 0] <- plogis(1 / den[den != 0])
+  y <- rbinom(n_obs, 1, prob_y)
 
   ## construct output
   dat <- as.data.table(cbind(w = w, a = a, z = z, m = m, y = y))
@@ -416,7 +424,9 @@ summary(tmle_de)
 
 ```
 
-The one-step estimate of the interventional direct effect is $-0.071$ with a 95% interval of $[-0.170, 0.028]$, and the TMLE estimate is $-0.068$ with $[-0.169, 0.033]$. The two estimators agree closely, and both intervals include zero at this sample size.
+The reciprocal in the outcome logit has a zero denominator for 157 observations. We set their outcome probability to one, preserving the original R calculation. Enumerating the binary histories gives a direct effect of $-0.0740$ and an indirect effect of $-0.0246$. Their sum is $-0.0986$ compared with an ordinary ATE of $-0.0834$. The one-step direct estimate is $-0.071$ with a 95% interval of $[-0.170,0.028]$. TMLE gives $-0.068$ with $[-0.169,0.033]$. These are the package intervals.
+
+For TMLE, `medoutcon` 0.2.4 computes the reported variance from the scores before targeting. The package uses an SE of 0.0516 for the interval above. As a sensitivity check, we substitute the updated predictions while retaining the same within-fold weight normalization and fitted intermediate contrast. This gives an SE of 0.0522.
 
 #### Potential problem
 

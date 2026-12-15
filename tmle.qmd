@@ -7,7 +7,7 @@ date: "2017-09-21"
 
 ## A simulation for an OLS model
 
-In an observational study, we need to assume we have the functional form to get causal effect estimated correctly, in addition to the assumption of treatment being exogenous.
+We ask how treatment estimates change when we enter the right covariates on the wrong scale. We assume consistency, conditional exchangeability and overlap. The quality of a particular regression adjustment also depends on the functions we fit.
 
 The simulation makes that concrete. We draw $n = 2000$ observations of three
 correlated standard normals $(x, z, w)$, with covariances $0.8^2$ between $x$ and
@@ -16,11 +16,13 @@ runs on the *logs of their squares*, not on the variables themselves: treatment
 is $A \sim \text{Bernoulli}(1/(1+e^{g}))$ with
 $g = \log(w^2 + 0.01) + N(0,1)$, the untreated outcome is
 $y_0 = \log(x^2 + 0.01) + N(0,1)$, and the individual treatment effect is
-$\tau_i = 2 + N(0,1)$, so the true ATE is exactly 2.
+$\tau_i=2+N(0,1)$ with independent shocks. The population ATE is 2. The average of the 2,000 realized effects in this draw is 1.9437.
 
-The point is what an analyst sees. Treatment depends on $\log w^2$ and the
-outcome on $\log x^2$, but only $x$, $z$ and $w$ are observed. This is the
-common situation: we have the right variables and the wrong functional form.
+We observe $x,z,w$, so we can construct both logged squares. Given these covariates the propensity averages over the independent assignment shock $U$,
+
+$$e(w)=E_U\left[\frac{1}{1+(w^2+0.01)e^U}\right].$$
+
+It lies strictly between zero and one at finite $w$ and approaches zero in the tails.
 
 ```{r}
 #| cache: true
@@ -47,10 +49,8 @@ rawvars <- mvrnorm(n=nobs, mu=mu, Sigma=covarMat)
 df <- as_tibble(rawvars, .name_repair = "minimal")
 names(df) <- c('x','z','w')
 df <- df %>%
-    # A small constant inside each log() keeps log(v^2) from diverging to
-    # large negative values when v is close to 0 (e.g. log(w^2) alone ranges
-    # down to about -15 here), which otherwise pushes the propensity score
-    # P(A=1|W) toward 0/1 for those units and violates positivity.
+    # The constant keeps the logarithms finite at zero.
+    # It gives no uniform lower bound on the probability of treatment.
     mutate(log.x=log(x^2 + 0.01), log.z=log(z^2 + 0.01), log.w=log(w^2 + 0.01), z.sqr=z^2, w.sqr=w^2) %>%
     mutate(g.var= log.w  + rnorm(nobs)) %>%
     mutate(A = rbinom(nobs, 1, 1/(1+exp((g.var))))) %>%
@@ -67,27 +67,17 @@ summary(lm4)
 
 ```
 
-In this example, treatment assignment process is determined by logged
-w, and outcome is determined by logged x and treatment.  However, what
-we observe is w and x.  In observational studies, this happens all the
-time.  In fact, this is an ideal situation, that we observe variables
-that are determinants of outcome, although we are not sure about the
-functional form that determines the outcome.  However, this example
-shows that unless we have observed exactly the factors themselves (in
-this case logged x, w, which determines the DGP), we have biased
-estimates of the true treatment effect.
+The fitted slopes on treatment are 1.955, 1.470, 1.469 and 1.464. Only the first regression includes $\log(x^2+0.01)$, the nonlinear term in the conditional outcome mean. With the independent shocks in this design, adding $\log(w^2+0.01)$ is optional once we have the correct outcome regression. With just treatment and $\log(x^2+0.01)$ we get 1.9065.
 
-The four estimates are 1.955, 1.470, 1.469 and 1.464 against a true 2.
+Why are the other three estimates so similar? The assignment probability is even in $w$. By symmetry, treatment is uncorrelated with each of the raw covariates. Adding them leaves the population treatment slope unchanged. Write $p=E[A]$ and $m(w)=E[\log(X^2+0.01)\mid W=w]$. All three population slopes equal
 
-Model 1 is the only model with reasonable estimate of treatment effect
-(which is 2 in this case), at 1.955 with a standard error of 0.067 — and it is
-also the only one given the correct functional form, `log.x` and `log.w`. Its
-`log.x` coefficient of 1.001 recovers the DGP's coefficient of 1 almost exactly.  Model 2 is a model with endogeneity: A is
-correlated with the missing variable logged x.  Model 3 and 4 we have
-x and w, but not logged, therefore still biased.
+$$
+2+\frac{\operatorname{Cov}(e(W),m(W))}{p(1-p)}.
+$$
 
-The lesson here is the functional form does matter.  However, we have
-no way of knowing the functional form.  What can we do here?
+As $|w|$ increases, $e(w)$ falls and $m(w)$ rises. The covariance is negative. Numerical integration gives a population slope of 1.4975.
+
+We next give the original covariates to an ensemble and target the treatment contrast.
 
 
 ```{r}
@@ -102,7 +92,7 @@ g.SL.library <- c("SL.glmnet","SL.glm","SL.glm.interaction", "SL.rpart","SL.baye
 
 # tmle1 uses x and w; tmle2 additionally includes z.  Note z is not in the true
 # treatment or outcome DGP -- it is only correlated with x and w -- so adding it
-# should not change the estimate much.
+# the true conditional means stay the same. The fits can change.
 set.seed(367)  # SuperLearner's cross-validation folds are random
 tmle1 <- tmle(Y = df$y, A = df$treat, W = df[,c('x','w')], g.SL.library = g.SL.library , Q.SL.library = Q.SL.library)
 tmle1
@@ -114,48 +104,21 @@ tmle2
 ```
 
 
-We use the targeted maximum likelihood method of @vanderlaan-rubin-2006 [see also @vanderlaan-rose-2011].
-It uses [SuperLearner](http://biostats.bepress.com/ucbbiostat/paper222/) as
-the initial estimator.  It's an ensemble of multiple machine learning
-algorithms.  Therefore it does not need to assume the functional form
-of the DGP.  Even if we don't have the variables that determines the
-DGP of outcome, if we observe some functions (even nonlinear
-functions) of these variables, we can still get reasonable estimates
-of the treatment effect.
+We use targeted maximum likelihood [@vanderlaan-rubin-2006; @vanderlaan-rose-2011]. SuperLearner estimates the initial arm means and the propensity. The logistic update uses a rescaled outcome. On the original scale it makes the two weighted residual averages nearly zero,
 
-In this example, we used multiple popular machine learning algorithms
-in modeling both treatment assignment process and the outcome process.
-The first TMLE model is with x and w (note not the logged x and w
-which are in the true DGP), the second one with an additional variable
-z.
+$$
+\frac1n\sum_i\frac{1\{A_i=a\}}{\hat p_a(W_i)}\{Y_i-\hat Q_a^*(W_i)\}\simeq0,\qquad a=0,1.
+$$
 
-TMLE gives an additive effect of 1.9482 with $x$ and $w$, and 1.9399 when $z$ is
-added — against a true 2, and against 1.464 to 1.470 for the linear models given
-the same untransformed variables. The 95% intervals, $[1.818, 2.078]$ and
-$[1.810, 2.069]$, both cover 2. Adding $z$ changes almost nothing, which is what
-should happen: $z$ is in neither the treatment nor the outcome equation and is
-merely correlated with the variables that are.
+Here $\hat p_a$ is the fitted probability of arm $a$ after bounding. The bounds are inactive in both fits. We average $\hat Q_1^*-\hat Q_0^*$ over the sample.
 
-In this draw the TMLE estimates are closer to two than the linear models with
-x and w. That is putting it mildly: the linear models miss by about 0.53 and
-TMLE by about 0.04, an order of magnitude better, purely from not having to
-guess the functional form.  It may not be better than the linear model with logged x and
-w, but in empirical studies, we often cannot assume we have the
-variables in the DGP, but only some proxy of the variables in the DGP.
-I'll do more simulations to see whether TMLE does perform better in
-the situation that we are not sure about the functional form.  We
-should expect that is the case.
+With $x,w$ the initial contrast of 1.8647 becomes 1.9482 with a 95% interval of [1.818, 2.078]. With $z$ added the initial 1.8696 becomes 1.9399 with interval [1.810, 2.069]. Both intervals include 2. The additional variable has no role in the conditional means given $x,w$, though it can change the fitted functions. We also used different random seeds for the two fits.
 
 The simple `tmle` package example used here is for a binary treatment. TMLE itself is not limited to binary treatments: there are TMLE estimators for continuous, multivalued, longitudinal, stochastic, and survival settings (e.g. the `ltmle` and `lmtp` packages), though which estimand and package you use differs by setting.
 
-It's about time we embrace machine learning techniques into studies of
-causal effect in observational studies.
-
 ## Summary
 
-Regression gives a causal effect only if it has both the right variables and the right functional form. In the simulation the outcome and treatment depend on the logs of the squares of $x$ and $w$. With those transformations, OLS gives 1.955 against a true effect of 2. With $x$ and $w$ entered directly, it gives about 1.47, biased by half a unit even though the right variables are in the model.
-
-TMLE with a SuperLearner ensemble for both the treatment and the outcome does not need the functional form. Given only $x$ and $w$ it gives 1.948, and 1.940 with the irrelevant $z$ added. Both intervals cover 2. That is an order of magnitude closer than the linear models with the same variables.
+The targeted estimates and the correctly transformed OLS estimate are close to the population effect in this draw. Flexible fitting can help when the response surface is unknown. It still requires adequate adjustment variables, overlap and sufficient accuracy of the fitted functions. We need repeated samples to compare bias, precision or interval coverage.
 
 ---
 

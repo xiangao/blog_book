@@ -63,8 +63,7 @@ $-9.7$ leaves little doubt about the direction. The variance components show
 where the heterogeneity lives — a patient-intercept standard deviation of 828.7
 against a residual of 136.4, so patients differ far more in level than any single
 measurement deviates from that patient's own line. The slope SD of 5.09 against
-a mean slope of $-4.26$ means the rate of decline itself varies substantially
-across patients, with some improving.
+a mean slope of $-4.26$ implies substantial variation across patients. Under the fitted normal distribution, about 20% of patient slopes are positive. This is a model probability.
 
 The `lme4` model gives point estimates for the fixed effects and variance
 components. Now do the same model in `numpyro`, where the output is a posterior
@@ -77,16 +76,20 @@ an intercept and slope, drawn from a population-level distribution.
 
 > The NumPyro/Python chunks in this chapter are shown for reading but not
 > executed (`eval: false`), because the render environment does not have
-> `numpyro`/`jax` installed. Run them in a Python environment with those
-> packages to reproduce the posterior summaries described in the text.
+> `numpyro` and `jax` installed. To run this CPU example, start a fresh Python
+> session so we can configure two devices before JAX initializes.
 
 ```{python}
 #| eval: false
 #| echo: true
 
+import os
+os.environ["XLA_FLAGS"] = "--xla_force_host_platform_device_count=2"
+os.environ["JAX_PLATFORMS"] = "cpu"
 import pandas as pd
 import numpy as np
 import jax
+jax.config.update("jax_enable_x64", True)
 import jax.numpy as jnp
 import numpyro
 import numpyro.distributions as dist
@@ -103,7 +106,7 @@ fvc   = jnp.array(data["FVC"].values,   dtype=float)
 pat   = jnp.array(patients,              dtype=int)
 ```
 
-Drawing `alpha` and `beta` from independent Normal priors, as below, gives
+Drawing `alpha` and `beta` independently given the population parameters gives
 patient-level intercepts and slopes with *zero* covariance by construction --
 that corresponds to `FVC ~ Weeks + (1|Patient) + (0+Weeks|Patient)`, not
 `(1+Weeks|Patient)`. `lme4`'s `(1+Weeks|Patient)` estimates a full
@@ -117,8 +120,8 @@ slope. To match that in `numpyro`, draw `(alpha, beta)` jointly from a
 
 def hierarchical_fvc(pat, weeks, fvc=None):
     # Population-level priors
-    mu_alpha    = numpyro.sample("mu_alpha",    dist.Normal(2500., 500.))
-    mu_beta     = numpyro.sample("mu_beta",     dist.Normal(0., 5.))
+    mu_alpha = numpyro.deterministic("mu_alpha",2500.+500.*numpyro.sample("intercept_units",dist.Normal(0.,1.)))
+    mu_beta = numpyro.deterministic("mu_beta",5.*numpyro.sample("slope_units",dist.Normal(0.,1.)))
     sigma_obs   = numpyro.sample("sigma_obs",   dist.HalfNormal(300.))
 
     # Correlated patient-level random intercepts and slopes: LKJ prior on
@@ -131,7 +134,10 @@ def hierarchical_fvc(pat, weeks, fvc=None):
 
     mu_re = jnp.stack([mu_alpha, mu_beta])
     with numpyro.plate("patients", n_patients):
-        re = numpyro.sample("re", dist.MultivariateNormal(mu_re, scale_tril=L_cov))
+        offset = jnp.array([2500.,0.])
+        scale = jnp.array([500.,5.])
+        unit = numpyro.sample("unit", dist.MultivariateNormal((mu_re-offset)/scale, scale_tril=L_cov/scale[:,None]))
+        re = numpyro.deterministic("re",offset+scale*unit)
     alpha, beta = re[:, 0], re[:, 1]
     # Record these as sites, or they are only local variables and
     # mcmc.get_samples() will not contain "alpha" or "beta".
@@ -143,24 +149,22 @@ def hierarchical_fvc(pat, weeks, fvc=None):
     numpyro.sample("fvc", dist.Normal(mu, sigma_obs), obs=fvc)
 
 # Run NUTS sampler
-kernel = NUTS(hierarchical_fvc)
-mcmc   = MCMC(kernel, num_warmup=500, num_samples=1000, num_chains=2)
+from numpyro.infer.initialization import init_to_value
+initial = init_to_value(values={"sigma_obs":200., "sigma_re":jnp.array([600.,4.])})
+kernel = NUTS(hierarchical_fvc, init_strategy=initial,target_accept_prob=.9)
+mcmc   = MCMC(kernel, num_warmup=1000, num_samples=1000, num_chains=2, chain_method='parallel', progress_bar=False)
 mcmc.run(jax.random.PRNGKey(0), pat, weeks, fvc)
-mcmc.print_summary()
+from numpyro.diagnostics import summary
+draws = mcmc.get_samples(group_by_chain=True)
+params = {k: draws[k] for k in ["mu_alpha", "mu_beta", "sigma_obs", "sigma_re", "re"]}
+params["rho"] = draws["L_corr"][:, :, 1, 0]
+diag = summary(params, group_by_chain=True)
+print("Largest split R-hat", max(np.max(d["r_hat"]) for d in diag.values()))
+print("Smallest effective size", min(np.min(d["n_eff"]) for d in diag.values()))
+print("Divergences", int(mcmc.get_extra_fields()["diverging"].sum()))
 ```
 
-`mcmc.print_summary()` reports posterior means, standard deviations and credible
-intervals for each site: `mu_alpha`, `mu_beta`, the two-vector `sigma_re`,
-`L_corr`, and `sigma_obs`.
-
-No output is shown here, and that is deliberate. This chapter's Python is not
-executed during the render, so any table printed at this point would be written
-by hand rather than produced by the model. An earlier version of this section did
-exactly that, and the invented numbers drifted away from the model in two visible
-ways: they reported `sigma_alpha` and `sigma_beta`, which this parameterization
-does not create -- it has the vector site `sigma_re` -- and they disagreed with
-the `lme4` fixed effects fitted above. Treat the code below as a sketch of the
-comparison, not as a record of one that was run.
+We sample population means and patient coefficients in rescaled units, then transform them back. This preserves the model on the original scale. Starting the residual and random-effect scales in a reasonable range also helps. Inspect the chain diagnostics before using any draws. In particular, zero divergences alone cannot establish agreement between chains.
 
 ```{python}
 #| eval: false
@@ -186,7 +190,16 @@ mu_pred   = p0_alpha + p0_beta * week_pred
 fvc_pred  = dist.Normal(mu_pred, samples["sigma_obs"]).sample(jax.random.PRNGKey(1))
 print(f"\nPatient 0 FVC at week 20:")
 print(f"  Mean: {jnp.mean(fvc_pred):.1f}")
-print(f"  90% CI: [{jnp.quantile(fvc_pred, 0.05):.1f}, {jnp.quantile(fvc_pred, 0.95):.1f}]")
+print(f"  90% predictive interval: [{jnp.quantile(fvc_pred, 0.05):.1f}, {jnp.quantile(fvc_pred, 0.95):.1f}]")
+
+# Draw a new pair of correlated coefficients for each posterior draw.
+key_re, key_obs = jax.random.split(jax.random.PRNGKey(2))
+L = samples["sigma_re"][:, :, None] * samples["L_corr"]
+center = jnp.stack([samples["mu_alpha"], samples["mu_beta"]], axis=1)
+new_re = center + jnp.einsum("bij,bj->bi", L, jax.random.normal(key_re, center.shape))
+new_mu = new_re[:, 0] + week_pred * new_re[:, 1]
+new_fvc = dist.Normal(new_mu, samples["sigma_obs"]).sample(key_obs)
+print("New patient, predictive quantiles", jnp.quantile(new_fvc, jnp.array([.05,.95])))
 ```
 
 ## Comparing the two approaches
@@ -199,7 +212,7 @@ print(f"  90% CI: [{jnp.quantile(fvc_pred, 0.05):.1f}, {jnp.quantile(fvc_pred, 0
 | Computation | Fast (seconds) | Slower (minutes for 1000 samples) |
 | Prediction | `predict()` gives point estimates | Posterior predictive — full distribution |
 
-The week-20 example predicts another FVC measurement for patient 0 using that patient’s fitted intercept and slope. To predict a new patient, draw a fresh intercept and slope from the population distribution at each posterior draw, then draw the observation error.
+Patient 0 has measurements at weeks 17 and 29, so week 20 is interpolation using the full record. For an existing patient, predictive variance adds mean observation variance to the posterior variance of that patient's fitted line. For a new patient use the posterior variance of the population line and also add the posterior mean of $\Sigma_{11}+2t\Sigma_{12}+t^2\Sigma_{22}$, where $\Sigma$ is the patient coefficient covariance matrix. The cross term matters when intercept and slope are correlated.
 
 For a simple random-effects model with a large data set, `lme4` is much faster
 and usually enough. `numpyro` becomes more useful when the model is more
@@ -207,9 +220,9 @@ complicated, or when the full predictive distribution is what we need.
 
 ## Summary
 
-`numpyro` is a probabilistic programming library on JAX that fits Bayesian models by MCMC. A hierarchical model with patient-level intercepts and slopes can be written in it to mirror an `lme4` random-effects model. Independent priors on the intercept and slope match uncorrelated random effects. Matching `lme4`'s correlated specification needs a joint multivariate normal draw with an LKJ prior on the correlation.
+`numpyro` is a probabilistic programming library on JAX that fits Bayesian models by MCMC. A hierarchical model with patient-level intercepts and slopes can be written in it to mirror an `lme4` random-effects model. Independent priors on the intercept and slope match uncorrelated random effects. We use a joint normal distribution for the correlated coefficients. The LKJ prior is one choice for the correlation matrix.
 
-On the pulmonary-fibrosis data, `lme4` gives an average decline in FVC of about 4.3 units per week. Patients differ far more in level than within their own trajectories, and the rate of decline varies a lot across patients. The `numpyro` code is shown but not run in this render, so no posterior numbers are reported. The example gives a posterior predictive distribution for an observed patient. For a simple random-effects model, `lme4` is faster and usually enough.
+On the pulmonary-fibrosis panel, `lme4` gives an average decline of about 4.3 units per week. The example distinguishes another measurement on an observed patient from a first measurement on a new patient. The Python chunks are displayed without execution during this render.
 
 ---
 

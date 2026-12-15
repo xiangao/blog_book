@@ -41,15 +41,15 @@ p(x,a,y) &= p(x,a)p(y|x,a) \\
 $$ {#eq-causal-simulation-1}
 
 
-The joint distribution factorizes into the joint of $(x,a)$, the interventional marginal $p_a(y) = p(y \mid do(a))$, and the copula $c(x,y \mid a)$. The second line is where the causal content enters, and it is not an algebraic identity: replacing the observational conditional $p(y \mid x,a)$ by the interventional $p_a(y \mid x)$ requires the causal model to make them agree -- consistency together with exchangeability given $x$, or the equivalent structural condition. For an arbitrary observed joint distribution the two differ, and the rest of the factorization inherits that assumption. The derivation starts from $p(y \mid x,a)$ and absorbs the $x$-dependence into the copula, leaving only the marginal $p_a(y)$. Each piece can be specified separately: $(x,a)$ as the "past," $p_a(y)$ as the marginal structural model, and the copula as the dependence structure between $x$ and $y$ given $a$.
+We use consistency and conditional exchangeability given $X$ for the second line and require treatment support to recover the intervention margin from data. We take $X$ to precede treatment. The last factor describes the dependence of $X$ and $Y$ *under intervention* at $a$. On finite supports it is a nonnegative ratio. Its average must be one over $p_a(y)$ for every $x$ and over $p(x)$ for every $y$ on support. These restrictions preserve both margins.
 
-A copula links a joint distribution to its marginals:
+For continuous scalar variables with an absolutely continuous copula, the joint density is
 
 $$ p(x,y) = f(x)g(y)c(F(x),G(y)) $$ {#eq-causal-simulation-2}
 
 where $F(x)$ and $G(y)$ are the marginal distribution functions of $x$ and $y$. Keep the two objects apart: the copula $C$ is a distribution function on $[0,1]^2$ with uniform marginals, and $c$ in @eq-causal-simulation-2 is its *density*, which is what multiplies $f(x)g(y)$.  It can be used to generate joint distributions from marginal distributions.
 
-Here $x$, $a$ and $y$ can all be vectors.
+We can use vectors in @eq-causal-simulation-1. For vectors the scalar CDFs in @eq-causal-simulation-2 need to be replaced by suitable multivariate transformations.
 
 ## Examples
 
@@ -84,11 +84,7 @@ ggdag(g) +
   theme_dag() 
 ```
 
-We need to specify $P(y|do(a)) = \sum_x P(x) P(y|x,a)$, where $P(x)$ is the marginal distribution of $x$, and $P(y|x,a)$ is the conditional distribution of $y$ given $x$ and $a$.  This is the "marginal structural model" [@robins-hernan-brumback-2000-msm].  Also the "g-formula".  
-
-We also need to specify $P(x,a)$, the "past".
-
-Finally we need to specify the copula $c(x,y|a)$, which captures the dependence between $x$ and $y$ given $a$. Depending on different situations, different copula can be used.
+We specify the past $p(x,a)$ and a model for the intervention margin $p_a(y)$. Under the assumptions above the g-formula gives $p_a(y)=\int p(x)p(y\mid x,a)\,dx$ in the continuous example. We also specify how $X$ and $Y$ depend on each other under the intervention.
 
 In the "causl" package example, we specify:
 $$ X \sim N(0,1) $$ {#eq-causal-simulation-3}
@@ -132,7 +128,7 @@ Finally we specify the parameters of the model, including regression coefficient
 
 The `causl_model` object is then created using these components.
 
-In this simple example, if we run a regression with $A$, $X$ in the model, on the simulated data, we would get the correct effect back:
+Let $\rho=2\operatorname{expit}(1)-1$. The simulator gives $Y=(A-1)/2+\rho X+\sqrt{1-\rho^2}U$, where $U$ is independent standard normal. At fixed $X$ the slope on $A$ is 0.5. Without adjustment it is $0.5+0.4\rho=0.685$. We include $X$ and test for an interaction.
 
 ```{r}
 #| label: sim1
@@ -147,14 +143,12 @@ summary(lm1)
 ```
 
 The true interventional model is $Y \mid do(A=a) \sim N((a-1)/2, 1)$, so the
-true intercept is $-0.5$ and the true coefficient on $A$ is 0.5. The naive
-regression of $Y$ on $A$ and $X$ gives $A = 0.493$ and an intercept of $-0.492$,
+true intercept is $-0.5$ and the true coefficient on $A$ is 0.5. The
+regression adjusting for $X$ gives $A = 0.493$ and an intercept of $-0.492$,
 with the interaction $A{:}X$ at $-0.009$ and insignificant ($p = 0.68$), which is
 correct — the DGP has no such interaction.
 
-Note this regression *also* includes $X$, which is the adjustment the g-formula
-calls for. Its coefficient of 0.468 is not a causal quantity; it is there to
-close the backdoor.
+Adjusting for $X$ closes the backdoor path. Its fitted coefficient of 0.468 estimates the conditional slope at $A=0$.
 
 We can also use MLE:
 
@@ -172,13 +166,11 @@ out
 
 `fit_causl` recovers the same structure directly from the frugal
 parameterisation: intercept $-0.491$ and $A$ at 0.494, against the true $-0.5$
-and 0.5, with a copula parameter of 0.998 against the specified 1. The sandwich
-standard errors barely differ from the model-based ones, which is what should
-happen when the model is correctly specified.
+and 0.5, with a copula parameter of 0.998 against the specified 1. For the treatment slope the model-based SE is 0.0278 and the sandwich SE is 0.0295.
 
 ### Plasmode simulation
 
-In reality, we have a data set and we have a causal model.  We want to simulate data from the causal model, but we want the simulated data to have the same distribution as the original data.  This is called "plasmode simulation".  For example, we don't want to use the real outcome variable.  Instead, we simulate X's from the original data, Then simulate Y and A from the causal model.  We can then test which method works better in estimating the causal effect of $A$ on $Y$.
+In a plasmode simulation we can retain the observed covariate rows and simulate treatment and outcome. This preserves the empirical distribution of those covariates. The simulated treatment and outcome follow the chosen model.
 
 ```{r}
 #| label: plasmode
@@ -221,7 +213,7 @@ head(data2)
 
 ```
 
-In this specification, we have a binary treatment $A$ and a continuous outcome $Y$.  The covariates are $x_1$, $x_3$ and $x_4$.  As in the first example above, the copula's `beta` parameter maps to the actual Gaussian correlation via $\rho = 2\,\text{expit}(\beta) - 1$; with `beta=-1` this gives $\rho = 2\,\text{expit}(-1) - 1 \approx -0.46$, not $-1$ (a correlation of exactly $-1$ would require $\beta \to -\infty$ and would make the joint distribution singular).  We can then simulate the data.
+The treatment formula uses three of the 58 observed covariates. The simulation applies three Gaussian pair-copula steps. Each uses the parameter $\rho=2\operatorname{expit}(-1)-1\approx -0.462$. This need not be the Pearson correlation between a raw covariate and the outcome.
 
 ## A more complicated model
 
@@ -246,6 +238,7 @@ g <- dagify(
   Y ~ A2,
   Y ~ L2,
   Y ~ A1,
+  Y ~ L1,
   exposure = "A2",
   outcome = "Y",
   coords = list(x = c(L1 = 1,  L2 = 2, Y = 3, A1 = 1.5, A2 = 2.5),
@@ -294,7 +287,7 @@ head(data3)
 
 ```
 
-The outcome formula `Y ~ A1*A2*L2` specifies the causal margin, the distribution of $Y$ under interventions on $A_1$ and $A_2$ given $L_2$. The observational regression of $Y$ on the same terms recovers the ATE of $A_2$, but not every coefficient:
+We use `Y ~ A1*A2*L2` to specify the outcome index. The Gaussian dependence steps also use the innovations in $L_1$ and $L_2$. Even after fixing both treatments, the mean conditional on $L_2$ differs from the index. We fit the same terms to the observed data.
 
 ```{r}
 #| label: sim5
@@ -317,15 +310,11 @@ The fitted model has $A_2 = 2.023$, $A_1{:}A_2 = 0.983$ and
 $A_1{:}A_2{:}L_2 = 0.835$, so the effect of $A_2$ depends on both $A_1$ and
 $L_2$ and cannot be read off any single coefficient. `avg_comparisons` averages
 over the observed distribution and returns 2.51 with a standard error of 0.020,
-against a true ATE of 2.5.
+against a population effect of 2.493.
 
-The individual coefficients are another matter. The intercept is $-0.115$, $A_1$
-is 1.116 and $L_2$ is 0.804, against 0, 1 and 0.5 in `pars$Y$beta`. The Gaussian
-copula with parameter 0.5 ties $Y$ to the covariates $L_1$ and $L_2$, so the
-observed conditional mean $E[Y \mid A_1, A_2, L_2]$ also depends on $L_1$, which
-the regression omits, and the coefficients on terms correlated with $L_1$ absorb
-that dependence. The ATE of $A_2$ survives because $A_2$ is independent of $L_1$
-given $(A_1, L_2)$ in this DAG.
+Let $e_2=L_2-(0.3+0.5L_1-0.2A_1-0.1L_1A_1)$ and $r=2\operatorname{expit}(0.5)-1$. With $s=\sqrt{1-r^2}$ the simulation adds $rL_1+sr e_2+s^2 U$ to the index, where $U$ is independent standard normal. Fix $A_1=a$ and $A_2=b$. Write $k=0.5-0.1a$ and $\delta=0.3-0.2a$. Since $L_2=\delta+kL_1+e_2$, the conditional mean of the added term is $r(k+s)(L_2-\delta)/(1+k^2)$. In the observed data, treatment selection also changes the distribution of $L_1$.
+
+Changing only $A_2$ leaves that addition unchanged. The contrast is $2+A_1+0.8A_1L_2$. Its sample average is 2.499. For the population we integrate over $X=L_1$ to get $2+E[\operatorname{expit}(-0.3+0.4X)\{1+0.8(0.1+0.4X)\}]=2.49273$. Treatment assignment depends only on $(A_1,L_2)$ at the second decision. That justifies adjustment but does not guarantee exact linear specification.
 
 Let's use "lmtp" package to estimate the treatment effect of $A_2$ on $Y$.
 ```{r}
@@ -385,6 +374,6 @@ show_lmtp(lmtp_contrast(treat, ref = control))
 
 ## Summary
 
-Evans and Didelez's frugal parameterization builds a joint distribution from three pieces: the distribution of covariates and treatment, the interventional distribution of the outcome, and a copula linking covariates and outcome given treatment. Because the causal effect is a parameter of the model, we can simulate data with exactly the effect we want, and then check whether an estimator recovers it. Plasmode simulation does the same while keeping the covariate distribution of a real data set.
+We specify the past, the intervention margin and the dependence under intervention. The dependence must preserve both margins. In a plasmode simulation we keep the observed covariates and generate treatment and outcome.
 
-In the first example the true effect is 0.5. Regression on treatment and the covariate gives 0.493, and `fit_causl` gives 0.494 with the copula parameter near its true value. In the time-varying example, the outcome model has interactions, so no single coefficient is the effect. Averaging over the observed covariates gives an ATE of 2.51 against a true 2.5.
+The first example has an effect of 0.5. Adjusted regression gives 0.493 and `fit_causl` gives 0.494. In the time-varying example we change the second treatment and average over the natural history. Regression gives 2.51 and the population target is 2.493.

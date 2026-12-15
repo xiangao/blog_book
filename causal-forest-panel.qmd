@@ -6,42 +6,17 @@ date: "2017-10-23"
 
 ## Introduction
 
-In this simulation exercise, we use Causal Forest (Now is implemented in Generalized Random Forest) [@athey-tibshirani-wager-2019, <https://github.com/grf-labs/grf>] to calculate the conditional average treatment effect (or heterogeneous treatment effect).  We assume three different data generating processes.  The first one is a linear interaction between a variable of interest and the treatment dummy.  The second one assumes a nonlinear function (a step function) of a variable of interest, say $X$,  and the treatment dummy $W$.  The third one is also nonlinear, assuming we have variable $X$, but the real DGP is the interaction of log of $X$ and $W$.
+We compare linear regressions and causal forests [@athey-tibshirani-wager-2019, <https://github.com/grf-labs/grf>] when the conditional average treatment effect is $1+V1$, $\max(V1,0)$ or $\log(V1^2)$. The second effect is continuous with a kink at zero. The third depends on the magnitude of `V1`.
 
 ## Linear effect
 
-Suppose we have a panel of firms over time, treatment assignment is random.  We split the data into training and test.  Then we generate 10 random variables, the first two are highly correlated.  Then we collapse V2 into firm means, and use that as the unit effect.
-
-Concretely: $n = 400$ firms over $t = 10$ periods, 4,000 observations, with
-$p = 10$ standard normal covariates of which $V1$ and $V2$ are correlated at
-0.9025. Treatment is $W \sim \text{Bernoulli}(0.5)$, assigned independently of
-everything, and a further coin flip splits the sample roughly in half into
-training and test sets (about 2,014 rows for training). The unit effect
-$\alpha_i$ is the firm mean of $V2$.
+We simulate 400 firms over ten periods to compare the fitted treatment effects with the known conditional effects. Each row has ten independent standard normal noise variables (`X1` through `X10`) and a separate pair of standard normal variables `V1` and `V2` with correlation 0.9025. We draw treatment and training membership independently by row, each with probability one half. The firm effect $\alpha_i$ is the mean of `V2` over all ten periods. The disturbances are independent standard normal draws.
 
 That is, we have a DGP as:
 
-$$y_{it} = \alpha_i + V1_{it} + W_{it} + V1_{it}*W_{it} + \epsilon_{it} $$ {#eq-causal-forest-panel-1}
+$$y_{it} = 1 + \alpha_i + V1_{it} + W_{it} + V1_{it}W_{it} + \epsilon_{it} $$ {#eq-causal-forest-panel-1}
 
-Here $\alpha_i$ is not observed, and it is correlated with $V1$, so leaving it out is in principle a source of bias.
-
-It is worth being precise about how much bias, though, because the results below
-are less dramatic than that setup suggests. The unit effect is the *firm mean* of
-$V2$ over all $t=10$ periods, and averaging attenuates its correlation with
-contemporaneous $V1$ by a factor of $t$: with
-$\mathrm{Cor}(V1_{it}, V2_{it}) = 0.9025$ we get
-$\mathrm{Cov}(V1_{it}, \bar V2_i) = 0.9025/10$, and
-$\mathrm{Cor}(V1_{it}, \alpha_i) \approx 0.29$. So the omitted-variable bias on
-$V1$ is only about $0.05$--$0.09$, not a qualitative failure.
-
-That is what the three models show: FE, RE and OLS all recover $V1 \approx 1$,
-$W \approx 1$ and $V1{:}W \approx 1.05$, essentially the truth. Note in
-particular that the *treatment* coefficients are unbiased in all three, because
-$W$ is randomized and so independent of $\alpha_i$ — omitting a unit effect
-cannot bias the effect of a randomly assigned treatment. If you want a panel
-example where FE visibly beats OLS, the unit effect has to be correlated with
-$V1$ *contemporaneously* (or $t$ has to be small), and the treatment has to be
-non-random.
+For ten independent draws within each firm, $\mathrm{Cov}(V1_{it},\alpha_i)=0.9025/10$. Since $\mathrm{Var}(\alpha_i)=1/10$, the correlation is $0.9025/\sqrt{10}\approx0.285$. In the population pooled regression the omitted firm effect adds 0.09025 to the baseline slope. Both randomized arms have the same shift, so it cancels in the difference of slopes. This argument concerns population coefficients. A single simulation cannot establish estimator bias.
 
 ```{r}
 #| label: chunk1
@@ -55,7 +30,6 @@ non-random.
 
 library(lfe, quietly = TRUE)
 library(lme4)
-require(snowfall)
 library(MASS)
 library(grf)
 library(tidyverse)
@@ -117,10 +91,7 @@ data.train <- data %>%
 data.test <- data %>%
     filter(train==0)
 
-# run fixed effect, random effect, and ols to see whether they are
-# biased.
-# in general we should expect fe performs better, since we are
-# omitting unit.effect in the other two models
+# Compare baseline slopes and treatment contrasts on the same rows.
 fe <- felm(y ~ V1 * W | unit, data=data.train)
 re <-lmer(y~V1*W+(1 | unit), data=data.train)
 ols <- lm(y ~ V1 * W , data=data.train)
@@ -129,7 +100,7 @@ summary(re)
 summary(ols)
 ```
 
-Now we run Causal Forest on this data.  Two clarifications about what is and is not at stake here. First, treatment $W$ is **randomized** (`rbinom(., 0.5)`, independent of the firm effect), so the omitted unit effect $\alpha_i$ does *not* confound the treatment effect — it only enters the nuisance functions (and hence precision), it does not create treatment-effect bias. The panel issue here is therefore mainly *dependence and nuisance fit*, not confounding. Second, the firm structure should be handled in two ways: we include the firm dummies in $X$ so the forest can absorb $\alpha_i$ in the nuisance models, **and** we pass `clusters = firm` so that `grf`'s honest sample splitting and its variance estimates keep each firm's repeated observations together rather than treating them as independent rows. Including the dummies alone does neither of those.
+The training set contains 2,014 rows. Of 400 firms, 399 appear in both samples. The other firm appears only in the test sample. Specifying `clusters` changes the internal forest sampling and variance calculation. Our external test therefore evaluates mostly new rows of firms seen during training. To study prediction for previously unseen firms, assign whole firms to folds and omit firm identifiers from the features.
 
 ```{r}
 #| label: chunk2
@@ -144,28 +115,21 @@ data.train$firm <- factor(data.train$firm, levels = all_firms)
 data.test$firm <- factor(data.test$firm, levels = all_firms)
 
 # a is a data set of firm dummies
-# Caution: this one-hot-encodes all ~400 firms into individual dummy columns
-# of X. Random forests split poorly on such a high-cardinality sparse block
-# of binary columns (each dummy is only informative for a tiny fraction of
-# observations). A fixed-effects forest (demean y, W, and the continuous
-# covariates within firm first, then run causal_forest on the demeaned
-# variables) or a method that handles unit effects natively would typically
-# perform better than including firm as raw dummies.
+# The intercept and 399 firm indicators form a sparse block.
+# With varying effects, demeaning W and multiplying by the current
+# effect generally differs from demeaning the product W * tau.
 a <- as.data.frame(model.matrix(y~firm, data.train))
 X <- as.matrix(bind_cols(data.train[,c(5,7:16)],a))
 Y <- data.train$y
 W <- data.train$W
 # causal forest is run on y against V1, to X10 and firm dummies.
-# mtry = ncol(X): grf's default mtry is min(ceiling(sqrt(p) + 20), p) = 41 of the
-# 411 columns, so the one effect modifier V1 is a split candidate in only about
-# 10% of splits and the CATE predictions shrink hard toward the mean (slope about
-# 0.14 on V1 against a true 1 in this design). Letting every split consider every
-# column removes that shrinkage.
-# clusters = firm makes honest splitting and the variance estimates respect
-# the panel structure (a firm's repeated rows are kept together, not treated
-# as independent observations).
+# In grf 2.6.1 the default mtry is 41 for 411 columns.
+# At each split grf draws a Poisson count with mean mtry
+# and clips it to the range from 1 to the number of columns.
+# We raise mtry and group the training observations by firm.
+# This leaves the external row split unchanged.
 tau.forest = causal_forest(X, Y, W, clusters = as.integer(data.train$firm),
-                           mtry = ncol(X))
+                           mtry = ncol(X), num.threads = 4)
 
 average_treatment_effect(tau.forest, target.sample = "all")
 average_treatment_effect(tau.forest, target.sample = "treated")
@@ -175,7 +139,7 @@ X.test <- as.matrix(bind_cols(data.test[,c(5,7:16)],a))
 Y.test <- data.test$y
 W.test <- data.test$W
 
-tau.hat = predict(tau.forest, X.test, estimate.variance = TRUE)
+tau.hat = predict(tau.forest, X.test, estimate.variance = TRUE, num.threads = 4)
 sigma.hat = sqrt(tau.hat$variance.estimates)
 
 data.test$pred <- tau.hat$predictions
@@ -183,20 +147,9 @@ ggplot(data.test, aes(x=V1, y=pred)) + geom_point() + geom_abline(intercept = 1,
 
 ```
 
-The forest's doubly-robust ATE comes out at 0.9631 with a standard error of
-0.0556, and 0.9498 with 0.0582 for the second, `target.sample = "treated"`, which targets the ATT. Because $W$ is randomized, the ATT equals the ATE here. The true ATE is
-$E[1 + V1] = 1$, so both are within one standard error of it — the forest costs
-a little precision against the correctly specified linear models but is not
-biased.
+The estimated ATE is 0.9631 (SE 0.0556) and the estimated ATT is 0.9498 (SE 0.0582). Both population targets equal $E[1+V1]=1$ under random assignment. Each estimate is within one standard error of 1 in this run.
 
-This graph is the predicted value of CATE on the test data, vs. the value of $V1$.
-The points should sit on the line $1 + V1$. They do over most of the range and
-flatten in the tails, where few observations fall and a forest cannot
-extrapolate. This depends on `mtry = ncol(X)`. With grf's default, which offers
-only 41 of the 411 columns at each split, the predictions shrink to a narrow
-band around the mean, with a slope of about 0.14 on $V1$ instead of 1. The error
-bars in the later plot show how much of the remaining scatter is estimation
-noise.
+For 411 columns, the probability that `V1` is a candidate at a split rises from about 10% with `mtry = 41` to 98% with `mtry = 411`. In our rerun the regression slope of the predictions on `V1` rises from 0.14 to 0.91. The true slope is 1. The plotted bars extend one estimated standard error on either side of the prediction.
 
 Now we graph the predicted CATE against the true CATE.  The other nice feature of Causal Forest is that it returns variance for CATE for each observation.  We also graph the error bar here.
 
@@ -289,9 +242,7 @@ data.train <- data %>%
 data.test <- data %>%
     filter(train==0)
 
-# run fixed effect, random effect, and ols to see whether they are
-# biased.
-# they all perform poorly
+# Estimate linear approximations to the treatment effect.
 fe <- felm(y ~ V1 * W | unit, data=data.train)
 re <-lmer(y~V1*W+(1 | unit), data=data.train)
 ols <- lm(y ~ V1 * W , data=data.train)
@@ -300,21 +251,11 @@ summary(re)
 summary(ols)
 ```
 
-These linear models miss the *shape* of the effect, but it overstates things to
-say they return nothing. Each recovers the best linear approximation to the true
-CATE $\max(V1,0)$, which is $0.3989 + 0.5\,V1$: the fitted $W$ coefficients are
-$0.40$--$0.43$ and the $V1{:}W$ interactions are $0.53$--$0.55$. In particular the
-$W$ coefficient is essentially the true ATE, $E[\max(V1,0)] = \phi(0) = 0.3989$.
-What a linear specification cannot do is see the kink at $V1 = 0$ — and that is
-what the forest is for.
+For standard normal $V1$, the best linear approximation is $1/\sqrt{2\pi}+0.5\,V1$. Its intercept equals the ATE, about 0.3989. The three fitted intercepts of the treatment contrast range from 0.40 to 0.43 and the slopes from 0.53 to 0.55. A single line cannot reproduce the kink.
 
 Now we use Causal Forest.  The first graph is the predicted CATE against $V1$; the second graph is the predicted CATE against true CATE.  The third one adds in error bars.
 
-The forest's ATE is 0.3695 (SE 0.0521) and 0.3682 (SE 0.0530), against the true
-$0.3989$ — about half a standard error away, and no better than the linear model's
-$W$ coefficient at recovering the average. The gain is in the shape: the fitted
-CATE should flatten to zero for $V1 < 0$ and rise linearly above it, which is the
-kink the linear interaction smooths straight through.
+The forest estimates the ATE at 0.3695 (SE 0.0521) and the ATT at 0.3682 (SE 0.0530). Both population targets equal 0.3989. We look for a flat curve below zero and a slope of one above it.
 
 ```{r}
 #| label: chunk5
@@ -339,13 +280,13 @@ Y.test <- data.test$y
 W.test <- data.test$W
 
 tau.forest3 = causal_forest(X, Y, W, clusters = as.integer(data.train$firm),
-                           mtry = ncol(X))
+                           mtry = ncol(X), num.threads = 4)
 
 average_treatment_effect(tau.forest3, target.sample = "all")
 average_treatment_effect(tau.forest3, target.sample = "treated")
 
 #tau.forest3 = causal_forest(X, Y, W, num.trees = 4000)
-tau.hat3 = predict(tau.forest3, X.test, estimate.variance = TRUE)
+tau.hat3 = predict(tau.forest3, X.test, estimate.variance = TRUE, num.threads = 4)
 sigma.hat3 = sqrt(tau.hat3$variance.estimates)
 
 data.test$pred3 <- tau.hat3$predictions
@@ -375,10 +316,7 @@ In the second situation, we assume DGP:
 
 $$y_{it} = 1 +  \alpha_i + \log(V1_{it}^2)*W_{it} + \min(X3_{it}, 0) + \epsilon_{it} $$ {#eq-causal-forest-panel-3}
 
-But we only observe $V1$, not the log of the squared $V1$.  The extra
-$\min(X3_{it},0)$ term is a nonlinearity in the *outcome* rather than in the
-treatment effect, so it leaves the CATE equal to $\log(V1^2)$; it is there to give
-the forest's nuisance models something nonlinear to fit.
+We supply `V1` as a predictor and leave the transformation to the model. The extra term $\min(X3,0)$ enters both potential outcomes, so it cancels in their difference.
 
 ```{r}
 #| label: chunk6
@@ -446,9 +384,7 @@ data.train <- data %>%
 data.test <- data %>%
     filter(train==0)
 
-# run fixed effect, random effect, and ols to see whether they are
-# biased.
-# they all perform poorly
+# Estimate linear approximations to the treatment effect.
 fe <- felm(y ~ V1 * W | unit, data=data.train)
 re <-lmer(y~V1*W+(1 | unit), data=data.train)
 ols <- lm(y ~ V1 * W , data=data.train)
@@ -458,22 +394,11 @@ summary(ols)
 
 ```
 
-Here the linear models fail more completely, and instructively so. Because
-$\log(V1^2)$ is *even* in $V1$, its linear interaction with $V1$ is zero by
-construction: the fitted $V1{:}W$ terms come out at $0.015$, $-0.019$ and
-$-0.020$, i.e. no detectable heterogeneity at all, even though the true CATE
-varies enormously with $V1$. The $W$ coefficients ($\approx -1.18$) still
-approximate the true ATE, $E[\log(V1^2)] = \psi(1/2) + \log 2 = -1.2704$. So a
-linear model gets the average right and the heterogeneity completely wrong.
+The effect $\log(V1^2)$ is even and the standard normal distribution is symmetric. The slope of the best linear approximation is therefore zero. The fitted interactions are 0.015, $-0.019$ and $-0.020$. The fitted coefficients on $W$ are about $-1.18$. The population intercept is $E[\log(V1^2)]=-\gamma-\log 2\approx-1.2704$, where $\gamma$ is Euler's constant.
 
 Now we run Causal Forest.  Again, first graph is predicted CATE against $V1$, the second one is the predicted CATE against true CATE, the third one adds error bars.
 
-The forest's ATE is $-1.2563$ (SE 0.0699) and $-1.2414$ (SE 0.0839) for the two
-variants, against the true $-1.2704$. Like the linear models, it gets the average
-about right. The difference is in the plots: the forest's fitted CATE traces the
-V-shape of $\log(V1^2)$ down to its minimum near $V1 = 0$, which no linear
-interaction can represent. It again flattens for $|V1| > 1.5$, where the data
-thin out.
+The estimated ATE is $-1.2563$ (SE 0.0699) and the ATT is $-1.2414$ (SE 0.0839). Both population targets are $-1.2704$. The forest detects curvature on both sides of zero. The effect decreases without bound as $|V1|$ approaches zero, so no fitted finite minimum is the minimum of the true function.
 
 
 ```{r}
@@ -499,13 +424,13 @@ Y.test <- data.test$y
 W.test <- data.test$W
 
 tau.forest4 = causal_forest(X, Y, W, clusters = as.integer(data.train$firm),
-                           mtry = ncol(X))
+                           mtry = ncol(X), num.threads = 4)
 
 average_treatment_effect(tau.forest4, target.sample = "all")
 average_treatment_effect(tau.forest4, target.sample = "treated")
 
 #tau.forest3 = causal_forest(X, Y, W, num.trees = 4000)
-tau.hat4 = predict(tau.forest4, X.test, estimate.variance = TRUE)
+tau.hat4 = predict(tau.forest4, X.test, estimate.variance = TRUE, num.threads = 4)
 sigma.hat4 = sqrt(tau.hat4$variance.estimates)
 
 data.test$pred4 <- tau.hat4$predictions
@@ -528,11 +453,7 @@ ggplot() + geom_errorbar(graph.data4, mapping=aes(x=cate,  ymin=lower,ymax=upper
 
 ##  Summary
 
-In all three designs the causal forest recovers the ATE within about one standard error and traces the shape of the true CATE, except in the sparse tails, where it flattens. The linear models recover the average but cannot represent the nonlinear CATEs. With 400 firm dummies in $X$, using `mtry = ncol(X)` helped this forest recover the modifier; at grf's default it rarely gets to split on the one effect modifier and its CATE predictions shrink toward the mean.
-
----
-
-In the last design $\log(V_1^2)$ is undefined at zero and falls without bound as $V_1$ approaches zero. The fitted curve should therefore be assessed on the realized test points, with particular care near zero.
+All three forest estimates of the ATE are within one reported standard error of the population values. On the test rows, the root mean squared errors for pooled OLS and the forest are 0.064 and 0.233 for the linear effect, 0.301 and 0.154 for the hinge and 2.175 and 0.603 for the log square. These comparisons concern one draw, mostly at firms represented in training.
 
 <!-- see-also-footer -->
 *Systematic treatment: [R](https://xiangao.github.io/causal_econometrics_guide/heterogeneous-effects.html) · [Julia](https://xiangao.github.io/causal_econometrics_julia/heterogeneous-effects.html).*

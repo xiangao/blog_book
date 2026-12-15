@@ -15,7 +15,7 @@ The usual test cannot tell these cases apart. If we want evidence that an effect
 
 ## Two one-sided tests
 
-We first choose a smallest effect size of interest. I write the resulting equivalence interval as $[-\Delta, +\Delta]$. An effect inside this interval is small enough to be negligible for the application.
+We choose a smallest effect size of interest $\Delta>0$ before seeing the results. With strict rejection we require $-\Delta<\theta<\Delta$ for equivalence. Both boundary points belong to the null.
 
 The two one-sided tests (TOST) procedure [@schuirmann-1987; @lakens-2017] uses two null hypotheses:
 
@@ -23,9 +23,9 @@ $$
 H_{01}: \theta \le -\Delta \quad \text{and} \quad H_{02}: \theta \ge +\Delta
 $$
 
-If we reject both null hypotheses at level $\alpha$, we declare equivalence. The claim is exactly that: both nonequivalence nulls are rejected at level $\alpha$, so the procedure falsely declares equivalence at most $\alpha$ of the time for any $\theta$ outside the interval. It is not a statement that $\theta$ lies inside $[-\Delta, +\Delta]$ with probability $1 - 2\alpha$. A frequentist interval does not carry that reading.
+We declare equivalence when both one-sided $p$-values are strictly below $\alpha$. At or beyond either margin at least one component null is true. Rejecting both requires rejecting that true null. If each component test controls size at $\alpha$, so does the combined test. Welch's test uses an approximate reference distribution.
 
-An equivalent way to do the test is to check whether the $(1 - 2\alpha)$ confidence interval falls entirely inside $[-\Delta, +\Delta]$. When $\alpha = 0.05$, we use the 90% confidence interval.
+Use the matching equal-tailed $(1-2\alpha)$ interval with the same estimate, standard error and critical value. Its lower endpoint must exceed $-\Delta$ and its upper endpoint must be less than $\Delta$. Touching a margin fails the strict test. At $\alpha=0.05$ we use the 90% interval.
 
 ## Using `TOSTER` in R
 
@@ -61,7 +61,7 @@ If the substantive tolerance is instead $\Delta = 2$ seconds:
 t_TOST(formula = qsec ~ am, data = mtcars, eqb = 2, var.equal = FALSE)
 ```
 
-Now the 90% confidence interval $[-0.27, 1.91]$ lies completely inside $[-2, 2]$. Both one-sided tests reject ($p_1 < 0.001$, $p_2 = 0.039$), so the groups are statistically equivalent within $\pm 2$ seconds at $\alpha = 0.05$.
+For automatic minus manual, the estimate is 0.823 seconds. The interval to five decimal places is $[-0.26776,1.91408]$. Both one-sided tests reject at the two-second bound ($p_1=0.000081$ and $p_2=0.03862$). For this symmetric test the margin must exceed the larger absolute endpoint. Comparing the two bounds illustrates sensitivity. A confirmatory analysis needs a prespecified bound.
 
 ## Bayesian equivalence testing and units
 
@@ -73,7 +73,7 @@ Both terms are marginal likelihoods, so each one integrates the likelihood over 
 
 The two R packages use different units. `TOSTER::t_TOST(eqb = ...)` takes the bound in the original outcome units, which are seconds here. `BayesFactor::ttestBF(nullInterval = ...)` expects a standardized effect size in Cohen's $d$.
 
-We therefore need to divide the raw bound by the pooled standard deviation before passing it to `ttestBF`:
+For illustration, we divide the raw bound by the observed pooled standard deviation. This defines a data-dependent standardized region in a common-variance model. The Welch comparison above allows unequal variances.
 
 ```{r}
 #| message: false
@@ -95,11 +95,11 @@ With $s_{\text{pooled}} \approx 1.77$, $\Delta = 2$ corresponds to $d \approx 1.
 ttestBF(formula = qsec ~ am, data = mtcars, nullInterval = c(-delta_d, delta_d))
 ```
 
-The Bayes factor is 0.98 for an effect inside $[-\Delta, +\Delta]$ relative to the point null and 0.022 for an effect outside it. Their ratio is about $45:1$ ($0.98 / 0.022 \approx 44.5$) in favor of the equivalence interval. The two analyses point the same way for this bound and this prior. They are not the same test and they answer different questions: TOST controls the rate at which equivalence is wrongly declared, while the Bayes factor weighs evidence for two regions under a prior we chose. Agreement here is a fact about this example, not a general correspondence.
+The two factors compare the inside and outside regions with the same point null. Dividing gives $0.981331/0.022036\approx44.53$ in favor of the inside region. This multiplies the prior odds. With the default Cauchy scale $1/\sqrt{2}$, the prior mass of this standardized interval is 0.6444 and its posterior mass is 0.9878. These probabilities refer to the region computed using the observed scale.
 
 ## Choosing the equivalence bound
 
-The data cannot choose $\Delta$ for us. It has to come from the application. We might use the smallest effect with a meaningful practical or economic consequence, or the smallest effect that would justify the cost of an intervention. Another option is @simonsohn-2015's "small telescopes" benchmark: use the effect size that an earlier study had only 33% power to detect, denoted by $d_{33\%}$. The 33% refers to power, not to 33% of the original estimate; $d_{33\%}$ is a little more than half of $d_{80\%}$.
+The data cannot choose $\Delta$ for us. It has to come from the application. We might use the smallest effect with a meaningful practical or economic consequence, or the smallest effect that would justify the cost of an intervention. Another option is @simonsohn-2015's "small telescopes" benchmark: use the effect size that an earlier study had only 33% power to detect, denoted by $d_{33\%}$. The 33% refers to power. For a two-sided normal test at 5% with fixed standard error, $d_{33\%}/d_{80\%}\approx 0.542$. This ratio depends on the test and design.
 
 ## What to report
 

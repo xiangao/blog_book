@@ -18,8 +18,7 @@ estimators do not give exactly the same answer.
 The panel is the California Proposition 99 data: annual per-capita cigarette
 sales in packs for 39 states from 1970 to 2000, arranged as a $39 \times 31$
 matrix with California in the treated row, 38 donor states, and 19 pre-treatment
-years before the 1989 tax increase. Every estimator below sees exactly the same
-matrix; all that differs is how each weights the donors and the pre-periods.
+years before the 1989 tax increase. All four methods use these observations. The first three combine observed donor outcomes, while TASC estimates a latent state.
 
 ```{julia}
 #| eval: false
@@ -28,9 +27,25 @@ using CSV, DataFrames, Statistics
 using SynthDiD
 using TASC
 
-df    = CSV.read("california_prop99.csv", DataFrame)
-# ... pivot to N×T matrix Y, N0 = 38 donors, T0 = 19 pre-treatment years
-# (full setup code below)
+df     = CSV.read("california_prop99.csv", DataFrame)
+states = sort(unique(df.State))
+years  = sort(unique(df.Year))
+N, T   = length(states), length(years)
+
+Y_wide      = zeros(N, T)
+treated_vec = zeros(Bool, N)
+for row in eachrow(df)
+    i = findfirst(==(row.State), states)
+    t = findfirst(==(row.Year), years)
+    Y_wide[i, t] = row.PacksPerCapita
+    treated_vec[i] |= (row.treated == 1)
+end
+
+ctrl_idx = findall(.!treated_vec)
+trt_idx  = findall(treated_vec)
+Y  = Y_wide[vcat(ctrl_idx, trt_idx), :]   # donors first
+N0 = length(ctrl_idx)                      # 38
+T0 = findfirst(==(1989), years) - 1        # 19
 
 tau_did  = did_estimate(Y, N0, T0)
 tau_sdid = synthdid_estimate(Y, N0, T0)
@@ -66,19 +81,13 @@ counterfactual.
 **DiD (-27.35)** assigns equal weight to every control state and every
 pre-treatment year. California is compared to the average of all 38 donor
 states. Before treatment their raw mean was 130.57 packs per capita. California averaged 116.21.
-A level gap alone is not a problem for DiD, which differences it away. What
-matters is whether the gap stays constant; if California's pre-period path
-diverges from the donor average, equal weights do not fit and the large DiD
-estimate is partly that misfit.
+DiD subtracts the average pre-treatment gap of $-14.36$ from the post-treatment gap of $-41.71$. A causal interpretation requires the untreated gap to be stable on average across those periods. The pre-treatment path can inform that assumption.
 
-**Synthetic control (-19.62)** replaces equal weights with donor weights chosen
-to match California's 1970-1988 cigarette sales. Once the pre-period fit is
-better, the post-treatment gap shrinks. The move from about -27 to about -20 is
-mostly the price of using a better control group.
+**Synthetic control (−19.62)** fits donor weights to the pre-treatment levels. We use the resulting post-treatment gap directly. The pre-treatment root mean squared gap falls from 7.16 packs for the adjusted DiD path to 1.66 for synthetic control. A smaller pre-treatment error alone cannot tell us the direction of the change in the post-treatment gap.
 
-**Synthetic DiD (-15.60)** adds time weights. The estimator can put more weight
-on the pre-treatment years that are more useful for the post-1988
-counterfactual. Here that moves the estimate a bit closer to zero.
+**Synthetic DiD (−15.60)** changes the donor fit and subtracts a weighted pre-treatment gap. Its raw post-treatment gap is $-40.96$. The fitted adjustment is $-25.35$. Holding these donor weights fixed and using uniform pre-treatment weights instead gives $-16.12$. In this order the change in time weights accounts for about half a pack. If we change time weights first, keeping the donors equally weighted, we get $-19.77$. The contribution attributed to each step depends on the order.
+
+In `SynthDiD.jl` 0.1.1 both donor optimizations reach the 10,000-step limit after sparsification. A separate active-set calculation with the same penalties gives $-19.51$ for synthetic control and $-15.61$ for synthetic DiD. We retain the original package estimates in the table.
 
 **TASC (-17.11)** does something different. Instead of choosing only weights, it
 fits a state-space model to the pre-treatment panel:
@@ -91,31 +100,29 @@ $$
 y_t = H\,x_t + r_t,\quad r_t \sim \mathcal{N}(0,R)
 $$ {#eq-tasc-time-aware-synthetic-control-2}
 
-The matrix $A$ describes how the latent factors move over time. After
-treatment, the filter continues using the donor panel, and the treated unit's
-row of $H$ maps the latent state to California's counterfactual. The TASC
-estimate (-17.11) lands between SC and SDiD in this example.
+The transition matrix $A$ governs how the latent factors evolve. After treatment the filter updates the state using only donor observations. A backward smoothing pass uses later donor data to revise earlier states. California's row of $H$ maps the smoothed states to its fitted untreated path. At the 200-iteration parameter values, using filtered states alone would give $-14.49$ packs. Smoothing gives $-17.11$.
 
 ## The figure
 
 ```{julia}
 #| eval: false
 #| echo: true
-# Counterfactual path for each method. omega_* / intercept_* are the donor
-# weights and (for DiD/SDiD) intercepts extracted from the fitted objects
-# above (e.g. tau_sdid.weights.omega for SynthDiD.jl) — this snippet is
-# schematic and omits that extraction step for brevity; it is not meant to
-# run as-is (hence eval: false).
-cfact_did  = omega_did'  * Y[1:N0, :] .+ intercept_did   # parallel trends
-cfact_sdid = omega_sdid' * Y[1:N0, :] .+ intercept_sdid
-cfact_sc   = omega_sc'   * Y[1:N0, :]                     # no intercept
+# Continue with the fitted objects above.
+function donor_path(fit, Y, N0, T0)
+    x = vec(fit.weights.omega' * Y[1:N0, :])
+    gap = Y[N0+1, 1:T0] .- x[1:T0]
+    x .+ sum(fit.weights.lambda .* gap)
+end
+cfact_did  = donor_path(tau_did, Y, N0, T0)
+cfact_sdid = donor_path(tau_sdid, Y, N0, T0)
+cfact_sc   = donor_path(tau_sc, Y, N0, T0)  # zero time weights
 cfact_tasc = vec(pred.target)
 tasc_se    = sqrt.(max.(vec(pred.variance), 0.0))
 ```
 
 ![Four counterfactual paths for California. Dashed lines (DiD, SDiD) use pre-period
-intercepts to enforce parallel trends; solid lines (SC, TASC) fit levels directly.
-The shaded band is the TASC 95% band for the latent untreated signal,
+gaps to adjust levels. SC fits levels directly. TASC uses the smoothed state.
+The shaded band is the pointwise TASC 95% band for the latent untreated signal,
 $\hat Y_{1t}(0) \pm 1.96\,\hat\sigma_t$, with the model parameters fixed at their EM
 estimates from the 200-iteration fit, which reached its iteration limit. It leaves out observation noise and parameter uncertainty.](tasc-prop99.svg)
 
@@ -123,18 +130,16 @@ Two things are visible in the figure that the table cannot show.
 
 The plotted DiD line includes a level adjustment and averages 116.21 packs before treatment, the same as California. Its year-to-year path differs from California’s. For synthetic DiD the adjustment uses the fitted time weights. The post-treatment gap to that line averages −15.60 packs.
 
-Second, the TASC band is narrow before treatment and wider after 1989. That is
-what I would expect. Before treatment, the smoother can use information from
-both directions in time. After treatment, the filter has to move forward
-without California's observed outcomes, so the uncertainty accumulates through
-$P_{t+1} = AP_tA^\top + Q$.
+The mean conditional standard deviation of the latent signal rises from 0.575 before treatment to 0.654 afterward. The prediction variance $AP_tA^\top + Q$ precedes the donor update and smoothing step. For 1989, the signal standard deviation falls from 1.628 before the update to 0.754 after the donor update and 0.631 after smoothing. Adding one pack to every donor in 2000 changes earlier post-treatment predictions by up to 0.117 packs. Altering only California's post-treatment outcomes leaves the fitted untreated path unchanged.
+
+The pointwise bands do not give a band for the 12-year mean. With the fitted parameters fixed, the standard deviation of the mean untreated signal is 0.293 packs when we include the covariance between dates. Adding independent California observation noise raises it to 0.533 packs.
 
 ## What the comparison teaches
 
 | Comparison | What mainly differs |
 |---|---|
-| DiD vs SC | Unit weights — equal vs optimised donor match |
-| SC vs SDiD | Mainly time weights, but SDiD also adds an intercept and regularizes the unit weights |
+| DiD vs SC | Donor weights and removal of the pre-period level adjustment |
+| SC vs SDiD | A regularized donor fit with an intercept and a weighted pre-period adjustment |
 | SC vs TASC | Model — weight fitting vs latent state-space |
 | SC/SDiD vs TASC | Uncertainty — point estimate vs a model-based latent-signal band |
 
@@ -144,36 +149,9 @@ time periods. TASC is useful when the outcome series has persistent dynamics
 and we want uncertainty for the counterfactual path, not just one average
 number.
 
-For this panel, the three methods that try to match the pre-period give
-estimates between about -15.6 and -19.6. DiD is the outlier. I would read this as a
-problem with equal weights, not as evidence that the effect of Proposition 99
-depends on the estimator.
+The estimates range from $-27.35$ to $-15.60$ packs per capita. The decomposition explains the arithmetic of the disagreement. Deciding which untreated path is most plausible requires assumptions about how California would have evolved after 1988.
 
-## Setup code
-
-```{julia}
-#| eval: false
-#| echo: true
-df     = CSV.read("california_prop99.csv", DataFrame)
-states = sort(unique(df.State))
-years  = sort(unique(df.Year))
-N, T   = length(states), length(years)
-
-Y_wide      = zeros(N, T)
-treated_vec = zeros(Bool, N)
-for row in eachrow(df)
-    i = findfirst(==(row.State), states)
-    t = findfirst(==(row.Year), years)
-    Y_wide[i, t] = row.PacksPerCapita
-    treated_vec[i] |= (row.treated == 1)
-end
-
-ctrl_idx = findall(.!treated_vec)
-trt_idx  = findall(treated_vec)
-Y  = Y_wide[vcat(ctrl_idx, trt_idx), :]   # donors first
-N0 = length(ctrl_idx)                      # 38
-T0 = findfirst(==(1989), years) - 1        # 19
-```
+## Software
 
 The `SynthDiD.jl` package provides `did_estimate`, `synthdid_estimate`, and
 `sc_estimate`. The `TASC.jl` package provides `fit_tasc` and

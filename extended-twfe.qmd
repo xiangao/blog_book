@@ -70,7 +70,7 @@ TWFE has issues when there is staggered adoption and heterogeneous treatment eff
 
 @goodman-bacon-2021 demonstrates that the two-way fixed-effects (TWFE) estimator in a staggered adoption setting can be represented as a weighted average of all possible 2x2 difference-in-differences (DID) estimates between different cohorts. However, when treatment effects change over time heterogeneously across cohorts, the “forbidden” comparisons that use post-treatment data from early adopters as controls for late adopters may introduce bias in the TWFE estimator. We employ the procedure outlined in @goodman-bacon-2021 and decompose the TWFE estimate using the command bacon in the bacondecomp package.
 
-"Negative weights" can be the other issue.  Basically it is a weighted average of comparison between different cohorts.  The weights can be negative in a TWFE model.
+Here the Bacon comparison weights are nonnegative. When we express the treatment component of TWFE as a weighted sum of individual effects, each treated observation gets its residualized treatment divided by the residual sum of squares. Some of these weights are negative.
 
 
 ```{r}
@@ -103,12 +103,7 @@ splits into four kinds of 2x2 comparison:
 | Earlier vs Later Treated | 0.176 | 1.978 |
 | Later vs Earlier Treated | 0.052 | 0.323 |
 
-The clean comparisons — treated against never-treated — carry 46% of the weight
-and give 1.61. The forbidden ones, which use already-treated units as controls,
-carry 0.314 + 0.052 = 37% and give much smaller numbers, 0.75 and 0.32. That is
-what pulls the TWFE estimate down from 1.61 to 1.34.
-
-The problem shown in Bacon decomposition here is the comparison between "Later" and "Earlier Treated".  It's a "forbidden" comparison.
+Comparisons with never-treated municipalities carry 45.8% of the weight. Earlier adopters compared with later adopters before the latter switch carry 17.6%. Both require parallel untreated trends and no anticipation. The other 36.6% use already-treated municipalities as controls. With parallel untreated trends and no anticipation, a later adopter's contrast subtracts the change in the earlier adopter's treatment effect. That change can have either sign.
 
 TWFE with event history type of graph.
 
@@ -130,8 +125,8 @@ df.use <- df[which(df$treatment_mean<1),]
 
 df.twfe <- as_tibble(get.cohort(df.use,D="indirect",index=c("bfs","year"),start0 = TRUE))
 
-# time_to_treatment is NA when the unit is always treated, or never treated.  It needs to be set to an arbitrary value for the twfe model.
-df.twfe$treat <- as.numeric(df.twfe$treatment_mean>0) # drop always treated units
+# Always-treated units are already excluded. The never treated have treat = 0.
+df.twfe$treat <- as.numeric(df.twfe$treatment_mean>0)
 df.twfe[which(is.na(df.twfe$Time_to_Treatment)),'Time_to_Treatment'] <- 0 # can be an arbitrary value
 twfe.est <- feols(nat_rate_ord ~ i(Time_to_Treatment, treat, ref = -1)| bfs + year,
                   data = df.twfe, cluster = "bfs")
@@ -146,10 +141,7 @@ p.twfe
 
 ```
 
-The event study and every estimator below use `df.use`, which drops the 283
-always-treated municipalities. The static TWFE above used the full panel, where
-"later vs always treated" comparisons carry 31% of the weight. On the same
-restricted sample, static TWFE gives:
+The event study drops the 283 municipalities treated throughout the panel. This removes all 15 comparisons against the always-treated and preserves the other 225 two-by-two estimates. Their weights are rescaled by dividing by $1-0.31446$. The restricted static regression gives
 
 ```{r}
 #| label: twfe-same-sample
@@ -168,7 +160,7 @@ The @sun-abraham-2021 estimator is a weighted average of the average treatment e
 #| cache: true
 
 df.sa <- df.twfe
-df.sa[which(is.na(df.sa$FirstTreat)),"FirstTreat"] <- 1000 # replace NA with an arbitrary number
+df.sa[which(is.na(df.sa$FirstTreat)),"FirstTreat"] <- 1000 # use a year after the panel ends
 model.sa.1 <- feols(nat_rate_ord~sunab(FirstTreat,year)|bfs+year,
                     data = df.sa, cluster = "bfs")
 summary(model.sa.1,agg = "ATT")
@@ -179,6 +171,8 @@ p.sa <- esplot(sa.output,Period = 'Time',Estimate = 'Estimate',
                              SE = 'Std. Error', xlim = c(-12,10))
 p.sa
 ```
+
+The event plots label the last untreated year 0 and adoption 1. TWFE and Sun–Abraham omit the last untreated year. With heterogeneous effects even a TWFE coefficient before adoption can load on differences in later effects across cohorts.
 
 ## Callaway and Sant’Anna
 
@@ -215,6 +209,8 @@ p.cs.1 <- esplot(cs.output,Period = 'time',Estimate = 'Estimate',
 p.cs.1
 ```
 
+For the pre-treatment estimates here, `att_gt` uses the change from the preceding year. The point plotted at 0 can therefore differ from zero. The post-treatment estimates use the last untreated year as their baseline.
+
 ### Imai, Kim, and Wang
 
 PanelMatch is an R package implementing a set of methodological tools proposed by @imai-2023 that enables researchers to apply matching methods for causal inference on time-series cross-sectional data with binary treatments. The package includes implementations of matching methods based on propensity scores and Mahalanobis distance, as well as weighting methods. PanelMatch enables users to easily calculate a variety of possible quantities of interest, along with standard errors. The software is flexible, allowing users to tune the matching, refinement, and estimation procedures with a large number of parameters. The package also offers a variety of visualization and diagnostic tools for researchers to better understand their data and assess their results.
@@ -250,9 +246,12 @@ PM.results.placebo <- PanelMatch(lag=3,
                          lead = c(0:3),
                          match.missing = TRUE,
                          placebo.test = TRUE)
+set.seed(2101)
 PE.results.pool <- PanelEstimate(PM.results, panel.data = pd, pooled = TRUE)
 summary(PE.results.pool)
+set.seed(2102)
 PE.results <- PanelEstimate(PM.results, panel.data = pd)
+set.seed(2103)
 PE.results.placebo <- placebo_test(PM.results.placebo, panel.data = pd, plot = F)
 est_lead <- as.vector(estimates(PE.results))
 est_lag <- tryCatch(as.vector(estimates(PE.results.placebo)),
@@ -261,7 +260,8 @@ sd_lead <- tryCatch(apply(PE.results$bootstrapped.estimates,2,sd),
                     error = function(e) rep(NA, length(est_lead)))
 sd_lag <- tryCatch(apply(PE.results.placebo$bootstrapped.estimates,2,sd),
                    error = function(e) rep(NA, length(est_lag)))
-coef <- c(est_lag, 0, est_lead)
+# PanelMatch 3.1.3 reports baseline minus earlier. Plot earlier minus baseline.
+coef <- c(-est_lag, 0, est_lead)
 sd <- c(sd_lag, 0, sd_lead)
 pm.output <- cbind.data.frame(ATT=coef, se=sd, t=c(-2:4))
 p.pm <- esplot(data = pm.output,Period = 't',
@@ -270,9 +270,16 @@ p.pm
 
 ```
 
+PanelMatch 3.1.3 subtracts each earlier outcome from the last untreated outcome. We reverse the two placebo signs to plot changes from that baseline. The standard errors stay the same.
+
+The three lags and leads 0–3 leave 346 eligible switches. We match on treatment history through adoption. At lead 3 alone, municipalities that have since adopted receive an average of 22.6% of the control weight.
+
+Pooling equally over leads 0–3 gives 1.178 percentage points. For a sensitivity check we keep the same focal municipalities and restrict each matched set to controls untreated through lead 3. We renormalize their weights within the set and average over the same four leads. The pooled estimate rises to 1.368 percentage points. Selecting controls by future adoption changes the comparison group.
+
+
 ### Liu, Wang and Xu
 
-@liu-wang-xu-2024 proposes a method for estimating the fixed effect counterfactual model by utilizing the untreated observations. It is essentially an imputation method that uses the untreated observations to estimate the counterfactual outcome for the treated.
+@liu-wang-xu-2024 use untreated observations to fit the counterfactual model. The call supplies the full panel in `df`. The fitted object retains 926 municipalities, the same ones retained in `df.use`. We check this using `out.fect$id`.
 
 ```{r}
 #| message: false
@@ -282,7 +289,7 @@ p.pm
 library(fect)
 out.fect <- fect(nat_rate_ord~indirect, data = df,
                  index = c("bfs","year"),
-                 method = 'fe', se = TRUE)
+                 method = 'fe', se = TRUE, cores = 3, seed = 2104)
 print(out.fect$est.avg)
 
 fect.output <- as.matrix(out.fect$est.att)
@@ -294,7 +301,7 @@ p.fect <- esplot(fect.output,Period = 'Time',Estimate = 'ATT',
                    CI.upper = 'CI.upper',xlim = c(-12,10))
 p.fect
 ```
-@borusyak-jaravel-spiess-2024 with package didimputation almost gives the same result as @liu-wang-xu-2024.
+We also checked `didimputation` 0.5.1 [@borusyak-jaravel-spiess-2024] with municipality and year effects on the same 926 municipalities. The overall estimate is 1.5064 and all 18 post-treatment estimates agree with the imputation fit above. Its municipality-clustered standard error for the average is 0.187. The fit above uses a bootstrap.
 
 
 ### Wooldridge
@@ -336,7 +343,7 @@ p.wool
 
 ```
 
-Note that in order to get pre-event estimates, we need to set "cgroup=never" in the etwfe function.  Otherwise, ETWFE will only give us post-event estimates. Under the default setting, the control group comprises the “not-yet” treated units, therefore all pre-treatment effects are mechanistically set to zero.  By setting "cgroup=never", we only use never treated units as the control group.  This way we can get pre-treatment estimates, but we are not using all available information for the control group, therefore the estimates may not be as efficient as the default setting.  That cost is visible in the two runs below: the never-treated version gives an ATT of 1.33 with a standard error of 0.288, while the default not-yet-treated version gives 1.51 with a standard error of 0.188 --- a little over a third narrower.
+With `cgroup="never"` we can estimate the pre-event contrasts shown here. Under the default specification the pre-treatment effects are constrained to zero. In these runs the never-treated specification gives 1.331 (0.288) and the default gives about 1.51 (0.188). With the default, every treated cohort-year has a free interaction. The other rows identify the additive fit. Here the resulting post-treatment averages agree with those from imputing outcomes using untreated observations. The difference in two reported standard errors does not establish an efficiency ranking.
 
 Also we don't have control variable here.  If we have, it is very easy to incorporate into ETWFE.  Wooldridge used the Mundlak device to incorporate control variables, which is a very simple and intuitive way to do it.
 
@@ -372,7 +379,7 @@ p.wool2
 
 ## Comparing the estimators
 
-It is worth collecting what all of these produced on the same data:
+The following estimates differ in sample restrictions, comparisons or aggregation. The bootstrap standard errors shown for PanelMatch and imputation come from the fitted objects in this run.
 
 | estimator | ATT | s.e. |
 |---|---:|---:|
@@ -380,44 +387,23 @@ It is worth collecting what all of these produced on the same data:
 | TWFE (without always-treated) | 1.609 | 0.195 |
 | Sun and Abraham | 1.331 | 0.288 |
 | Callaway and Sant'Anna (simple) | 1.331 | 0.302 |
-| Callaway and Sant'Anna (dynamic) | 1.221 | 0.631 |
-| Imai, Kim and Wang | 1.178 | 0.335 |
-| Liu, Wang and Xu | 1.506 | 0.204 |
-| Wooldridge ETWFE | 1.330 | 0.288 |
+| Callaway and Sant'Anna (dynamic) | 1.220 | 0.631 |
+| Imai, Kim and Wang (pooled leads 0–3) | 1.178 | `r sprintf("%.3f", PE.results.pool$standard.error)` |
+| Liu, Wang and Xu | 1.506 | `r sprintf("%.3f", out.fect$est.avg[1, "S.E."])` |
+| Wooldridge ETWFE (never-treated) | 1.331 | 0.288 |
+| Wooldridge ETWFE (default) | 1.51 | 0.188 |
 
-Three things stand out. Sun-Abraham, Callaway-Sant'Anna and ETWFE agree to three
-digits at 1.33 — they are different routes to the same never-treated-control
-estimand, and they land on the same number. The spread across the six heterogeneity-robust estimators, 1.18 to 1.51, is
-smaller than their standard errors, so on this data the choice among them does
-not change the conclusion.
+The never-treated comparisons recover the same simple average here. We compute 129 post-treatment cohort-year contrasts relative to each cohort's last untreated year and average them with cohort-size weights. This gives 1.3309. Averaging first within each event time and then equally over horizons gives 1.22047. There are 514 switchers at adoption and only two at horizon 17. The dynamic 95% interval includes zero.
 
-TWFE needs more care, because the two TWFE rows use different samples. On the
-full panel it gives 1.339, close to the robust estimators. But those estimators
-all use `df.use`, which drops the 283 always-treated municipalities. On that same
-sample TWFE gives 1.609, about 0.28 above Sun-Abraham, Callaway-Sant'Anna and
-ETWFE, or about 1.4 of its standard errors. The full-panel TWFE lands near 1.33
-because its "later vs always treated" comparisons, 31% of the weight with an
-average of 0.75, pull it down. So the closeness says nothing
-about how small the contamination is. Compared on the same sample, TWFE is the
-outlier.
+The full-panel TWFE estimate is 1.339. Removing municipalities treated throughout changes the available comparisons and gives 1.609. The restricted estimate differs from the simple never-treated average by 0.278. Using the same municipality weights for both estimates, we get an estimated covariance of 0.0361 and an asymptotic standard error of 0.239 for the difference. This calculation treats municipalities as independent draws and estimates cohort shares. The corresponding 95% interval for the difference includes zero.
 
 ## Staggered DiD with treatment reversal
 
-With treatment reversal (ie., the treated units go back to control), Wooldridge's method still works.  However, I don't think package "etwfe" has it implemented.
-
-Several packages handle treatment reversal. Besides `fect` and `PanelMatch`, the estimator of @dechaisemartin-dhaultfoeuille-2020, implemented in `DIDmultiplegt` and its successor `did_multiplegt_dyn` (R and Stata), was designed for treatments that switch on and off. It compares units whose treatment changes between two periods with units whose treatment does not, so it never uses a switching unit as a control.
-
-We can probably manually do ETWFE with treatment reversal.  See Wooldridge's dropbox for the code in Stata.  The basic idea is to treat cohorts as different treatment beginning time and exit time combinations.  Then do the same regression with interactions of cohort dummies with the time dummies.  It is very flexible.  The tricky part is to get the marginal effect and its standard error right.
+With treatment reversal, first adoption alone no longer describes a municipality's exposure. We need to specify the path, the comparison path, the horizon and any carryover assumptions. Methods such as `fect`, `PanelMatch` and `did_multiplegt_dyn` allow different designs. Eligibility for a comparison depends on the treatment history over the relevant window. A unit that switches at some other date can still supply a comparison in an eligible window.
 
 ## Summary
 
-With staggered adoption and effects that vary across cohorts, a single TWFE coefficient mixes clean comparisons with forbidden ones that use already-treated units as controls. The Goodman-Bacon decomposition shows the mix. Sun-Abraham, Callaway-Sant'Anna, imputation (Borusyak et al., Liu-Wang-Xu), PanelMatch and Wooldridge's ETWFE all avoid the forbidden comparisons in different ways. ETWFE is the simplest: a TWFE regression flexible enough to give each cohort its own effect in each period.
-
-On the Swiss naturalization data, TWFE on the full panel gives 1.339. The decomposition shows 37% of the weight on forbidden comparisons, which pull the estimate down from the clean comparisons' 1.61. Sun-Abraham, Callaway-Sant'Anna and ETWFE agree at 1.33, and the six robust estimators fall between 1.18 and 1.51. They drop the always-treated municipalities, and on that sample TWFE gives 1.609, so the full-panel agreement is a coincidence of samples. Treatment reversal needs `fect`, PanelMatch or `did_multiplegt_dyn`, or ETWFE built by hand with exit cohorts.
-
----
-
-Changing from the full panel to the restricted panel changes the units and eligible comparisons. Comparing 1.339 with 1.609 alone cannot isolate the estimator change. The 37% in the Bacon decomposition is a share of comparison weights.
+In the Swiss panel, comparisons against already-treated municipalities receive 36.6% of the full TWFE weight. Dropping those treated throughout leaves 7.5% on later-versus-earlier comparisons. The estimates of 1.339 and 1.609 therefore summarize different comparisons. We report the control group, eligible cohorts and event-time weights alongside each result.
 
 <!-- see-also-footer -->
 *Systematic treatment: [R](https://xiangao.github.io/causal_econometrics_guide/did.html) · [Julia](https://xiangao.github.io/causal_econometrics_julia/did.html).*

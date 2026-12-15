@@ -40,7 +40,7 @@ from causalml.inference.tree import UpliftRandomForestClassifier
 from causalml.metrics import plot_gain
 
 from sklearn.model_selection import train_test_split
-import importlib
+import importlib.metadata
 print(importlib.metadata.version('causalml') )
 
 df, x_names = make_uplift_classification()
@@ -66,7 +66,8 @@ p = clf.predict(df_test[x_names].values)
 df_res = pd.DataFrame(p, columns=clf.classes_)
 df_res.head()
 
-uplift_model = UpliftRandomForestClassifier(control_name='control')
+uplift_model = UpliftRandomForestClassifier(
+    control_name='control', random_state=4701, n_jobs=2)
 
 uplift_model.fit(df_train[x_names].values,
                  treatment=df_train['treatment_group_key'].values,
@@ -105,9 +106,19 @@ auuc_metrics = (synth.assign(is_treated = 1 - actual_is_control[synthetic],
                      .drop(columns=list(uplift_model.classes_[1:])))
 
 plot_gain(auuc_metrics, outcome_col='conversion', treatment_col='is_treated')
+
+# Conditional on the training allocation in this balanced experiment,
+# the remaining counts fix the assignment probabilities in the test set.
+a = df_test["treatment_group_key"]
+y = df_test["conversion"]
+p = a.value_counts(normalize=True)
+assert set(p.index) == set(uplift_model.classes_)
+value = (actual_is_best * y / a.map(p)).mean()
+control = (actual_is_control * y / p["control"]).mean()
+print(value, control, value - control)
 ```
 
-The gain curve describes ranking. The code retains every control and the participants who received their recommended treatment. For the value of a fixed rule $d$ on held-out randomized data, use all participants and average $I\{A=d(X)\}Y/p(A\mid X)$, where $p$ is the known assignment probability. To estimate incremental value, subtract the analogous mean under always assigning control.
+For the gain curve we keep controls and participants assigned the recommended treatment. For a rule $d$ fixed before seeing the test outcomes, we divide the weighted sum by the full test size. With positive assignment probabilities conditional on training, the score is $I\{A=d(X)\}Y/p(A\mid X,\mathrm{training})$. A control contributes if the rule recommends control. The generator permutes 1,000 labels per arm. Conditional on the training allocation, the remaining fractions are the assignment probabilities under this design. In a Bernoulli experiment we would use the design probabilities instead. In this run we estimate a value of 0.6131 against 0.5132 for the control rule. The incremental estimate of 0.0999 uses all 800 test rows.
 
 ## R: causal forest for CATE
 
@@ -188,32 +199,26 @@ barplot(imp, names.arg = colnames(X),
 #| warning: false
 #| cache: true
 
-# Omnibus test: is there significant CATE heterogeneity?
+# Do larger predictions track larger effects in a linear projection?
 test_calibration(cf)
 ```
 
-The forest gives a mean estimated CATE of 0.307 against the true 0.300. Sorting
-on the estimate, the targeted group averages an *estimated* CATE of 0.858 against
-0.071 for the rest. Because this is a simulation we can also look at the truth
-under that same rule: 0.872 and 0.054, a roughly sixteenfold gap where the
-estimates implied twelve. Either way the separation is wide, which is what makes
-the targeting worth doing rather than treating everyone. The estimated pair is
-what a practitioner would actually have; the true pair is available here only to
-audit the exercise.
+The mean estimated effect is 0.307 compared with a true sample mean of 0.300. The top 30% and the rest have estimated means of 0.858 and 0.071. Their true means are 0.872 and 0.054. If we can treat only 30%, the selected group delivers a true gain of 0.262 per person across the whole sample. Ranking by the true effects gives 0.2624 at the same capacity. Without a cost or capacity limit, treating everyone gives 0.300 because the remaining group also benefits on average.
 
-The `test_calibration()` output is a useful diagnostic. It checks whether units
-with higher predicted CATEs also appear to have higher treatment effects.
+The forest uses out-of-bag predictions. The cutoff uses all predicted effects in this sample. For an independent evaluation we would learn the rule and cutoff before seeing the evaluation outcomes.
+
+The differential calibration coefficient is 1.042 with SE 0.032. The printed one-sided test compares the slope with zero. Perfect calibration would give a slope of one. The test can miss heterogeneity unrelated to the predictions.
 
 ## Uplift vs CATE: the same thing with different vocabulary
 
 | Uplift term | Causal inference term |
 |---|---|
 | Uplift score | $\hat\tau(x)$ — estimated CATE |
-| Persuadables | Covariate profiles with $\tau(x) > 0$ |
-| Do-not-disturbs | Covariate profiles with $\tau(x) < 0$ |
+| Persuadables | People with $Y(1)=1$ and $Y(0)=0$ |
+| Do-not-disturbs | People with $Y(1)=0$ and $Y(0)=1$ |
 | Cumulative gain curve | Ranking diagnostic |
-| Uplift tree | Causal tree / honest tree |
-| Uplift forest | Causal forest (grf) |
+| Uplift tree | Tree estimating treatment contrasts. Honesty depends on sample splitting. |
+| Uplift forest | Forest estimating treatment contrasts. The splitting and estimation methods vary. |
 
 The two vocabularies are not quite identical. "Persuadable" names an individual; $\tau(x)$ is an average over everyone sharing the profile $x$. A positive $\tau(x)$ says that subgroup gains on average. It does not say each member of it gains. Sorting individuals into persuadables and do-not-disturbs needs assumptions about individual potential outcomes, and a CATE does not supply them.
 

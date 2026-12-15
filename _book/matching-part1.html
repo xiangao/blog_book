@@ -298,7 +298,7 @@ window.Quarto = {
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./ols-ate.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">12</span>&nbsp; <span class="chapter-title">When is OLS coefficient the ATE</span></span></a>
+ <span class="menu-text"><span class="chapter-number">12</span>&nbsp; <span class="chapter-title">When is the OLS coefficient the ATE?</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
@@ -637,14 +637,14 @@ window.Quarto = {
 </header><p>This chapter follows R’s <code>MatchIt</code> and <code>WeightIt</code> packages <span class="citation" data-cites="ho-imai-king-stuart-2011 greifer-weightit">(<a href="references.html#ref-ho-imai-king-stuart-2011" role="doc-biblioref">Ho et al. 2011</a>; <a href="references.html#ref-greifer-weightit" role="doc-biblioref">Greifer, n.d.</a>)</span>.</p>
 <section id="assumptions" class="level2" data-number="13.1"><h2 data-number="13.1" class="anchored" data-anchor-id="assumptions">
 <span class="header-section-number">13.1</span> Assumptions</h2>
-<p>Matching and weighting require three assumptions for causal identification in observational studies: (1) SUTVA, (2) ignorability (unconfoundedness), and (3) overlap (positivity). Under ignorability, conditioning on <span class="math inline">\(X\)</span> makes treatment assignment <span class="math inline">\(D\)</span> independent of the potential outcomes <span class="math inline">\(Y(0)\)</span> and <span class="math inline">\(Y(1)\)</span>. In practice, the distribution of <span class="math inline">\(X\)</span> is rarely balanced across treatment and control groups — matching and weighting restore that balance.</p>
+<p>For a causal interpretation we assume consistent potential outcomes, no interference, conditional exchangeability and overlap for the target population. Matching and weighting aim to improve balance. We check the remaining differences after estimation.</p>
 </section><section id="distance" class="level2" data-number="13.2"><h2 data-number="13.2" class="anchored" data-anchor-id="distance">
 <span class="header-section-number">13.2</span> Distance</h2>
 <p>Matching finds control units close to treated units in <span class="math inline">\(X\)</span>-space. The first question is how to define “close.”</p>
 <section id="propensity-score" class="level3" data-number="13.2.1"><h3 data-number="13.2.1" class="anchored" data-anchor-id="propensity-score">
 <span class="header-section-number">13.2.1</span> Propensity score</h3>
-<p>The most common distance measure is the propensity score (PS), which is the probability of being treated given <span class="math inline">\(X\)</span>. The benefit is that when there is high dimension of <span class="math inline">\(X\)</span>, we can reduce the dimension to a single number, the PS.</p>
-<p>There are many ways to estimate the propensity score, such as logit, or more flexible parametric “gam”, or other machine learning methods, such as “gbm”, “lasso”, “rpart”, “randomforest”, “cbps”, etc. Here CBPS has seen more popularity. The propensity scores are estimated using the covariate balancing propensity score (CBPS) algorithm, which is a form of logistic regression where balance constraints are incorporated into a generalized method of moments estimation of the model coefficients.</p>
+<p>The propensity score is the probability of treatment given <span class="math inline">\(X\)</span>. Within a level of the true score strictly between zero and one, the distribution of <span class="math inline">\(X\)</span> is the same in both arms. With an estimated score or approximate matches we check balance on the original covariates.</p>
+<p>We can estimate the propensity score with a logit, a generalized additive model (GAM) or a machine learning method. Covariate balancing propensity scores (CBPS) incorporate balance conditions into the estimation of the model coefficients.</p>
 </section><section id="distance-from-covariates" class="level3" data-number="13.2.2"><h3 data-number="13.2.2" class="anchored" data-anchor-id="distance-from-covariates">
 <span class="header-section-number">13.2.2</span> Distance from covariates</h3>
 <p>Or we can compute distance from covariates directly, not using propensity score. The distance can be computed using Mahalanobis distance, or Euclidean distance, or other distance measures.</p>
@@ -653,26 +653,26 @@ window.Quarto = {
 <p>With a distance, we then decide which method to use. The first few matching methods all need to specify a distance measure. They are matching based on distance. Then there are stratum matching methods, which do not need a distance measure. The last two methods are subsetting methods.</p>
 <section id="nearest-neighbor-matching" class="level3" data-number="13.3.1"><h3 data-number="13.3.1" class="anchored" data-anchor-id="nearest-neighbor-matching">
 <span class="header-section-number">13.3.1</span> Nearest neighbor matching</h3>
-<p>NNM is widely used; it is also known as greedy matching. It matches each treated unit to the closest control unit in terms of distance. The closest control unit is defined as the one with the smallest distance to the treated unit. If there are multiple control units with the same distance and we want a 1:1 match, one is randomly selected.</p>
+<p>Greedy nearest-neighbor matching takes the next focal unit and finds the closest eligible donor. Without replacement the result can depend on the order of the focal units. Ties depend on the matching rule and data order. Random tie-breaking is one possibility.</p>
 </section><section id="optimal-pair-matching" class="level3" data-number="13.3.2"><h3 data-number="13.3.2" class="anchored" data-anchor-id="optimal-pair-matching">
 <span class="header-section-number">13.3.2</span> Optimal pair matching</h3>
-<p>NNM is not optimal in the sense that it does not necessarily minimize the total distance between matched pairs. Optimal pair matching is a method that minimizes the total distance (or some other overall criterion) between matched pairs. It is more computationally intensive than NNM, but it can lead to better balance.</p>
+<p>Greedy matching can miss the minimum total distance without replacement. For example, take treated values 4 and 0 in that order and controls 3 and 6. The greedy total is 7. Swapping the donors gives 5. Optimal pair matching minimizes the sum under the specified constraints. A smaller distance does not guarantee better balance on every covariate.</p>
 </section><section id="optimal-full-matching" class="level3" data-number="13.3.3"><h3 data-number="13.3.3" class="anchored" data-anchor-id="optimal-full-matching">
 <span class="header-section-number">13.3.3</span> Optimal full matching</h3>
-<p>OFM assigns each unit (treated or control) to a subclass. Within each subclass it computes the sum of distances, and it chooses the subclasses to minimize the total distance across all of them. It is more computationally intensive than NNM and optimal pair matching. Weights are used based on subclass membership. Because all units are included, it can be used to estimate ATE.</p>
+<p>In standard full matching each subclass contains one treated unit and one or more controls, or one control and one or more treated units. We minimize the sum of treated–control distances within these subclasses, subject to the matching constraints and the solver tolerance. Weighting subclass contrasts by the treated, control or combined shares targets the ATT, ATC or ATE in the retained sample.</p>
 </section><section id="generalized-full-matching" class="level3" data-number="13.3.4"><h3 data-number="13.3.4" class="anchored" data-anchor-id="generalized-full-matching">
 <span class="header-section-number">13.3.4</span> Generalized Full matching</h3>
-<p>GFM is a variant of OFM. It uses a faster algorithm for large datasets.</p>
+<p>Generalized full matching uses an approximate algorithm designed for large samples.</p>
 </section><section id="genetic-matching" class="level3" data-number="13.3.5"><h3 data-number="13.3.5" class="anchored" data-anchor-id="genetic-matching">
 <span class="header-section-number">13.3.5</span> Genetic matching</h3>
-<p>Genetic matching (<code>method = "genetic"</code>, <span class="citation" data-cites="diamond-sekhon-2013">Diamond and Sekhon (<a href="references.html#ref-diamond-sekhon-2013" role="doc-biblioref">2013</a>)</span>) runs nearest neighbor matching on a <em>scaled</em> generalized Mahalanobis distance, where the scaling weights on the covariates are not fixed in advance but chosen by a genetic algorithm that searches for the weighting giving the best covariate balance. That search is the point of the method — and also why it is far slower than the alternatives above.</p>
+<p>Genetic matching (<code>method = "genetic"</code>, <span class="citation" data-cites="diamond-sekhon-2013">Diamond and Sekhon (<a href="references.html#ref-diamond-sekhon-2013" role="doc-biblioref">2013</a>)</span>) runs nearest neighbor matching on a <em>scaled</em> generalized Mahalanobis distance, where the scaling weights on the covariates are not fixed in advance but chosen by a genetic algorithm that searches for the weighting giving the best covariate balance. The time required depends on the search settings and sample.</p>
 </section><section id="exact-matching" class="level3" data-number="13.3.6"><h3 data-number="13.3.6" class="anchored" data-anchor-id="exact-matching">
 <span class="header-section-number">13.3.6</span> Exact matching</h3>
 <p>It’s a stratum matching. First subclasses are defined, by combinations of covariate values. Then units are assigned to subclasses. When a subclass has only either control or treated units, it is discarded.</p>
-<p>Exact matching is nonparametric, but it works only when covariates are discrete and it happens that there are enough treated and control units in each subclass.</p>
+<p>Exact matching keeps covariate patterns represented in both arms. Continuous covariates can also have exact matches, though repeated values may be rare.</p>
 </section><section id="coarsened-exact-matching" class="level3" data-number="13.3.7"><h3 data-number="13.3.7" class="anchored" data-anchor-id="coarsened-exact-matching">
 <span class="header-section-number">13.3.7</span> Coarsened exact matching</h3>
-<p>CEM is a more popular stratum matching. First bins are created after coarsening the covariates. then use exact matching on the covariate bins. CEM is nonparametric. User needs to decide how many bins to create for each covariate.</p>
+<p>With coarsened exact matching we first group covariate values into bins. We then match exactly on the bins. Differences in the original covariates can remain within each bin.</p>
 </section><section id="subclassification" class="level3" data-number="13.3.8"><h3 data-number="13.3.8" class="anchored" data-anchor-id="subclassification">
 <span class="header-section-number">13.3.8</span> Subclassification</h3>
 <p>Subclassification is another kind of stratum matching. It uses the propensity score to define bins, usually quantiles of PS in the treated group, or control group or overall, depending on target estimand.</p>
@@ -774,7 +774,7 @@ Sample sizes
 All     429     185</code></pre>
 </div>
 </div>
-<p><code>bal.tab</code> says the same thing against a stricter 0.05 threshold: all nine covariate contrasts fail, with <code>re74</code> the worst at <span class="math inline">\(-0.7211\)</span>.</p>
+<p>With the 0.05 threshold, <code>bal.tab</code> flags all nine covariate contrasts. By default it uses proportion differences on binary indicators and standardized differences on continuous covariates. That is why the largest absolute entry here is 0.7211 for <code>re74</code> even though <code>summary(m.out0)</code> shows larger standardized differences on race indicators.</p>
 <p>First do a PS match. The chunks below run several distance measures in turn — the logit of a logistic propensity score, a GAM score with smooth terms in age and education, CBPS targeting the ATC with replacement, Mahalanobis distance on the raw covariates, and full matching on a probit score. Each prints its own balance table; what changes across them is the <code>distance</code> row and how much of the covariate imbalance survives.</p>
 <div class="cell">
 <details open="" class="code-fold"><summary>Code</summary><div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb7"><pre class="downlit sourceCode r code-with-copy"><code class="sourceCode R"><span><span class="co"># Matching on logit of a PS estimated with logistic</span></span>
@@ -946,7 +946,7 @@ Discarded       0       0</code></pre>
 </div>
 </div>
 </div>
-<p>Or use CBPS.</p>
+<p>We next use CBPS for the ATC. We find one treated donor for each control and allow reuse. Here <code>method = "exact"</code> selects the just-identified balance equations. It does not impose exact matches on covariates.</p>
 <div class="cell">
 <details open="" class="code-fold"><summary>Code</summary><div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb15"><pre class="downlit sourceCode r code-with-copy"><code class="sourceCode R"><span><span class="co"># CBPS for ATC matching w/replacement, using the just-</span></span>
 <span><span class="co"># identified version of CBPS (setting method = "exact"):</span></span>
@@ -1036,6 +1036,7 @@ Discarded           0    0.  </code></pre>
 </div>
 </div>
 </div>
+<p>In this run with <code>CBPS</code> 0.24, <code>m.out3$model$converged</code> is 1. This is the optimizer code for reaching the iteration limit. The 429 controls use 93 treated donors. One donor appears 161 times, leaving an effective treated sample of 6.67. Raising <code>iterations</code> to 10,000 in <code>distance.options</code> gives code 0 and 89 donors. We use a different design for the outcome regression.</p>
 <div class="cell">
 <details open="" class="code-fold"><summary>Code</summary><div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb19"><pre class="downlit sourceCode r code-with-copy"><code class="sourceCode R"><span><span class="co"># Mahalanobis distance matching - no PS estimated</span></span>
 <span><span class="va">m.out4</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://kosukeimai.github.io/MatchIt/reference/matchit.html">matchit</a></span><span class="op">(</span><span class="va">treat</span> <span class="op">~</span> <span class="va">age</span> <span class="op">+</span> <span class="va">educ</span> <span class="op">+</span> <span class="va">race</span> <span class="op">+</span> <span class="va">married</span> <span class="op">+</span></span>
@@ -1222,7 +1223,7 @@ Discarded        0.         0</code></pre>
 <p>Note that <code>m.out4$distance</code> prints <code>NULL</code>: Mahalanobis matching estimates no propensity score at all, so there is no distance column and no <code>distance</code> row in its balance table. That is the point of the method — it works on the covariate space directly rather than collapsing it to a scalar.</p>
 </section><section id="estimation" class="level2" data-number="13.5"><h2 data-number="13.5" class="anchored" data-anchor-id="estimation">
 <span class="header-section-number">13.5</span> Estimation</h2>
-<p>After we get a matched data that we think is good enough, we can estimate the treatment effect. We use <code>m.out5</code>, the full match on a probit score.</p>
+<p>We use the probit full match. We retain all 614 rows. The remaining proportion gap for <code>nodegree</code> is 0.0504, or 0.1110 in standardized units.</p>
 <div class="cell">
 <details open="" class="code-fold"><summary>Code</summary><div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb29"><pre class="downlit sourceCode r code-with-copy"><code class="sourceCode R"><span><span class="va">m.data</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://kosukeimai.github.io/MatchIt/reference/match_data.html">match_data</a></span><span class="op">(</span><span class="va">m.out5</span><span class="op">)</span></span>
 <span></span>
@@ -1267,12 +1268,13 @@ Type: response
 Comparison: 1 - 0</code></pre>
 </div>
 </div>
-<p>The ATT is $1,977 with a subclass-clustered standard error of $704, <span class="math inline">\(p = 0.005\)</span>, and a 95% interval of <span class="math inline">\([596, 3357]\)</span>. Training raised 1978 earnings for those who took it.</p>
-<p>Note we allow interaction of treatment and covariates, but we do not need to demean the covariates here, since we are relying on “marginaleffects” and its “avg_comparisons” function to compute the average treatment effect. The “newdata” argument is used to specify the effect, in this case ATT. Note the weights are generated this way: since it’s ATT, all treated units are weighted by 1, and control units are weighted by <span class="math inline">\(p/(1-p)\)</span>, where <span class="math inline">\(p\)</span> is proportion of treated units in the subclass. Anyway, for full matching, we get the comparison of potential outcomes for the treated, with weights, and clustered standard errors on subclasses, because that is the level at which the comparison is conducted.</p>
+<p>The regression-adjusted ATT estimate is $1,977 with a subclass-clustered standard error of $704, <span class="math inline">\(p=0.005\)</span> and a 95% interval of <span class="math inline">\([596,3357]\)</span>. This calculation treats the fitted match as fixed.</p>
+<p>The <code>newdata</code> argument averages the fitted contrast over treated observations. Each treated unit has weight one. Within a subclass, control weights are proportional to the treated-to-control count ratio, with a common normalization. The simple weighted contrast is $1,855. Adjustment adds $122. The change equals minus the sum of the remaining treated-minus-control covariate gaps times their fitted control slopes.</p>
+<p>The matching tolerance matters. With <code>MatchIt</code> 4.7.2 and <code>optmatch</code> 0.10.8, adding <code>tol = 1e-5</code> to the full match reduces the sum of absolute probit score differences from 2.177302 to 2.169794. Repeating the regression gives $1,913 with a standard error of $744. At <code>tol = 1e-7</code> all the weights stay the same, but six links change and the clustered standard error becomes $758.</p>
 </section><section id="summary" class="level2" data-number="13.6"><h2 data-number="13.6" class="anchored" data-anchor-id="summary">
 <span class="header-section-number">13.6</span> Summary</h2>
-<p>Matching rests on SUTVA, unconfoundedness and overlap. It pairs treated and control units that are close in covariates. Closeness can be measured by a propensity score, estimated by logit, a GAM, CBPS or machine learning, or directly by a covariate distance such as Mahalanobis. The method then sets how units are paired: nearest neighbor, optimal pair, full and genetic matching use a distance, while exact, coarsened exact and subclassification match within strata. The test of a match is covariate balance, checked with <code>cobalt</code>.</p>
-<p>In the Lalonde data the raw groups are far apart, with standardized differences up to 1.88. After full matching on a probit score, a weighted regression with treatment-covariate interactions and <code>avg_comparisons</code> gives an ATT of $1,977 (704), clustered by subclass. Under conditional exchangeability given the matching covariates, consistency and overlap for the treated, this estimates higher 1978 earnings from training among participants.</p>
+<p>Matching rests on SUTVA, unconfoundedness and overlap. It pairs treated and control units that are close in covariates. Closeness can be measured by a propensity score, estimated by logit, a GAM, CBPS or machine learning, or directly by a covariate distance such as Mahalanobis. The method then sets how units are paired: nearest neighbor, optimal pair, full and genetic matching use a distance, while exact, coarsened exact and subclassification match within strata. We check covariate balance, overlap and the concentration of the weights.</p>
+<p>In the Lalonde data the raw groups are far apart, with standardized differences up to 1.88. After full matching on a probit score, a weighted regression with treatment-covariate interactions and <code>avg_comparisons</code> gives an ATT of $1,977 (704), clustered by subclass. For a causal interpretation we need the identification assumptions above and adequate adjustment for the remaining differences. A correctly specified linear conditional mean of untreated earnings in both groups is one sufficient outcome condition.</p>
 <hr>
 <!-- see-also-footer --><p><em>Systematic treatment: <a href="https://xiangao.github.io/causal_econometrics_guide/matching.html">R</a> · <a href="https://xiangao.github.io/causal_econometrics_julia/matching.html">Julia</a>.</em></p>
 
@@ -1741,8 +1743,8 @@ Ho, Daniel E., Kosuke Imai, Gary King, and Elizabeth A. Stuart. 2011. <span>“<
     }
   });
   </script><nav class="page-navigation"><div class="nav-page nav-page-previous">
-      <a href="./ols-ate.html" class="pagination-link" aria-label="When is OLS coefficient the ATE">
-        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text"><span class="chapter-number">12</span>&nbsp; <span class="chapter-title">When is OLS coefficient the ATE</span></span>
+      <a href="./ols-ate.html" class="pagination-link" aria-label="When is the OLS coefficient the ATE?">
+        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text"><span class="chapter-number">12</span>&nbsp; <span class="chapter-title">When is the OLS coefficient the ATE?</span></span>
       </a>          
   </div>
   <div class="nav-page nav-page-next">
@@ -1761,7 +1763,7 @@ Ho, Daniel E., Kosuke Imai, Gary King, and Elizabeth A. Stuart. 2011. <span>“<
 <span id="cb33-8"><a href="#cb33-8" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb33-9"><a href="#cb33-9" aria-hidden="true" tabindex="-1"></a><span class="fu">## Assumptions</span></span>
 <span id="cb33-10"><a href="#cb33-10" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb33-11"><a href="#cb33-11" aria-hidden="true" tabindex="-1"></a>Matching and weighting require three assumptions for causal identification in observational studies: (1) SUTVA, (2) ignorability (unconfoundedness), and (3) overlap (positivity). Under ignorability, conditioning on $X$ makes treatment assignment $D$ independent of the potential outcomes $Y(0)$ and $Y(1)$. In practice, the distribution of $X$ is rarely balanced across treatment and control groups — matching and weighting restore that balance.</span>
+<span id="cb33-11"><a href="#cb33-11" aria-hidden="true" tabindex="-1"></a>For a causal interpretation we assume consistent potential outcomes, no interference, conditional exchangeability and overlap for the target population. Matching and weighting aim to improve balance. We check the remaining differences after estimation.</span>
 <span id="cb33-12"><a href="#cb33-12" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb33-13"><a href="#cb33-13" aria-hidden="true" tabindex="-1"></a><span class="fu">## Distance</span></span>
 <span id="cb33-14"><a href="#cb33-14" aria-hidden="true" tabindex="-1"></a></span>
@@ -1769,9 +1771,9 @@ Ho, Daniel E., Kosuke Imai, Gary King, and Elizabeth A. Stuart. 2011. <span>“<
 <span id="cb33-16"><a href="#cb33-16" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb33-17"><a href="#cb33-17" aria-hidden="true" tabindex="-1"></a><span class="fu">### Propensity score</span></span>
 <span id="cb33-18"><a href="#cb33-18" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb33-19"><a href="#cb33-19" aria-hidden="true" tabindex="-1"></a>The most common distance measure is the propensity score (PS), which is the probability of being treated given $X$.  The benefit is that when there is high dimension of $X$, we can reduce the dimension to a single number, the PS.</span>
+<span id="cb33-19"><a href="#cb33-19" aria-hidden="true" tabindex="-1"></a>The propensity score is the probability of treatment given $X$. Within a level of the true score strictly between zero and one, the distribution of $X$ is the same in both arms. With an estimated score or approximate matches we check balance on the original covariates.</span>
 <span id="cb33-20"><a href="#cb33-20" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb33-21"><a href="#cb33-21" aria-hidden="true" tabindex="-1"></a>There are many ways to estimate the propensity score, such as logit, or more flexible parametric "gam", or other machine learning methods, such as "gbm", "lasso", "rpart", "randomforest", "cbps", etc.  Here CBPS has seen more popularity.  The propensity scores are estimated using the covariate balancing propensity score (CBPS) algorithm, which is a form of logistic regression where balance constraints are incorporated into a generalized method of moments estimation of the model coefficients.</span>
+<span id="cb33-21"><a href="#cb33-21" aria-hidden="true" tabindex="-1"></a>We can estimate the propensity score with a logit, a generalized additive model (GAM) or a machine learning method. Covariate balancing propensity scores (CBPS) incorporate balance conditions into the estimation of the model coefficients.</span>
 <span id="cb33-22"><a href="#cb33-22" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb33-23"><a href="#cb33-23" aria-hidden="true" tabindex="-1"></a><span class="fu">### Distance from covariates</span></span>
 <span id="cb33-24"><a href="#cb33-24" aria-hidden="true" tabindex="-1"></a></span>
@@ -1784,19 +1786,19 @@ Ho, Daniel E., Kosuke Imai, Gary King, and Elizabeth A. Stuart. 2011. <span>“<
 <span id="cb33-31"><a href="#cb33-31" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb33-32"><a href="#cb33-32" aria-hidden="true" tabindex="-1"></a><span class="fu">### Nearest neighbor matching</span></span>
 <span id="cb33-33"><a href="#cb33-33" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb33-34"><a href="#cb33-34" aria-hidden="true" tabindex="-1"></a>NNM is widely used; it is also known as greedy matching.  It matches each treated unit to the closest control unit in terms of distance.  The closest control unit is defined as the one with the smallest distance to the treated unit.  If there are multiple control units with the same distance and we want a 1:1 match, one is randomly selected.</span>
+<span id="cb33-34"><a href="#cb33-34" aria-hidden="true" tabindex="-1"></a>Greedy nearest-neighbor matching takes the next focal unit and finds the closest eligible donor. Without replacement the result can depend on the order of the focal units. Ties depend on the matching rule and data order. Random tie-breaking is one possibility.</span>
 <span id="cb33-35"><a href="#cb33-35" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb33-36"><a href="#cb33-36" aria-hidden="true" tabindex="-1"></a><span class="fu">### Optimal pair matching</span></span>
 <span id="cb33-37"><a href="#cb33-37" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb33-38"><a href="#cb33-38" aria-hidden="true" tabindex="-1"></a>NNM is not optimal in the sense that it does not necessarily minimize the total distance between matched pairs.  Optimal pair matching is a method that minimizes the total distance (or some other overall criterion) between matched pairs.  It is more computationally intensive than NNM, but it can lead to better balance.</span>
+<span id="cb33-38"><a href="#cb33-38" aria-hidden="true" tabindex="-1"></a>Greedy matching can miss the minimum total distance without replacement. For example, take treated values 4 and 0 in that order and controls 3 and 6. The greedy total is 7. Swapping the donors gives 5. Optimal pair matching minimizes the sum under the specified constraints. A smaller distance does not guarantee better balance on every covariate.</span>
 <span id="cb33-39"><a href="#cb33-39" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb33-40"><a href="#cb33-40" aria-hidden="true" tabindex="-1"></a><span class="fu">### Optimal full matching</span></span>
 <span id="cb33-41"><a href="#cb33-41" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb33-42"><a href="#cb33-42" aria-hidden="true" tabindex="-1"></a>OFM assigns each unit (treated or control) to a subclass.  Within each subclass it computes the sum of distances, and it chooses the subclasses to minimize the total distance across all of them.  It is more computationally intensive than NNM and optimal pair matching.  Weights are used based on subclass membership.  Because all units are included, it can be used to estimate ATE.</span>
+<span id="cb33-42"><a href="#cb33-42" aria-hidden="true" tabindex="-1"></a>In standard full matching each subclass contains one treated unit and one or more controls, or one control and one or more treated units. We minimize the sum of treated–control distances within these subclasses, subject to the matching constraints and the solver tolerance. Weighting subclass contrasts by the treated, control or combined shares targets the ATT, ATC or ATE in the retained sample.</span>
 <span id="cb33-43"><a href="#cb33-43" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb33-44"><a href="#cb33-44" aria-hidden="true" tabindex="-1"></a><span class="fu">### Generalized Full matching</span></span>
 <span id="cb33-45"><a href="#cb33-45" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb33-46"><a href="#cb33-46" aria-hidden="true" tabindex="-1"></a>GFM is a variant of OFM.  It uses a faster algorithm for large datasets.</span>
+<span id="cb33-46"><a href="#cb33-46" aria-hidden="true" tabindex="-1"></a>Generalized full matching uses an approximate algorithm designed for large samples.</span>
 <span id="cb33-47"><a href="#cb33-47" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb33-48"><a href="#cb33-48" aria-hidden="true" tabindex="-1"></a><span class="fu">### Genetic matching</span></span>
 <span id="cb33-49"><a href="#cb33-49" aria-hidden="true" tabindex="-1"></a></span>
@@ -1804,119 +1806,119 @@ Ho, Daniel E., Kosuke Imai, Gary King, and Elizabeth A. Stuart. 2011. <span>“<
 <span id="cb33-51"><a href="#cb33-51" aria-hidden="true" tabindex="-1"></a>neighbor matching on a *scaled* generalized Mahalanobis distance, where the</span>
 <span id="cb33-52"><a href="#cb33-52" aria-hidden="true" tabindex="-1"></a>scaling weights on the covariates are not fixed in advance but chosen by a</span>
 <span id="cb33-53"><a href="#cb33-53" aria-hidden="true" tabindex="-1"></a>genetic algorithm that searches for the weighting giving the best covariate</span>
-<span id="cb33-54"><a href="#cb33-54" aria-hidden="true" tabindex="-1"></a>balance.  That search is the point of the method --- and also why it is far</span>
-<span id="cb33-55"><a href="#cb33-55" aria-hidden="true" tabindex="-1"></a>slower than the alternatives above.</span>
-<span id="cb33-56"><a href="#cb33-56" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb33-57"><a href="#cb33-57" aria-hidden="true" tabindex="-1"></a><span class="fu">### Exact matching</span></span>
-<span id="cb33-58"><a href="#cb33-58" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb33-59"><a href="#cb33-59" aria-hidden="true" tabindex="-1"></a>It's a stratum matching.  First subclasses are defined, by combinations of covariate values.  Then units are assigned to subclasses.  When a subclass has only either control or treated units, it is discarded.</span>
-<span id="cb33-60"><a href="#cb33-60" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb33-61"><a href="#cb33-61" aria-hidden="true" tabindex="-1"></a>Exact matching is nonparametric, but it works only when covariates are discrete and it happens that there are enough treated and control units in each subclass.</span>
-<span id="cb33-62"><a href="#cb33-62" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb33-63"><a href="#cb33-63" aria-hidden="true" tabindex="-1"></a><span class="fu">### Coarsened exact matching</span></span>
-<span id="cb33-64"><a href="#cb33-64" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb33-65"><a href="#cb33-65" aria-hidden="true" tabindex="-1"></a>CEM is a more popular stratum matching.  First bins are created after coarsening the covariates.  then use exact matching on the covariate bins.  CEM is nonparametric.  User needs to decide how many bins to create for each covariate.</span>
-<span id="cb33-66"><a href="#cb33-66" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb33-67"><a href="#cb33-67" aria-hidden="true" tabindex="-1"></a><span class="fu">### Subclassification</span></span>
-<span id="cb33-68"><a href="#cb33-68" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb33-69"><a href="#cb33-69" aria-hidden="true" tabindex="-1"></a>Subclassification is another kind of stratum matching.  It uses the propensity score to define bins, usually quantiles of PS in the treated group, or control group or overall, depending on target estimand.</span>
-<span id="cb33-70"><a href="#cb33-70" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb33-71"><a href="#cb33-71" aria-hidden="true" tabindex="-1"></a><span class="fu">### Cardinality and profile matching</span></span>
-<span id="cb33-72"><a href="#cb33-72" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb33-73"><a href="#cb33-73" aria-hidden="true" tabindex="-1"></a>Cardinality matching involves finding the largest sample that satisfies user-supplied balance constraints and constraints on the ratio of matched treated to matched control units.  Profile matching involves identifying a target distribution (e.g., the full sample for the ATE or the treated units for the ATT) and finding the largest subset of the treated and control groups that satisfy user-supplied balance constraints with respect to that target.</span>
-<span id="cb33-74"><a href="#cb33-74" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb33-75"><a href="#cb33-75" aria-hidden="true" tabindex="-1"></a><span class="fu">## Example</span></span>
-<span id="cb33-76"><a href="#cb33-76" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb33-77"><a href="#cb33-77" aria-hidden="true" tabindex="-1"></a>Here is an example with Lalonde data, we are interested in the effect of treatment on "re78" (1978 real earnings). There are 614 observations, 185 treated and 429 control, with covariates age, education, race, marital status, degree status, and earnings in 1974 and 1975. The first <span class="in">`matchit`</span> call uses <span class="in">`method = NULL`</span>, which fits the propensity score but performs no matching — a way of getting the pre-match balance table.</span>
+<span id="cb33-54"><a href="#cb33-54" aria-hidden="true" tabindex="-1"></a>balance. The time required depends on the search settings and sample.</span>
+<span id="cb33-55"><a href="#cb33-55" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb33-56"><a href="#cb33-56" aria-hidden="true" tabindex="-1"></a><span class="fu">### Exact matching</span></span>
+<span id="cb33-57"><a href="#cb33-57" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb33-58"><a href="#cb33-58" aria-hidden="true" tabindex="-1"></a>It's a stratum matching.  First subclasses are defined, by combinations of covariate values.  Then units are assigned to subclasses.  When a subclass has only either control or treated units, it is discarded.</span>
+<span id="cb33-59"><a href="#cb33-59" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb33-60"><a href="#cb33-60" aria-hidden="true" tabindex="-1"></a>Exact matching keeps covariate patterns represented in both arms. Continuous covariates can also have exact matches, though repeated values may be rare.</span>
+<span id="cb33-61"><a href="#cb33-61" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb33-62"><a href="#cb33-62" aria-hidden="true" tabindex="-1"></a><span class="fu">### Coarsened exact matching</span></span>
+<span id="cb33-63"><a href="#cb33-63" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb33-64"><a href="#cb33-64" aria-hidden="true" tabindex="-1"></a>With coarsened exact matching we first group covariate values into bins. We then match exactly on the bins. Differences in the original covariates can remain within each bin.</span>
+<span id="cb33-65"><a href="#cb33-65" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb33-66"><a href="#cb33-66" aria-hidden="true" tabindex="-1"></a><span class="fu">### Subclassification</span></span>
+<span id="cb33-67"><a href="#cb33-67" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb33-68"><a href="#cb33-68" aria-hidden="true" tabindex="-1"></a>Subclassification is another kind of stratum matching.  It uses the propensity score to define bins, usually quantiles of PS in the treated group, or control group or overall, depending on target estimand.</span>
+<span id="cb33-69"><a href="#cb33-69" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb33-70"><a href="#cb33-70" aria-hidden="true" tabindex="-1"></a><span class="fu">### Cardinality and profile matching</span></span>
+<span id="cb33-71"><a href="#cb33-71" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb33-72"><a href="#cb33-72" aria-hidden="true" tabindex="-1"></a>Cardinality matching involves finding the largest sample that satisfies user-supplied balance constraints and constraints on the ratio of matched treated to matched control units.  Profile matching involves identifying a target distribution (e.g., the full sample for the ATE or the treated units for the ATT) and finding the largest subset of the treated and control groups that satisfy user-supplied balance constraints with respect to that target.</span>
+<span id="cb33-73"><a href="#cb33-73" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb33-74"><a href="#cb33-74" aria-hidden="true" tabindex="-1"></a><span class="fu">## Example</span></span>
+<span id="cb33-75"><a href="#cb33-75" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb33-76"><a href="#cb33-76" aria-hidden="true" tabindex="-1"></a>Here is an example with Lalonde data, we are interested in the effect of treatment on "re78" (1978 real earnings). There are 614 observations, 185 treated and 429 control, with covariates age, education, race, marital status, degree status, and earnings in 1974 and 1975. The first <span class="in">`matchit`</span> call uses <span class="in">`method = NULL`</span>, which fits the propensity score but performs no matching — a way of getting the pre-match balance table.</span>
+<span id="cb33-77"><a href="#cb33-77" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb33-78"><a href="#cb33-78" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb33-79"><a href="#cb33-79" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb33-82"><a href="#cb33-82" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
-<span id="cb33-83"><a href="#cb33-83" aria-hidden="true" tabindex="-1"></a><span class="co">#| message: false</span></span>
-<span id="cb33-84"><a href="#cb33-84" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb33-85"><a href="#cb33-85" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(<span class="st">"MatchIt"</span>)</span>
-<span id="cb33-86"><a href="#cb33-86" aria-hidden="true" tabindex="-1"></a><span class="fu">data</span>(<span class="st">"lalonde"</span>)</span>
-<span id="cb33-87"><a href="#cb33-87" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb33-88"><a href="#cb33-88" aria-hidden="true" tabindex="-1"></a><span class="fu">head</span>(lalonde)</span>
-<span id="cb33-89"><a href="#cb33-89" aria-hidden="true" tabindex="-1"></a><span class="co"># No matching; constructing a pre-match matchit object</span></span>
-<span id="cb33-90"><a href="#cb33-90" aria-hidden="true" tabindex="-1"></a>m.out0 <span class="ot">&lt;-</span> <span class="fu">matchit</span>(treat <span class="sc">~</span> age <span class="sc">+</span> educ <span class="sc">+</span> race <span class="sc">+</span> married <span class="sc">+</span></span>
-<span id="cb33-91"><a href="#cb33-91" aria-hidden="true" tabindex="-1"></a>                    nodegree <span class="sc">+</span> re74 <span class="sc">+</span> re75,</span>
-<span id="cb33-92"><a href="#cb33-92" aria-hidden="true" tabindex="-1"></a>                  <span class="at">data =</span> lalonde,</span>
-<span id="cb33-93"><a href="#cb33-93" aria-hidden="true" tabindex="-1"></a>                  <span class="at">method =</span> <span class="cn">NULL</span>,</span>
-<span id="cb33-94"><a href="#cb33-94" aria-hidden="true" tabindex="-1"></a>                  <span class="at">distance =</span> <span class="st">"glm"</span>)</span>
-<span id="cb33-95"><a href="#cb33-95" aria-hidden="true" tabindex="-1"></a><span class="fu">summary</span>(m.out0)</span>
-<span id="cb33-96"><a href="#cb33-96" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb33-97"><a href="#cb33-97" aria-hidden="true" tabindex="-1"></a>The imbalance is severe. Standardized mean differences are $-0.72$ for 1974</span>
-<span id="cb33-98"><a href="#cb33-98" aria-hidden="true" tabindex="-1"></a>earnings, 1.76 for the black indicator, $-1.88$ for white, $-0.83$ for married</span>
-<span id="cb33-99"><a href="#cb33-99" aria-hidden="true" tabindex="-1"></a>and $-0.31$ for age, and the propensity score itself differs by 1.79 standard</span>
-<span id="cb33-100"><a href="#cb33-100" aria-hidden="true" tabindex="-1"></a>deviations. The treated average \$2,096 in 1974 earnings against \$5,619 for</span>
-<span id="cb33-101"><a href="#cb33-101" aria-hidden="true" tabindex="-1"></a>controls, and 84% are black against 20%. These are not two samples that differ</span>
-<span id="cb33-102"><a href="#cb33-102" aria-hidden="true" tabindex="-1"></a>at the margin.</span>
-<span id="cb33-103"><a href="#cb33-103" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb33-104"><a href="#cb33-104" aria-hidden="true" tabindex="-1"></a>Or use "cobalt" to see the balance:</span>
-<span id="cb33-105"><a href="#cb33-105" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb33-108"><a href="#cb33-108" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
-<span id="cb33-109"><a href="#cb33-109" aria-hidden="true" tabindex="-1"></a><span class="co">#| message: false</span></span>
-<span id="cb33-110"><a href="#cb33-110" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb33-111"><a href="#cb33-111" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(<span class="st">"cobalt"</span>)</span>
-<span id="cb33-112"><a href="#cb33-112" aria-hidden="true" tabindex="-1"></a><span class="fu">bal.tab</span>(treat <span class="sc">~</span> age <span class="sc">+</span> educ <span class="sc">+</span> race <span class="sc">+</span> married <span class="sc">+</span> nodegree <span class="sc">+</span> re74 <span class="sc">+</span> re75,</span>
-<span id="cb33-113"><a href="#cb33-113" aria-hidden="true" tabindex="-1"></a>        <span class="at">data =</span> lalonde, <span class="at">estimand =</span> <span class="st">"ATT"</span>, <span class="at">thresholds =</span> <span class="fu">c</span>(<span class="at">m =</span> .<span class="dv">05</span>))</span>
-<span id="cb33-114"><a href="#cb33-114" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb33-115"><a href="#cb33-115" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb33-116"><a href="#cb33-116" aria-hidden="true" tabindex="-1"></a><span class="in">`bal.tab`</span> says the same thing against a stricter 0.05 threshold: all nine</span>
-<span id="cb33-117"><a href="#cb33-117" aria-hidden="true" tabindex="-1"></a>covariate contrasts fail, with <span class="in">`re74`</span> the worst at $-0.7211$.</span>
-<span id="cb33-118"><a href="#cb33-118" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb33-119"><a href="#cb33-119" aria-hidden="true" tabindex="-1"></a>First do a PS match. The chunks below run several distance measures in turn —</span>
-<span id="cb33-120"><a href="#cb33-120" aria-hidden="true" tabindex="-1"></a>the logit of a logistic propensity score, a GAM score with smooth terms in age</span>
-<span id="cb33-121"><a href="#cb33-121" aria-hidden="true" tabindex="-1"></a>and education, CBPS targeting the ATC with replacement, Mahalanobis distance on</span>
-<span id="cb33-122"><a href="#cb33-122" aria-hidden="true" tabindex="-1"></a>the raw covariates, and full matching on a probit score. Each prints its own</span>
-<span id="cb33-123"><a href="#cb33-123" aria-hidden="true" tabindex="-1"></a>balance table; what changes across them is the <span class="in">`distance`</span> row and how much of the</span>
-<span id="cb33-124"><a href="#cb33-124" aria-hidden="true" tabindex="-1"></a>covariate imbalance survives.</span>
-<span id="cb33-125"><a href="#cb33-125" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb33-126"><a href="#cb33-126" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb33-129"><a href="#cb33-129" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
-<span id="cb33-130"><a href="#cb33-130" aria-hidden="true" tabindex="-1"></a><span class="co"># Matching on logit of a PS estimated with logistic</span></span>
-<span id="cb33-131"><a href="#cb33-131" aria-hidden="true" tabindex="-1"></a><span class="co"># regression:</span></span>
-<span id="cb33-132"><a href="#cb33-132" aria-hidden="true" tabindex="-1"></a>m.out1 <span class="ot">&lt;-</span> <span class="fu">matchit</span>(treat <span class="sc">~</span> age <span class="sc">+</span> educ <span class="sc">+</span> race <span class="sc">+</span> married <span class="sc">+</span></span>
-<span id="cb33-133"><a href="#cb33-133" aria-hidden="true" tabindex="-1"></a>                    nodegree <span class="sc">+</span> re74 <span class="sc">+</span> re75,</span>
-<span id="cb33-134"><a href="#cb33-134" aria-hidden="true" tabindex="-1"></a>                  <span class="at">data =</span> lalonde,</span>
-<span id="cb33-135"><a href="#cb33-135" aria-hidden="true" tabindex="-1"></a>                  <span class="at">distance =</span> <span class="st">"glm"</span>,</span>
-<span id="cb33-136"><a href="#cb33-136" aria-hidden="true" tabindex="-1"></a>                  <span class="at">link =</span> <span class="st">"linear.logit"</span>)</span>
-<span id="cb33-137"><a href="#cb33-137" aria-hidden="true" tabindex="-1"></a><span class="fu">summary</span>(m.out1)</span>
-<span id="cb33-138"><a href="#cb33-138" aria-hidden="true" tabindex="-1"></a><span class="fu">plot</span>(m.out1, <span class="at">type =</span> <span class="st">"jitter"</span>, <span class="at">interactive =</span> <span class="cn">FALSE</span>)</span>
-<span id="cb33-139"><a href="#cb33-139" aria-hidden="true" tabindex="-1"></a><span class="fu">plot</span>(<span class="fu">summary</span>(m.out1))</span>
-<span id="cb33-140"><a href="#cb33-140" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb33-81"><a href="#cb33-81" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb33-82"><a href="#cb33-82" aria-hidden="true" tabindex="-1"></a><span class="co">#| message: false</span></span>
+<span id="cb33-83"><a href="#cb33-83" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb33-84"><a href="#cb33-84" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(<span class="st">"MatchIt"</span>)</span>
+<span id="cb33-85"><a href="#cb33-85" aria-hidden="true" tabindex="-1"></a><span class="fu">data</span>(<span class="st">"lalonde"</span>)</span>
+<span id="cb33-86"><a href="#cb33-86" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb33-87"><a href="#cb33-87" aria-hidden="true" tabindex="-1"></a><span class="fu">head</span>(lalonde)</span>
+<span id="cb33-88"><a href="#cb33-88" aria-hidden="true" tabindex="-1"></a><span class="co"># No matching; constructing a pre-match matchit object</span></span>
+<span id="cb33-89"><a href="#cb33-89" aria-hidden="true" tabindex="-1"></a>m.out0 <span class="ot">&lt;-</span> <span class="fu">matchit</span>(treat <span class="sc">~</span> age <span class="sc">+</span> educ <span class="sc">+</span> race <span class="sc">+</span> married <span class="sc">+</span></span>
+<span id="cb33-90"><a href="#cb33-90" aria-hidden="true" tabindex="-1"></a>                    nodegree <span class="sc">+</span> re74 <span class="sc">+</span> re75,</span>
+<span id="cb33-91"><a href="#cb33-91" aria-hidden="true" tabindex="-1"></a>                  <span class="at">data =</span> lalonde,</span>
+<span id="cb33-92"><a href="#cb33-92" aria-hidden="true" tabindex="-1"></a>                  <span class="at">method =</span> <span class="cn">NULL</span>,</span>
+<span id="cb33-93"><a href="#cb33-93" aria-hidden="true" tabindex="-1"></a>                  <span class="at">distance =</span> <span class="st">"glm"</span>)</span>
+<span id="cb33-94"><a href="#cb33-94" aria-hidden="true" tabindex="-1"></a><span class="fu">summary</span>(m.out0)</span>
+<span id="cb33-95"><a href="#cb33-95" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb33-96"><a href="#cb33-96" aria-hidden="true" tabindex="-1"></a>The imbalance is severe. Standardized mean differences are $-0.72$ for 1974</span>
+<span id="cb33-97"><a href="#cb33-97" aria-hidden="true" tabindex="-1"></a>earnings, 1.76 for the black indicator, $-1.88$ for white, $-0.83$ for married</span>
+<span id="cb33-98"><a href="#cb33-98" aria-hidden="true" tabindex="-1"></a>and $-0.31$ for age, and the propensity score itself differs by 1.79 standard</span>
+<span id="cb33-99"><a href="#cb33-99" aria-hidden="true" tabindex="-1"></a>deviations. The treated average \$2,096 in 1974 earnings against \$5,619 for</span>
+<span id="cb33-100"><a href="#cb33-100" aria-hidden="true" tabindex="-1"></a>controls, and 84% are black against 20%. These are not two samples that differ</span>
+<span id="cb33-101"><a href="#cb33-101" aria-hidden="true" tabindex="-1"></a>at the margin.</span>
+<span id="cb33-102"><a href="#cb33-102" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb33-103"><a href="#cb33-103" aria-hidden="true" tabindex="-1"></a>Or use "cobalt" to see the balance:</span>
+<span id="cb33-104"><a href="#cb33-104" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb33-107"><a href="#cb33-107" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb33-108"><a href="#cb33-108" aria-hidden="true" tabindex="-1"></a><span class="co">#| message: false</span></span>
+<span id="cb33-109"><a href="#cb33-109" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb33-110"><a href="#cb33-110" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(<span class="st">"cobalt"</span>)</span>
+<span id="cb33-111"><a href="#cb33-111" aria-hidden="true" tabindex="-1"></a><span class="fu">bal.tab</span>(treat <span class="sc">~</span> age <span class="sc">+</span> educ <span class="sc">+</span> race <span class="sc">+</span> married <span class="sc">+</span> nodegree <span class="sc">+</span> re74 <span class="sc">+</span> re75,</span>
+<span id="cb33-112"><a href="#cb33-112" aria-hidden="true" tabindex="-1"></a>        <span class="at">data =</span> lalonde, <span class="at">estimand =</span> <span class="st">"ATT"</span>, <span class="at">thresholds =</span> <span class="fu">c</span>(<span class="at">m =</span> .<span class="dv">05</span>))</span>
+<span id="cb33-113"><a href="#cb33-113" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb33-114"><a href="#cb33-114" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb33-115"><a href="#cb33-115" aria-hidden="true" tabindex="-1"></a>With the 0.05 threshold, <span class="in">`bal.tab`</span> flags all nine covariate contrasts. By default it uses proportion differences on binary indicators and standardized differences on continuous covariates. That is why the largest absolute entry here is 0.7211 for <span class="in">`re74`</span> even though <span class="in">`summary(m.out0)`</span> shows larger standardized differences on race indicators.</span>
+<span id="cb33-116"><a href="#cb33-116" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb33-117"><a href="#cb33-117" aria-hidden="true" tabindex="-1"></a>First do a PS match. The chunks below run several distance measures in turn —</span>
+<span id="cb33-118"><a href="#cb33-118" aria-hidden="true" tabindex="-1"></a>the logit of a logistic propensity score, a GAM score with smooth terms in age</span>
+<span id="cb33-119"><a href="#cb33-119" aria-hidden="true" tabindex="-1"></a>and education, CBPS targeting the ATC with replacement, Mahalanobis distance on</span>
+<span id="cb33-120"><a href="#cb33-120" aria-hidden="true" tabindex="-1"></a>the raw covariates, and full matching on a probit score. Each prints its own</span>
+<span id="cb33-121"><a href="#cb33-121" aria-hidden="true" tabindex="-1"></a>balance table; what changes across them is the <span class="in">`distance`</span> row and how much of the</span>
+<span id="cb33-122"><a href="#cb33-122" aria-hidden="true" tabindex="-1"></a>covariate imbalance survives.</span>
+<span id="cb33-123"><a href="#cb33-123" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb33-124"><a href="#cb33-124" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb33-127"><a href="#cb33-127" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb33-128"><a href="#cb33-128" aria-hidden="true" tabindex="-1"></a><span class="co"># Matching on logit of a PS estimated with logistic</span></span>
+<span id="cb33-129"><a href="#cb33-129" aria-hidden="true" tabindex="-1"></a><span class="co"># regression:</span></span>
+<span id="cb33-130"><a href="#cb33-130" aria-hidden="true" tabindex="-1"></a>m.out1 <span class="ot">&lt;-</span> <span class="fu">matchit</span>(treat <span class="sc">~</span> age <span class="sc">+</span> educ <span class="sc">+</span> race <span class="sc">+</span> married <span class="sc">+</span></span>
+<span id="cb33-131"><a href="#cb33-131" aria-hidden="true" tabindex="-1"></a>                    nodegree <span class="sc">+</span> re74 <span class="sc">+</span> re75,</span>
+<span id="cb33-132"><a href="#cb33-132" aria-hidden="true" tabindex="-1"></a>                  <span class="at">data =</span> lalonde,</span>
+<span id="cb33-133"><a href="#cb33-133" aria-hidden="true" tabindex="-1"></a>                  <span class="at">distance =</span> <span class="st">"glm"</span>,</span>
+<span id="cb33-134"><a href="#cb33-134" aria-hidden="true" tabindex="-1"></a>                  <span class="at">link =</span> <span class="st">"linear.logit"</span>)</span>
+<span id="cb33-135"><a href="#cb33-135" aria-hidden="true" tabindex="-1"></a><span class="fu">summary</span>(m.out1)</span>
+<span id="cb33-136"><a href="#cb33-136" aria-hidden="true" tabindex="-1"></a><span class="fu">plot</span>(m.out1, <span class="at">type =</span> <span class="st">"jitter"</span>, <span class="at">interactive =</span> <span class="cn">FALSE</span>)</span>
+<span id="cb33-137"><a href="#cb33-137" aria-hidden="true" tabindex="-1"></a><span class="fu">plot</span>(<span class="fu">summary</span>(m.out1))</span>
+<span id="cb33-138"><a href="#cb33-138" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb33-139"><a href="#cb33-139" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb33-140"><a href="#cb33-140" aria-hidden="true" tabindex="-1"></a>We see there are still some imbalance on variables such as "raceblack".  We can use more flexible models for the PS.</span>
 <span id="cb33-141"><a href="#cb33-141" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb33-142"><a href="#cb33-142" aria-hidden="true" tabindex="-1"></a>We see there are still some imbalance on variables such as "raceblack".  We can use more flexible models for the PS.</span>
-<span id="cb33-143"><a href="#cb33-143" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb33-144"><a href="#cb33-144" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb33-147"><a href="#cb33-147" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
-<span id="cb33-148"><a href="#cb33-148" aria-hidden="true" tabindex="-1"></a><span class="co"># GAM logistic PS with smoothing splines (s()):</span></span>
-<span id="cb33-149"><a href="#cb33-149" aria-hidden="true" tabindex="-1"></a>m.out2 <span class="ot">&lt;-</span> <span class="fu">matchit</span>(treat <span class="sc">~</span> <span class="fu">s</span>(age) <span class="sc">+</span> <span class="fu">s</span>(educ) <span class="sc">+</span></span>
-<span id="cb33-150"><a href="#cb33-150" aria-hidden="true" tabindex="-1"></a>                    race <span class="sc">+</span> married <span class="sc">+</span></span>
-<span id="cb33-151"><a href="#cb33-151" aria-hidden="true" tabindex="-1"></a>                    nodegree <span class="sc">+</span> re74 <span class="sc">+</span> re75,</span>
-<span id="cb33-152"><a href="#cb33-152" aria-hidden="true" tabindex="-1"></a>                  <span class="at">data =</span> lalonde,</span>
-<span id="cb33-153"><a href="#cb33-153" aria-hidden="true" tabindex="-1"></a>                  <span class="at">distance =</span> <span class="st">"gam"</span>)</span>
-<span id="cb33-154"><a href="#cb33-154" aria-hidden="true" tabindex="-1"></a><span class="fu">summary</span>(m.out2)</span>
-<span id="cb33-155"><a href="#cb33-155" aria-hidden="true" tabindex="-1"></a><span class="fu">plot</span>(m.out2, <span class="at">type =</span> <span class="st">"jitter"</span>, <span class="at">interactive =</span> <span class="cn">FALSE</span>)</span>
-<span id="cb33-156"><a href="#cb33-156" aria-hidden="true" tabindex="-1"></a><span class="fu">plot</span>(<span class="fu">summary</span>(m.out2))</span>
-<span id="cb33-157"><a href="#cb33-157" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb33-142"><a href="#cb33-142" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb33-145"><a href="#cb33-145" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb33-146"><a href="#cb33-146" aria-hidden="true" tabindex="-1"></a><span class="co"># GAM logistic PS with smoothing splines (s()):</span></span>
+<span id="cb33-147"><a href="#cb33-147" aria-hidden="true" tabindex="-1"></a>m.out2 <span class="ot">&lt;-</span> <span class="fu">matchit</span>(treat <span class="sc">~</span> <span class="fu">s</span>(age) <span class="sc">+</span> <span class="fu">s</span>(educ) <span class="sc">+</span></span>
+<span id="cb33-148"><a href="#cb33-148" aria-hidden="true" tabindex="-1"></a>                    race <span class="sc">+</span> married <span class="sc">+</span></span>
+<span id="cb33-149"><a href="#cb33-149" aria-hidden="true" tabindex="-1"></a>                    nodegree <span class="sc">+</span> re74 <span class="sc">+</span> re75,</span>
+<span id="cb33-150"><a href="#cb33-150" aria-hidden="true" tabindex="-1"></a>                  <span class="at">data =</span> lalonde,</span>
+<span id="cb33-151"><a href="#cb33-151" aria-hidden="true" tabindex="-1"></a>                  <span class="at">distance =</span> <span class="st">"gam"</span>)</span>
+<span id="cb33-152"><a href="#cb33-152" aria-hidden="true" tabindex="-1"></a><span class="fu">summary</span>(m.out2)</span>
+<span id="cb33-153"><a href="#cb33-153" aria-hidden="true" tabindex="-1"></a><span class="fu">plot</span>(m.out2, <span class="at">type =</span> <span class="st">"jitter"</span>, <span class="at">interactive =</span> <span class="cn">FALSE</span>)</span>
+<span id="cb33-154"><a href="#cb33-154" aria-hidden="true" tabindex="-1"></a><span class="fu">plot</span>(<span class="fu">summary</span>(m.out2))</span>
+<span id="cb33-155"><a href="#cb33-155" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb33-156"><a href="#cb33-156" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb33-157"><a href="#cb33-157" aria-hidden="true" tabindex="-1"></a>We next use CBPS for the ATC. We find one treated donor for each control and allow reuse. Here <span class="in">`method = "exact"`</span> selects the just-identified balance equations. It does not impose exact matches on covariates.</span>
 <span id="cb33-158"><a href="#cb33-158" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb33-159"><a href="#cb33-159" aria-hidden="true" tabindex="-1"></a>Or use CBPS.</span>
-<span id="cb33-160"><a href="#cb33-160" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb33-163"><a href="#cb33-163" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
-<span id="cb33-164"><a href="#cb33-164" aria-hidden="true" tabindex="-1"></a><span class="co"># CBPS for ATC matching w/replacement, using the just-</span></span>
-<span id="cb33-165"><a href="#cb33-165" aria-hidden="true" tabindex="-1"></a><span class="co"># identified version of CBPS (setting method = "exact"):</span></span>
-<span id="cb33-166"><a href="#cb33-166" aria-hidden="true" tabindex="-1"></a>m.out3 <span class="ot">&lt;-</span> <span class="fu">matchit</span>(treat <span class="sc">~</span> age <span class="sc">+</span> educ <span class="sc">+</span> race <span class="sc">+</span> married <span class="sc">+</span></span>
-<span id="cb33-167"><a href="#cb33-167" aria-hidden="true" tabindex="-1"></a>                    nodegree <span class="sc">+</span> re74 <span class="sc">+</span> re75,</span>
-<span id="cb33-168"><a href="#cb33-168" aria-hidden="true" tabindex="-1"></a>                  <span class="at">data =</span> lalonde,</span>
-<span id="cb33-169"><a href="#cb33-169" aria-hidden="true" tabindex="-1"></a>                  <span class="at">distance =</span> <span class="st">"cbps"</span>,</span>
-<span id="cb33-170"><a href="#cb33-170" aria-hidden="true" tabindex="-1"></a>                  <span class="at">estimand =</span> <span class="st">"ATC"</span>,</span>
-<span id="cb33-171"><a href="#cb33-171" aria-hidden="true" tabindex="-1"></a>                  <span class="at">distance.options =</span> <span class="fu">list</span>(<span class="at">method =</span> <span class="st">"exact"</span>),</span>
-<span id="cb33-172"><a href="#cb33-172" aria-hidden="true" tabindex="-1"></a>                  <span class="at">replace =</span> <span class="cn">TRUE</span>)</span>
-<span id="cb33-173"><a href="#cb33-173" aria-hidden="true" tabindex="-1"></a><span class="fu">summary</span>(m.out3)</span>
-<span id="cb33-174"><a href="#cb33-174" aria-hidden="true" tabindex="-1"></a><span class="fu">plot</span>(m.out3, <span class="at">type =</span> <span class="st">"jitter"</span>, <span class="at">interactive =</span> <span class="cn">FALSE</span>)</span>
-<span id="cb33-175"><a href="#cb33-175" aria-hidden="true" tabindex="-1"></a><span class="fu">plot</span>(<span class="fu">summary</span>(m.out3))</span>
-<span id="cb33-176"><a href="#cb33-176" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb33-161"><a href="#cb33-161" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb33-162"><a href="#cb33-162" aria-hidden="true" tabindex="-1"></a><span class="co"># CBPS for ATC matching w/replacement, using the just-</span></span>
+<span id="cb33-163"><a href="#cb33-163" aria-hidden="true" tabindex="-1"></a><span class="co"># identified version of CBPS (setting method = "exact"):</span></span>
+<span id="cb33-164"><a href="#cb33-164" aria-hidden="true" tabindex="-1"></a>m.out3 <span class="ot">&lt;-</span> <span class="fu">matchit</span>(treat <span class="sc">~</span> age <span class="sc">+</span> educ <span class="sc">+</span> race <span class="sc">+</span> married <span class="sc">+</span></span>
+<span id="cb33-165"><a href="#cb33-165" aria-hidden="true" tabindex="-1"></a>                    nodegree <span class="sc">+</span> re74 <span class="sc">+</span> re75,</span>
+<span id="cb33-166"><a href="#cb33-166" aria-hidden="true" tabindex="-1"></a>                  <span class="at">data =</span> lalonde,</span>
+<span id="cb33-167"><a href="#cb33-167" aria-hidden="true" tabindex="-1"></a>                  <span class="at">distance =</span> <span class="st">"cbps"</span>,</span>
+<span id="cb33-168"><a href="#cb33-168" aria-hidden="true" tabindex="-1"></a>                  <span class="at">estimand =</span> <span class="st">"ATC"</span>,</span>
+<span id="cb33-169"><a href="#cb33-169" aria-hidden="true" tabindex="-1"></a>                  <span class="at">distance.options =</span> <span class="fu">list</span>(<span class="at">method =</span> <span class="st">"exact"</span>),</span>
+<span id="cb33-170"><a href="#cb33-170" aria-hidden="true" tabindex="-1"></a>                  <span class="at">replace =</span> <span class="cn">TRUE</span>)</span>
+<span id="cb33-171"><a href="#cb33-171" aria-hidden="true" tabindex="-1"></a><span class="fu">summary</span>(m.out3)</span>
+<span id="cb33-172"><a href="#cb33-172" aria-hidden="true" tabindex="-1"></a><span class="fu">plot</span>(m.out3, <span class="at">type =</span> <span class="st">"jitter"</span>, <span class="at">interactive =</span> <span class="cn">FALSE</span>)</span>
+<span id="cb33-173"><a href="#cb33-173" aria-hidden="true" tabindex="-1"></a><span class="fu">plot</span>(<span class="fu">summary</span>(m.out3))</span>
+<span id="cb33-174"><a href="#cb33-174" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb33-175"><a href="#cb33-175" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb33-176"><a href="#cb33-176" aria-hidden="true" tabindex="-1"></a>In this run with <span class="in">`CBPS`</span> 0.24, <span class="in">`m.out3$model$converged`</span> is 1. This is the optimizer code for reaching the iteration limit. The 429 controls use 93 treated donors. One donor appears 161 times, leaving an effective treated sample of 6.67. Raising <span class="in">`iterations`</span> to 10,000 in <span class="in">`distance.options`</span> gives code 0 and 89 donors. We use a different design for the outcome regression.</span>
 <span id="cb33-177"><a href="#cb33-177" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb33-180"><a href="#cb33-180" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
 <span id="cb33-181"><a href="#cb33-181" aria-hidden="true" tabindex="-1"></a><span class="co"># Mahalanobis distance matching - no PS estimated</span></span>
@@ -1951,7 +1953,7 @@ Ho, Daniel E., Kosuke Imai, Gary King, and Elizabeth A. Stuart. 2011. <span>“<
 <span id="cb33-212"><a href="#cb33-212" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb33-213"><a href="#cb33-213" aria-hidden="true" tabindex="-1"></a><span class="fu">## Estimation</span></span>
 <span id="cb33-214"><a href="#cb33-214" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb33-215"><a href="#cb33-215" aria-hidden="true" tabindex="-1"></a>After we get a matched data that we think is good enough, we can estimate the treatment effect. We use <span class="in">`m.out5`</span>, the full match on a probit score.</span>
+<span id="cb33-215"><a href="#cb33-215" aria-hidden="true" tabindex="-1"></a>We use the probit full match. We retain all 614 rows. The remaining proportion gap for <span class="in">`nodegree`</span> is 0.0504, or 0.1110 in standardized units.</span>
 <span id="cb33-216"><a href="#cb33-216" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb33-219"><a href="#cb33-219" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
 <span id="cb33-220"><a href="#cb33-220" aria-hidden="true" tabindex="-1"></a>m.data <span class="ot">&lt;-</span> <span class="fu">match_data</span>(m.out5)</span>
@@ -1976,17 +1978,17 @@ Ho, Daniel E., Kosuke Imai, Gary King, and Elizabeth A. Stuart. 2011. <span>“<
 <span id="cb33-241"><a href="#cb33-241" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb33-242"><a href="#cb33-242" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
 <span id="cb33-243"><a href="#cb33-243" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb33-244"><a href="#cb33-244" aria-hidden="true" tabindex="-1"></a>The ATT is \$1,977 with a subclass-clustered standard error of \$704,</span>
-<span id="cb33-245"><a href="#cb33-245" aria-hidden="true" tabindex="-1"></a>$p = 0.005$, and a 95% interval of $<span class="co">[</span><span class="ot">596, 3357</span><span class="co">]</span>$. Training raised 1978 earnings</span>
-<span id="cb33-246"><a href="#cb33-246" aria-hidden="true" tabindex="-1"></a>for those who took it.</span>
+<span id="cb33-244"><a href="#cb33-244" aria-hidden="true" tabindex="-1"></a>The regression-adjusted ATT estimate is \$1,977 with a subclass-clustered standard error of \$704, $p=0.005$ and a 95% interval of $<span class="co">[</span><span class="ot">596,3357</span><span class="co">]</span>$. This calculation treats the fitted match as fixed.</span>
+<span id="cb33-245"><a href="#cb33-245" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb33-246"><a href="#cb33-246" aria-hidden="true" tabindex="-1"></a>The <span class="in">`newdata`</span> argument averages the fitted contrast over treated observations. Each treated unit has weight one. Within a subclass, control weights are proportional to the treated-to-control count ratio, with a common normalization. The simple weighted contrast is \$1,855. Adjustment adds \$122. The change equals minus the sum of the remaining treated-minus-control covariate gaps times their fitted control slopes.</span>
 <span id="cb33-247"><a href="#cb33-247" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb33-248"><a href="#cb33-248" aria-hidden="true" tabindex="-1"></a>Note we allow interaction of treatment and covariates, but we do not need to demean the covariates here, since we are relying on "marginaleffects" and its "avg_comparisons" function to compute the average treatment effect.  The "newdata" argument is used to specify the effect, in this case ATT.  Note the weights are generated this way:  since it's ATT, all treated units are weighted by 1, and control units are weighted by $p/(1-p)$, where $p$ is proportion of treated units in the subclass.  Anyway, for full matching, we get the comparison of potential outcomes for the treated, with weights, and clustered standard errors on subclasses, because that is the level at which the comparison is conducted.</span>
+<span id="cb33-248"><a href="#cb33-248" aria-hidden="true" tabindex="-1"></a>The matching tolerance matters. With <span class="in">`MatchIt`</span> 4.7.2 and <span class="in">`optmatch`</span> 0.10.8, adding <span class="in">`tol = 1e-5`</span> to the full match reduces the sum of absolute probit score differences from 2.177302 to 2.169794. Repeating the regression gives \$1,913 with a standard error of \$744. At <span class="in">`tol = 1e-7`</span> all the weights stay the same, but six links change and the clustered standard error becomes \$758.</span>
 <span id="cb33-249"><a href="#cb33-249" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb33-250"><a href="#cb33-250" aria-hidden="true" tabindex="-1"></a><span class="fu">## Summary</span></span>
 <span id="cb33-251"><a href="#cb33-251" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb33-252"><a href="#cb33-252" aria-hidden="true" tabindex="-1"></a>Matching rests on SUTVA, unconfoundedness and overlap. It pairs treated and control units that are close in covariates. Closeness can be measured by a propensity score, estimated by logit, a GAM, CBPS or machine learning, or directly by a covariate distance such as Mahalanobis. The method then sets how units are paired: nearest neighbor, optimal pair, full and genetic matching use a distance, while exact, coarsened exact and subclassification match within strata. The test of a match is covariate balance, checked with <span class="in">`cobalt`</span>.</span>
+<span id="cb33-252"><a href="#cb33-252" aria-hidden="true" tabindex="-1"></a>Matching rests on SUTVA, unconfoundedness and overlap. It pairs treated and control units that are close in covariates. Closeness can be measured by a propensity score, estimated by logit, a GAM, CBPS or machine learning, or directly by a covariate distance such as Mahalanobis. The method then sets how units are paired: nearest neighbor, optimal pair, full and genetic matching use a distance, while exact, coarsened exact and subclassification match within strata. We check covariate balance, overlap and the concentration of the weights.</span>
 <span id="cb33-253"><a href="#cb33-253" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb33-254"><a href="#cb33-254" aria-hidden="true" tabindex="-1"></a>In the Lalonde data the raw groups are far apart, with standardized differences up to 1.88. After full matching on a probit score, a weighted regression with treatment-covariate interactions and <span class="in">`avg_comparisons`</span> gives an ATT of \$1,977 (704), clustered by subclass. Under conditional exchangeability given the matching covariates, consistency and overlap for the treated, this estimates higher 1978 earnings from training among participants.</span>
+<span id="cb33-254"><a href="#cb33-254" aria-hidden="true" tabindex="-1"></a>In the Lalonde data the raw groups are far apart, with standardized differences up to 1.88. After full matching on a probit score, a weighted regression with treatment-covariate interactions and <span class="in">`avg_comparisons`</span> gives an ATT of \$1,977 (704), clustered by subclass. For a causal interpretation we need the identification assumptions above and adequate adjustment for the remaining differences. A correctly specified linear conditional mean of untreated earnings in both groups is one sufficient outcome condition.</span>
 <span id="cb33-255"><a href="#cb33-255" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb33-256"><a href="#cb33-256" aria-hidden="true" tabindex="-1"></a>---</span>
 <span id="cb33-257"><a href="#cb33-257" aria-hidden="true" tabindex="-1"></a></span>

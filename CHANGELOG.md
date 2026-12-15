@@ -139,3 +139,28 @@ dropped a qualification the log records adding, the qualification was restored o
 > and the Likert μ=7/4 peak, the Bhatia–Davis bound, the disc = 1/σ ratio and the T=2
 > incidental-parameters claim all re-derive. No defect found in this book. Rendered HTML and PDF
 > together and pushed; Pages deploy green.
+
+## 2026-12-15
+
+We revised all 49 published chapters against `271eb4e`. We kept the
+chapter order and all 173 equation labels. The main changes concern
+which population an estimator describes, the assumptions needed for
+identification and the calculation of uncertainty.
+
+In Chapter 16 we used the number of women in both residual terms for
+the wage gap among women. In Chapter 20 we kept cell contributions
+when the corresponding IV ratio is undefined. Chapter 21 separates
+the estimate pooled over four leads from the donor weights at lead 3.
+
+In Chapter 30 we drew categories from the fitted probabilities. The
+contrast changed from about −1.47 to −2.20. In Chapters 33 and 34 we
+used structural residuals for the IV variance. Enforcing the prescribed
+actions in Chapter 35 changed the estimated 12-month BMI difference
+from 0.02247 to 0.00475. Its paired standard error is 0.00687.
+
+We ran the 49 Stata blocks with Stata 19.5. In Chapter 8 we sorted by
+the full observation key before drawing the errors. In Chapter 40 the
+order of the fits matters for reproducing the random forest. Chapter 43
+now distinguishes the realized effect from the population average and
+uses the saved results of both ten-sample experiments. Chapter 44
+distinguishes the effect conditional on covariates from its group mean.

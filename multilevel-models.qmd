@@ -4,9 +4,7 @@ date: "2023-10-26"
 ---
 
 
-This post is a demo for doing the same multi-level models with R and stata.  R's multilevel models are mostly done with lme4 and nlme.  Stata's multilevel models are mostly done with mixed and menl.  The two packages are not exactly the same.  `mixed` does in fact support several residual covariance structures via its `residuals()` option (e.g. `residuals(exponential, t(year))`, as well as `ar`, `ma`, `toeplitz`, etc.) — so it's not that `mixed` cannot handle a structured residual at all, but `menl`'s nonlinear-mixed-model framework gives more flexibility to combine that with custom nonlinear mean/random-effect specifications (like the CEM model below), which is why we reach for it here.  Likewise, in R lme4's "lmer" does not allow this specification.  We have to use nlme.  But it's good to know how to do the same thing in both packages.
-
-For example, we want to do a consensus emergence model (CEM) as described in @lang-2018.  The CEM model is basically a growth model with the residual being a exponential function of the time variable.  We want to do the same thing in both R and stata.
+We compare nested random intercepts, growth curves and a consensus emergence model [@lang-2018]. The last model lets residual standard deviation change exponentially with time. We use `menl` and `nlme` to specify this variance function. An exponential correlation function for pairs of residuals would address a different question.
 
 We start with simpler models.
 
@@ -35,9 +33,9 @@ library(lme4)
 ```
 ## Stata and R syntax comparison for the same three level model
 
-We run a three level model specified in stata with mixed and menl.   In R with nlme and lme4.  This is a random intercept model.  Only intercept is varying for each unit at each level.  In this data set supposedly state is nested within region.  There are situations that levels are not nested, then we need to specify cross effect models.  We do not discuss that here.  One point to watch: `nlme`'s `lme` function expects the grouping factors in the `random` specification ordered from the *highest* level down. Here `state` is nested within `region`, so `region` must be listed before `state`; reversing the order leads `lme` to treat regions as nested within states, which is not the intended structure.
+We use one random intercept for each region and one for each state within a region. In `nlme::lme` we list the region first. Each state code here identifies one region, so the state indicator also identifies the region and state pair. If we reverse the order, the state and the region within that state identify the same group. We can then estimate only the sum of those two variances. We also lose the correlation between different states in a region.
 
-There are different ways to specify this model in nlme.  I show two ways here (including lme2 which is commented out). 
+We show two ways to specify the nesting in `nlme`.
 
 ### Stata
 
@@ -67,23 +65,13 @@ menl gsp = {b1:},  define(b1: U1[region] UU1[region>state])
 
 ### R
 
-The data are `productivity`: 816 observations of gross state product, with 48
-states nested in 9 regions, 17 years each. The model is intercept-only with
-random intercepts at both levels.
+The `productivity` data contain 816 observations on log gross state product. Each of the 48 states belongs to one of nine regions. We observe each state for 17 years.
 
-These two R packages return same results.  Note that lmer reports variance, while lme reports standard deviation.
+The Stata fits above use maximum likelihood (ML). The two R fits below use restricted maximum likelihood (REML). Both R fits give a fixed intercept of 10.665. The estimated variances for regions, states and residuals are 0.50977, 0.60775 and 0.02466. Squaring the standard deviations in the `lme` random-effects table gives the `lmer` variances up to rounding.
 
-And they do: `lmer` reports variances of 0.60775 for state-within-region and
-0.50977 for region, with a residual of 0.02466; `lme` reports the corresponding
-standard deviations 0.77958, 0.71398 and 0.15705. Squaring the `lme` figures
-returns the `lmer` ones ($0.77958^2 = 0.6077$), so the two agree exactly and
-differ only in what they choose to print. The fixed intercept is 10.665 either
-way.
+The ML estimate of the region variance is 0.43761. To compare on the same criterion, use `REML = FALSE` in `lmer` and `method = "ML"` in `lme`. Both then reproduce the Stata log likelihood of 200.862.
 
-Note where the variance sits: between regions and between states, with almost
-none left within a state over time — the residual standard deviation of 0.157 is
-about a fifth of the state-level one. Most of the variation in this outcome is
-cross-sectional, not longitudinal.
+Under REML two distinct observations on the same state share both random intercepts. Their fitted correlation is $(0.50977+0.60775)/(0.50977+0.60775+0.02466)$, about 0.978. Different states in one region share only the region effect, giving a correlation of about 0.446.
 
 ```{r}
 #| label: r1
@@ -122,7 +110,7 @@ summary(lme1)
 
 ## A growth model in R and stata
 
-We implement a growth model in R and Stata, with time centred at 1970 and a correlated random intercept and slope for region. All four fits agree: `mixed`, `menl`, `lmer` and `lme` reach the same log likelihood, 888.824. The random slope on time is small (its variance is 0.000056), but it is estimated.  
+We set $t=0$ in 1970 and fit a common trend with a correlated region intercept and slope. We use ML throughout. All four fits reach a log likelihood of 888.824. The estimated variance of the region slope is 0.000056. Constraining the intercept and slope covariance to zero gives a log likelihood of 884.943.
 
 ### Stata
 ```{stata}
@@ -168,13 +156,15 @@ summary(lme_growth1)
 ```
 
 
+The printed standard errors differ slightly. For the trend, `mixed` reports 0.0025397 and `menl` reports 0.0025428. The ratio agrees up to rounding with $\sqrt{816/814}$, the adjustment that `summary.lme` applies for two fixed coefficients under ML. Use `summary(lme_growth1, adjustSigma = FALSE)` to compare the unadjusted standard error.
+
 ## CEM in R and Stata
 
-"CEM" is a growth model with the residual being a exponential function of the time variable.  
+In the consensus emergence model the residual standard deviation is $\sigma\exp(\gamma t)$. The residual variance is $\sigma^2\exp(2\gamma t)$. The random intercept and slope contribute additional variation.
 
 ### Stata
 
-With raw calendar years (1970–1986) in the variance function, $\exp(\gamma \cdot \text{year})$ is evaluated near year 2000 and the model does not converge. Centring time at 1970 fixes that.
+The raw-year optimization was unstable. We can express the same fitted model in calendar years by changing the fixed intercept, the random intercept and its covariance with the slope, and the residual scale. Centring time improves numerical conditioning. Imposing zero intercept and slope covariance again after centring can change the model.
 
 ```{stata}
 *| label: stata3
@@ -193,7 +183,7 @@ menl gsp =  {b2:} + {U1[region]}*t, define(b2: t U0[region]  U11[region>state]) 
 
 ### R
 
-With centred time, R and Stata agree.
+With centred time the R and Stata log likelihoods agree to three decimals. The estimates of the variance-function parameter agree to four decimals.
 
 ```{r}
 #| label: cem1
@@ -208,6 +198,6 @@ delta1
 
 ## Summary
 
-Stata's `mixed` and `menl` and R's `lme4` and `nlme` fit the same multilevel models with different syntax and different printed quantities. In the three-level random-intercept model for state productivity, `lmer` and `lme` agree exactly. One reports variances and the other standard deviations, and squaring the latter returns the former. Most of the variation lies between regions and between states, with little within a state over time.
+For the random-intercept model we need to match ML or REML as well as the grouping structure. The two R variance estimates agree to the displayed precision after we square the reported standard deviations.
 
-The growth model and the consensus emergence model, a growth model whose residual variance changes exponentially over time, give the same answers in R and Stata once two things match: time is centred at the first year, and the random intercept and slope are allowed to correlate in every package (`menl` and `mixed` default to independent random effects, `lmer` and `lme` to correlated ones). Then all four growth fits reach a log likelihood of 888.824, and both emergence fits reach 908.408 with the same variance-function parameter, 0.0557. With raw calendar years the emergence model did not converge, and the packages disagreed.
+With ML and a correlated region intercept and slope, all four growth fits reach a log likelihood of 888.824. Both emergence fits reach 908.408 with $\gamma\approx0.0557$. From 1970 to 1986 this implies a residual standard deviation about 2.44 times as large and a residual variance about 5.94 times as large.

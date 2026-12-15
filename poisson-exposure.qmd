@@ -16,43 +16,27 @@ assumption:
 
 **Model 1 — Poisson with offset (rate model):**
 
-$$\log\!\bigl(E[Y]/t\bigr) = \beta_0 + \beta_1 X$$ {#eq-poisson-exposure-1}
+$$\log\!\bigl(E[Y\mid X,t]/t\bigr) = \beta_0 + \beta_1 X$$ {#eq-poisson-exposure-1}
 
-Equivalently, $\log E[Y] = \beta_0 + \beta_1 X + \log t$, where $\log t$ is
-included as a *fixed* offset (coefficient constrained to 1). This is the
-standard exposure model: the expected count is proportional to exposure time.
+For $t>0$ this fixes the coefficient of $\log t$ at one in the log count mean. Expected counts are proportional to exposure at each $X$.
 
 **Model 2 — Poisson on the ratio $Y/t$:**
 
-$$\log\!\bigl(E[Y/t]\bigr) = \beta_0 + \beta_1 X$$ {#eq-poisson-exposure-2}
+$$\log E[Y/t\mid X,t] = \beta_0 + \beta_1 X$$ {#eq-poisson-exposure-2}
 
-This looks similar, but it is not equivalent to the offset model, and strictly
-speaking $Y/t$ is **not a Poisson outcome at all**: a Poisson likelihood is
-defined for non-negative integer counts, and the continuous ratio $Y/t$ is not
-one. Because $t$ is a fixed constant for each unit, $E[Y/t] = E[Y]/t$ exactly
-(linearity of expectation), so the *conditional mean* is still log-linear in
-$X$; that is why the point estimates are often similar. But the Poisson variance
-assumption fails: $\mathrm{Var}(Y/t) = \lambda/t^2$, whereas the mean is
-$E[Y/t] = \lambda/t$, so the variance is $1/t$ times the mean rather than equal to
-it. (Writing it as $\lambda/t$ would make variance equal mean and quietly restore
-equidispersion, which is precisely what fails here.) So fitting `glm(rate ~ x, family = poisson)` is a quasi-likelihood
-*mean model* rather than a correct Poisson likelihood. If you use it, treat it
-as a workaround: weight by exposure (`weights = t`) so the implied variance is
-right, and/or use robust standard errors. Write $X_i$ for unit $i$'s covariates,
-including the constant, and $\beta$ for their coefficients. With these weights
-the rate model's score is $\sum_i t_i X_i\{Y_i/t_i - \exp(X_i'\beta)\} = \sum_i X_i\{Y_i - t_i\exp(X_i'\beta)\}$,
-the offset model's score, so the two give identical coefficients. Robust
-standard errors do not reproduce this; they change the variance, not the
-estimating equations. The offset model (Model 1) avoids the
-issue entirely by keeping the integer count as the outcome.
+Conditional on exposure the rate has discrete support $0,1/t,2/t,\ldots$. Under a Poisson count model with conditional mean $\lambda$ its variance is $\lambda/t^2$, equal to its mean divided by $t$. We can use a quasi-likelihood for the rate.
+
+Let $X_i$ now include the constant. Weighting by exposure gives
+
+$$ \sum_i t_i X_i\{Y_i/t_i-\exp(X_i'\beta)\}=\sum_i X_i\{Y_i-t_i\exp(X_i'\beta)\}. $$
+
+The weighted rate and offset count fits have identical scores and derivatives. Their sandwich covariance estimates agree with the same observations and corrections. Robust standard errors alone leave the unweighted score unchanged.
 
 **Model 3 — Unconstrained log-exposure:**
 
-$$\log E[Y] = \beta_0 + \beta_1 X + \gamma \log t$$ {#eq-poisson-exposure-3}
+$$\log E[Y\mid X,t] = \beta_0 + \beta_1 X + \gamma \log t$$ {#eq-poisson-exposure-3}
 
-Here $\gamma$ is estimated from the data. If $\hat\gamma \approx 1$, the
-proportionality assumption is supported. If $\hat\gamma < 1$, counts grow
-sub-linearly with exposure — a testable, substantive claim.
+We test $H_0:\gamma=1$. Counts grow sublinearly when $0<\gamma<1$. A negative elasticity implies a declining mean count.
 
 ## Simulation
 
@@ -71,7 +55,7 @@ n <- 800
 # Covariate: age group (0 = younger, 1 = older)
 age_old <- rbinom(n, 1, 0.45)
 
-# Exposure: days under observation (varies 7–365)
+# Exposure in days, in weekly steps from 7 through 364
 exposure <- sample(seq(7, 365, by = 7), n, replace = TRUE)
 
 # True model: rate = exp(-3 + 1.2 * age_old)
@@ -94,10 +78,7 @@ $\gamma = 1$ by construction.
 The data has a wide range of exposure times --- 7 to 364 days, median 196, with
 counts from 0 to 71 and a mean of 19. Exposure is drawn independently of age,
 so $E[Y \mid \text{age\_old}] = E[t]\exp(\beta_0 + \beta_1 \text{age\_old})$:
-ignoring exposure would change the intercept and the variance, but it would not
-bias the age coefficient here. We use this design to compare the estimating
-equations and their precision. If older patients were followed longer, omitting
-exposure would change the age coefficient.
+omitting exposure changes the population intercept and conditional variance. The age slope still converges to 1.2. In this sample mean exposure is 193.91 days for younger patients and 191.55 for older patients. Omitting exposure adds the log of the older-to-younger ratio, about $-0.01225$, to the fitted offset slope.
 
 ## Fitting the three models
 
@@ -110,10 +91,11 @@ exposure would change the age coefficient.
 m1 <- glm(count ~ age_old + offset(log(exposure)),
           family = poisson, data = df)
 
-# Model 2: Poisson on the rate Y/t (different response)
+# Model 2 and its exposure-weighted version
 df$rate <- df$count / df$exposure
-m2 <- glm(rate ~ age_old,
-          family = poisson, data = df)
+m2 <- glm(rate ~ age_old, family = quasipoisson(), data = df)
+mw <- update(m2, weights = exposure)
+stopifnot(isTRUE(all.equal(coef(mw), coef(m1), tolerance = 1e-7)))
 
 # Model 3: log(exposure) as a free covariate
 m3 <- glm(count ~ age_old + log_exposure,
@@ -131,23 +113,23 @@ results <- data.frame(
 
 knitr::kable(results, digits = 3,
   caption = "Coefficient estimates: true intercept = −3, true age effect = 1.2, true γ = 1")
+
+exposure_test <- function(fit) {
+  g <- coef(fit)[["log_exposure"]]
+  se <- summary(fit)$coefficients["log_exposure", 2]
+  c(gamma = g, se = se, lower = g - qnorm(.975)*se,
+    upper = g + qnorm(.975)*se, p = 2*pnorm(-abs((g-1)/se)))
+}
+exposure_test(m3)
 ```
 
-All three recover the truth. The offset model gives an intercept of $-3.009$ and
-an age effect of 1.212 against true values of $-3$ and 1.2; the rate model gives
-$-2.980$ and 1.176; the unconstrained model gives $-2.801$, 1.212 and
-$\hat\gamma = 0.962$ against a true $\gamma$ of 1.
+The offset and weighted rate slopes are both 1.212. The unweighted rate fit gives 1.176 because each row gets the same weight. The unrestricted elasticity is 0.9618 with standard error 0.01684. The 95% interval is [0.9288, 0.9948]. We reject the true null of proportionality at 5% in this draw ($p=0.0232$).
 
-**Reading the table:** Model 1 and Model 3 give nearly identical age-group
-coefficients because the true $\gamma = 1$ (counts are indeed proportional to
-exposure time). Model 2 differs slightly in the intercept because the response
-variable changes. The estimated $\hat\gamma$ from Model 3 should be close to 1.
+For a fixed exposure coefficient $s$ the age slope is the difference in the logs of total counts divided by total $t^s$ in each group. Its derivative is the younger group's weighted mean of $\log t$ minus the older group's, with weights $t^s$. At $s=1$ these means are 5.42967 and 5.42504. This explains the small change in the fitted age coefficient when we free the exposure coefficient.
 
 ## When $\gamma \ne 1$
 
-To see why the unconstrained model matters, repeat the simulation with a
-sub-linear count process ($\gamma = 0.6$: an initial burst of events that
-doesn't grow proportionally with long follow-up):
+We keep age and exposure fixed and draw new counts with elasticity $\gamma=0.6$. Doubling exposure now multiplies the conditional mean by $2^{0.6}\simeq1.516$.
 
 ```{r}
 #| label: nonlinear-exposure
@@ -166,25 +148,16 @@ cat("Offset model age coefficient:      ", round(coef(m1b)[2], 3), "\n")
 cat("Unconstrained model age coefficient:", round(coef(m3b)[2], 3), "\n")
 cat("Estimated gamma (log-exposure):    ", round(coef(m3b)[3], 3),
     " (true = 0.6)\n")
+exposure_test(m3b)
 ```
 
-Two things to read off this, and the first is not what one might expect.
+The offset and unrestricted age slopes are 1.171 and 1.168. The estimated elasticity is 0.5662 with standard error 0.03905. We reject proportionality ($p\simeq1.16\times10^{-28}$).
 
-The offset model's age coefficient (1.171) and the unconstrained model's (1.168)
-are essentially the same, and both sit just below the true 1.2. Forcing
-$\gamma = 1$ when the truth is 0.6 does **not** bias the treatment coefficient
-here --- and the reason is structural: `exposure` is drawn by `sample(...)`
-independently of `age_old`, so the misspecified exposure elasticity is absorbed by
-the intercept and cannot contaminate a coefficient on a covariate orthogonal to
-it. The constraint would bite if exposure were *correlated* with the covariate of
-interest --- for instance if older patients were systematically followed longer,
-which is common in real cohort data and is the case worth worrying about.
+To explain the similar age slopes, let $M_g=E[t^\gamma\mid X=g]$ and $T_g=E[t\mid X=g]$ for each age group. Equating fitted and population totals gives the offset slope
 
-What the unconstrained model does give, unambiguously, is $\gamma$ itself: it
-recovers $\hat\gamma = 0.566$ against a truth of 0.6, whereas the offset model
-cannot report it at all because it fixes it at 1. So Model 3's role is diagnostic
---- it tells you whether the proportionality assumption holds --- rather than
-protective of the treatment estimate.
+$$ \beta_1^*=\beta_1+\log(M_1/T_1)-\log(M_0/T_0). $$
+
+Here exposure is independent of age. The population ratios coincide and the intercept absorbs the shift. Under $\gamma=0.6$ the offset intercept targets $-5.140$, while the unweighted rate fit targets $-4.908$. Each age slope converges to 1.2. This statement concerns the probability limits. Zero correlation alone is insufficient. If exposure is equally likely to be 1 or 9 in one group and always 5 in the other, both means are 5 but the mean square roots are 2 and $\sqrt5$.
 
 ## Stata equivalent
 
@@ -194,14 +167,13 @@ poisson count age_old, exposure(exposure)
 
 * Model 2: rate as response
 gen rate = count / exposure
-* Stata will warn that the dependent variable is non-integer (poisson expects
-* integer counts by default) -- this is expected and can be ignored here,
-* since Poisson QMLE is valid for continuous non-negative outcomes too.
-poisson rate age_old
+* Unweighted rate score with robust inference
+poisson rate age_old, vce(robust)
 
 * Model 3: unconstrained log(t)
 gen log_exposure = log(exposure)
 poisson count age_old log_exposure
+test log_exposure = 1
 ```
 
 ## Which model to use?
@@ -209,18 +181,12 @@ poisson count age_old log_exposure
 | Situation | Recommended model |
 |---|---|
 | Counts grow proportionally with time | Model 1 (offset) |
-| Uncertain about proportionality | Model 3 (unconstrained), test $\hat\gamma = 1$ |
-| Rate is the natural estimand | Model 1 (offset) — it estimates a rate directly; Model 2 only as a weighted/robust quasi-model |
+| Uncertain about proportionality | Fit Model 3 and test $\gamma = 1$ |
+| Rate is the natural estimand | Model 1 or the exposure-weighted rate equation under proportionality |
 | Long follow-up with declining event rate | Model 3, or a flexible function of follow-up time; a negative binomial with offset still assumes counts proportional to $t$ |
 | Overdispersion | Negative binomial with offset, or Model 1 with robust standard errors |
 
-In most health and social-science applications, Model 1 (Poisson with offset)
-is the default. Model 3 is the diagnostic check: fit it, look at $\hat\gamma$,
-and return to Model 1 if the constraint is supported by the data.
-
----
-
-To assess an offset, test the unrestricted log-exposure coefficient against one. The printed coefficient test against zero addresses another hypothesis. With a true elasticity of 0.6, doubling exposure multiplies the mean by $2^{0.6}=1.516$.
+Base the exposure model on how counts accumulate over time. The default coefficient test in Model 3 uses a null of zero. For the offset restriction, compare the estimate and its uncertainty with one. Failure to reject leaves other elasticities possible.
 
 <!-- see-also-footer -->
 *Systematic treatment: [R](https://xiangao.github.io/causal_econometrics_guide/poisson-iv.html) · [Julia](https://xiangao.github.io/causal_econometrics_julia/poisson-iv.html).*

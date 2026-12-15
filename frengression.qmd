@@ -7,7 +7,7 @@ In the [causal simulation chapter](causal-simulation.qmd), I used @evans-didelez
 
 $$ p(x,a,y) = p(x,a) \cdot p_a(y) \cdot c(x,y|a) $$ {#eq-frengression-1}
 
-where $p(x,a)$ is the "past" distribution of covariates and treatment, $p_a(y)$ is the causal margin, and $c(x,y|a)$ is the copula linking covariates and outcome given treatment. The `causl` package implements this with parametric families. We specify Gaussian, binomial, and so on for each piece.
+Here $p(x,a)$ describes the past and $p_a(y)$ is the intervention margin. As in the previous chapter, $c$ describes dependence under intervention at $a$ and must preserve both margins. We use consistency and conditional exchangeability given the pretreatment covariates. Identifying the margin from data also requires overlap.
 
 But real data can be hard to specify parametrically. We may not know the right copula family. The marginal distributions may have mass points, skewness, or other features that are annoying to write down.
 
@@ -21,23 +21,19 @@ Engression [@shen-meinshausen-2024-engression] stands for energy regression. Sta
 
 ### The Energy Score
 
-The energy score is a proper scoring rule for distributions. Given observations $Y$ and samples $\hat Y, \hat Y'$ from the model:
+Fix the input. Draw $Y$ from the data law and $\hat Y,\hat Y'$ independently from the model, independently of $Y$. With finite first moments the expected energy score is
 
 $$ S(Y, \hat Y, \hat Y') = E\|Y - \hat Y\| - \frac{1}{2}E\|\hat Y - \hat Y'\| $$ {#eq-frengression-2}
 
-The first term rewards samples close to the truth. The second term keeps the simulated distribution from collapsing to one point. This is why the method targets the full distribution rather than only the mean.
+The first term penalizes distance from the data. Subtracting half the expected distance between model draws makes the score strictly proper. For a scalar response the excess over the minimum is $\int (F(t)-G(t))^2\,dt$, where $F$ and $G$ are the data and model CDFs. Equality requires the two distributions to agree.
 
 ### The Stochastic Network (StoNet)
 
-The building block is a `StoNet`, a neural network that adds random noise $\epsilon \sim N(0,I)$ to the input at each layer:
+The stochastic network in `Rfrengression` appends Gaussian noise to the input before the first layer.
 
 $$\text{StoNet}(x) = f(x, \epsilon), \quad \epsilon \sim N(0,I)$$ {#eq-frengression-3}
 
-Different noise draws produce different outputs. Each output is a sample from the learned conditional distribution. So we can:
-
-- **Predict the mean**: average over many noise draws → $E[Y|X=x]$
-- **Predict quantiles**: take quantiles of the noise draws → conditional quantile regression
-- **Sample**: each forward pass with fresh noise is a sample from $P(Y|X=x)$
+Holding $x$ fixed, we draw fresh noise for each forward pass. The outputs sample the fitted conditional distribution. We average the outputs to estimate its mean and take quantiles of the outputs to estimate its quantiles. Matching the data distribution depends on the model and the fit.
 
 ### Why Engression?
 
@@ -71,7 +67,8 @@ Y <- (X[,1])^2 + X[,2] + rnorm(n) * (0.5 + abs(X[,1]))
 engr <- engression(X, Y)
 
 # Predict conditional mean (like lm, but nonlinear)
-Yhat_mean <- predict(engr, X, type = "mean")
+# The default trims 5% from each tail.
+Yhat_mean <- predict(engr, X, type = "mean", trim = 0)
 
 # Predict conditional quantiles (like quantile regression, but joint)
 Yhat_quant <- predict(engr, X, type = "quantiles")
@@ -96,12 +93,7 @@ Frengression has three sub-networks, matching the three pieces of the decomposit
 | $P_a(Y)$ — causal margin | Specified by family + params | `model_y`: takes $(x, \text{eta})$, outputs $y$ |
 | $c(X,Y \mid A)$ — copula | Gaussian/Frank/etc. copula | `model_eta`: takes $(x,z)$, outputs eta |
 
-The important part is `model_eta`. It takes $(x,z)$ and outputs a latent variable `eta` that carries the dependence between confounders and outcome. During training, a Z-permutation trick forces `eta` to be marginally $N(0,I)$. This means:
-
-- When `eta` comes from `model_eta(x,z)`, it carries the observational confounding information.
-- When `eta` is sampled independently from $N(0,1)$, it gives the interventional prediction.
-
-Same network, different source of `eta`. That is the trick.
+The network `model_eta` uses treatment $x$ and covariates $z$. The permutation loss encourages a standard normal reference distribution. It does not ensure an exact match after fitting. Joint sampling evaluates the network at the generated $(x,z)$. Interventional prediction instead draws fresh standard normal noise. A causal interpretation requires the structural and identification assumptions of the model.
 
 ## Using Rfrengression
 
@@ -117,12 +109,11 @@ library(Rfrengression)
 
 ### Example: Binary Treatment DGP
 
-Use a DGP with binary treatment, binary outcome, and four confounders. We draw
+We simulate a binary treatment and outcome with four covariates. Three enter both the treatment and outcome models. We draw
 $n = 2000$ observations with $w_1, w_2 \sim \text{Bernoulli}(0.5)$,
-$w_3 \sim U(0,4)$ and $w_4 \sim U(0,5)$; treatment is
-$A \sim \text{Bernoulli}(\Lambda(-0.4 + 0.2w_2 + 0.15w_3 + 0.2w_4 + 0.15w_2w_4))$;
-and both potential outcomes are Bernoulli with the same logit index shifted by
-the treatment. Since both are simulated, the realized ATE is known:
+$w_3 \sim U(0,4)$ and $w_4 \sim U(0,5)$. We round the two uniforms to three decimals. Treatment follows
+$A \sim \text{Bernoulli}(\Lambda(-0.4 + 0.2w_2 + 0.15w_3 + 0.2w_4 + 0.15w_2w_4))$.
+We draw both Bernoulli potential outcomes independently given the covariates, with logit index $-1-0.1w_1+0.3w_2+0.25w_3+0.2w_4+0.15w_2w_4+a$ for action $a$.
 
 ```{r}
 #| label: dgp
@@ -151,7 +142,7 @@ Y <- Y.1 * A + Y.0 * (1 - A)
 # carries no outcome sampling noise.
 true_ate  <- mean(Y.1 - Y.0)
 bench_ate <- mean(p1 - p0)
-cat("Realized ATE (this draw):", round(true_ate, 4), "\n")
+cat("Realized sample effect:", round(true_ate, 4), "\n")
 cat("Covariate-averaged ATE:  ", round(bench_ate, 4), "\n")
 ```
 
@@ -175,9 +166,9 @@ model <- frengression(x_dim = 1, y_dim = 1, z_dim = 4,
                       x_binary = TRUE, y_binary = TRUE,
                       z_binary_dims = 2, noise_dim = 10)
 
-# tol = 0 turns off train_y's default early stopping (tol = 0.01), which
-# otherwise halts as soon as the two energy-loss terms move by less than 0.01
-# between iterations -- after 67 iterations in this draw.
+# tol = 0 disables early stopping. The default compares the two loss
+# components within each of the outcome and latent objectives at the
+# current iteration. It does not compare successive iterations.
 model <- train_y(model, x_mat, z_mat, y_mat,
                  num_iters = 1000, lr = 1e-3, print_every = 500, tol = 0)
 model <- train_xz(model, x_mat, z_mat,
@@ -199,10 +190,10 @@ y1 <- predict(model, matrix(1, ncol = 1), type = "mean", nsample = 2000, trim = 
 y0 <- predict(model, matrix(0, ncol = 1), type = "mean", nsample = 2000, trim = 0)
 
 cat("Frengression ATE:", round(y1 - y0, 4), "\n")
-cat("True ATE:", round(true_ate, 4), "\n")
+cat("Realized sample effect:", round(true_ate, 4), "\n")
 ```
 
-The realized ATE in this draw is $0.1935$, and averaging the true probabilities over the sampled covariates gives $0.2024$. The gap between those two is outcome sampling noise, not model error, and it is worth keeping them apart: the realized figure is the ATE of the potential outcomes actually drawn, while the covariate-averaged figure is the smoother target the estimator is really chasing. With early stopping turned off, frengression's 0.1895 lands 0.004 below the realized ATE and 0.013 below the covariate-averaged one.
+The realized average effect is 0.1935. Averaging the probability differences over these covariates gives 0.2024. Averaging over the population, including rounding of the two uniforms, gives 0.2028. Frengression gives 0.1895.
 
 The training chunks carry `cache: false`, so they re-run on every render, and
 torch keeps a generator of its own that R's `set.seed()` does not reach. Seeding
@@ -218,9 +209,9 @@ Frengression can estimate an ATE, but that is not its main advantage. If I only 
 
 The idea is:
 
-1. Train frengression on observational data, so it learns the confounding structure.
-2. Replace the causal margin with a known function via `specify_causal()`.
-3. Generate synthetic data with realistic confounding and known ground truth.
+1. Fit networks to the observational sample.
+2. Specify the reference outcome function with `specify_causal()`.
+3. Check the generated data and state how the intervention treats the latent draw.
 
 ```{r}
 #| label: dgp_bench
@@ -237,12 +228,11 @@ model_bench <- specify_causal(model, function(x, eta) {
 true_ate_spec <- pnorm(0.2) - 0.5
 y1_true <- predict(model_bench, matrix(1, ncol = 1), type = "mean", nsample = 5000, trim = 0)
 y0_true <- predict(model_bench, matrix(0, ncol = 1), type = "mean", nsample = 5000, trim = 0)
-cat("True ATE (specified, exact):", round(true_ate_spec, 4), "\n")
+cat("Standard normal reference:", round(true_ate_spec, 4), "\n")
 cat("Monte Carlo check from predict():", round(as.numeric(y1_true - y0_true), 4), "\n")
 
-# The generator draws eta from the learned model_eta, whose marginal is trained
-# toward N(0,1). The ATE in the generated population is P(eta > -0.2) - P(eta > 0)
-# under that learned marginal; check it on a large draw.
+# Draw eta at natural treatment and hold this value fixed in both outcomes.
+# For this intervention the contrast equals the mass in (-0.2,0].
 eta_gen <- torch::with_no_grad({
   xz  <- model_bench$model_xz$forward(n = 100000)
   x_g <- (xz[, 1, drop = FALSE] > 0)$to(dtype = torch::torch_float())
@@ -251,17 +241,11 @@ eta_gen <- torch::with_no_grad({
   if (zb > 0) z_g[, 1:zb] <- (z_g[, 1:zb] > 0)$to(dtype = torch::torch_float())
   as.numeric(as.array(model_bench$model_eta$forward(torch::torch_cat(list(x_g, z_g), dim = 2))))
 })
-cat(sprintf("Generator eta: mean %.3f, sd %.3f; implied ATE %.4f\n",
+cat(sprintf("Generator eta: mean %.3f, sd %.3f; fixed-eta contrast %.4f\n",
             mean(eta_gen), sd(eta_gen), mean(eta_gen > -0.2) - mean(eta_gen > 0)))
 ```
 
-The specified margin has an exact ATE of $\Phi(0.2) - 0.5 = 0.0793$, where $\Phi$ is
-the standard normal distribution function, and `predict()` with `trim = 0`
-reproduces it to Monte Carlo error. The population the generator actually draws
-uses the learned $\eta$, whose mean is 0.044 and standard deviation 0.946 rather
-than 0 and 1, and its ATE is 0.0785. We score the benchmark against the exact
-0.0793. The 0.0008 gap is the generator's approximation error, small next to the
-biases below.
+For independent standard normal noise the specified margin gives $\Phi(0.2)-0.5=0.0793$. We use that reference throughout the first benchmark. In the check above we instead draw $\eta$ at the generated treatment and hold it fixed when changing treatment. The share in $(-0.2,0]$ is 0.0785 in this draw. It is a Monte Carlo estimate. Evaluating `model_eta` again at each treatment and averaging over the generated covariates defines a third contrast.
 
 Now we can generate synthetic data and benchmark any method:
 
@@ -331,10 +315,10 @@ model_lal_bench <- specify_causal(model_lal, function(x, eta) {
 syn_lal <- sample_joint(model_lal_bench, sample_size = 2000)
 cat("Synthetic LaLonde: n =", nrow(syn_lal$x), "\n")
 cat("Treatment prevalence:", round(mean(syn_lal$x), 3), "\n")
-cat("True ATE:", 0.3, "(standardized) =", round(0.3 * sd(y_lal), 0), "dollars\n")
+cat("Fixed-latent contrast:", 0.3, "(standardized) =", round(0.3 * sd(y_lal), 0), "dollars\n")
 ```
 
-The synthetic data inherits LaLonde's confounding structure, but now the true effect is known. This is the part that is hard to do with a hand-written DGP.
+Holding the same latent value fixed in both potential outcomes gives a difference of 0.3. If we instead evaluate the latent network separately under each treatment, we add the difference in its mean outputs. The treatment rate has fallen from about 30% in the input to 3.2% here. We should check the fitted joint distribution before using it as a model for the original study.
 
 ## Comparison: causl vs frengression
 
@@ -345,11 +329,11 @@ Both packages use the same decomposition:
 | Marginal $P(X,A)$ | Parametric families | Learned by neural net |
 | Causal margin $P_a(Y)$ | Parametric families | Learned (or specified) |
 | Copula | Gaussian, Frank, etc. | Learned by `model_eta` |
-| Requires specification | Yes — families + params | No — learns from data |
+| Specification | Families and parameters | Architecture, losses and training choices |
 | Can learn from real data | Limited (plasmode) | Yes — full joint |
-| Distributional flexibility | Limited by family choice | Arbitrary |
+| Distributional flexibility | Depends on chosen families | Depends on network capacity and training |
 
-The `causl` approach is more transparent because we know exactly what we specified. Frengression is more flexible because it can learn structure we did not write down. I would treat them as complements. Frengression is not the first neural generator for benchmarking: RealCause [@neal-huang-raghupathi-2020] fits flexible generative models to real data and then sets the treatment effect, to build benchmarks with known ground truth that look like real data. What the frugal parameterization adds is that the causal margin is specified directly and separately from the confounding, so the true effect is exact by construction.
+The `causl` approach is more transparent because we know exactly what we specified. Frengression is more flexible because it can learn structure we did not write down. I would treat them as complements. Frengression is not the first neural generator for benchmarking: RealCause [@neal-huang-raghupathi-2020] fits flexible generative models to real data and then sets the treatment effect, to build benchmarks with known ground truth that look like real data. With a fitted network we still need to verify that its latent draws under the intervention have the distribution used to define the reference effect.
 
 ## Benchmarking: Frengression vs Semiparametric Methods
 
@@ -364,7 +348,7 @@ These methods are built for ATE estimation. They should usually be better for th
 ```{r}
 #| label: bench_libs
 #| warning: false
-#| cache: true
+#| cache: false
 #| message: false
 library(npcausal)
 library(tmle)
@@ -471,43 +455,51 @@ cat("Monte Carlo integration error of the frengression ATE:", round(mc_error_fre
 ```{r}
 #| label: comparison_table
 #| warning: false
-#| cache: true
+#| cache: false
 #| message: false
 results <- data.frame(
-  Method = c("True ATE", "Frengression", "npcausal (AIPW)", "TMLE", "DoubleML (IRM)"),
+  Method = c("Realized sample effect", "Frengression", "npcausal (AIPW)", "TMLE", "DoubleML (IRM)"),
   ATE = c(true_ate, ate_freng, ate_npcausal, ate_tmle, ate_dml),
   SE = c(NA, NA, se_npcausal, se_tmle, se_dml),       # no SE for frengression
   CI_lower = c(NA, NA, ci_npcausal[1], ci_tmle[1], ci_dml[1]),
   CI_upper = c(NA, NA, ci_npcausal[2], ci_tmle[2], ci_dml[2])
 )
 
-results$Bias <- results$ATE - true_ate
+results$Error <- results$ATE - true_ate
 results$Covers <- ifelse(is.na(results$CI_lower), NA,
                          results$CI_lower <= true_ate & true_ate <= results$CI_upper)
 
 kable(results, digits = 4,
-      caption = "ATE Estimation: Frengression vs Semiparametric Methods")
+      caption = "Estimates and errors relative to the realized sample effect")
 ```
 
-On this single dataset all four are close. TMLE gives 0.1916 and npcausal
-0.1911, within 0.003 of the true 0.1935; DoubleML's interactive model gives
-0.1806, 0.013 below; frengression gives 0.1895, 0.004 below. We report no
-standard error for frengression. The spread of repeated predictions from the one
-fitted network, 0.0278, measures only the Monte Carlo error of the integration in
-`predict()`: it does not resample the data or refit the network. The three
-reported intervals all cover the truth.
+The estimates range from 0.1806 to 0.1916. All three reported intervals contain the realized effect and the population average. For frengression, the SD of 200 repeated predictions is 0.0278 with 500 draws per arm. It measures integration error for that draw count with the network held fixed. The point estimate above uses 2,000 draws per arm.
 
-The semiparametric estimators target the ATE directly. Frengression learns the joint distribution and then computes the ATE as one functional of that distribution. So I would not expect it to be the most precise ATE estimator in this table.
+The table shows estimation errors on one sample. Bias requires averaging over repeated samples from the same design.
 
 ### Monte Carlo Benchmarking (Simulated DGP)
 
-This is where frengression is more useful. Use the model trained above, plug in a known causal effect with `specify_causal()`, generate 10 synthetic datasets, and benchmark all four estimators.
+We use the network fitted above and the outcome rule from `specify_causal()`. For each of ten samples of 2,000 observations, we estimate the contrast by all four methods. The first benchmark uses independent standard normal noise as the reference. The LaLonde benchmark below holds the latent draw fixed.
+
+The tables and plots use the saved results for all 20 samples in `frengression-benchmark.csv`. To repeat both simulations, set `refit` to `TRUE` and run the chapter in order. The two simulations share the torch random number stream.
 
 ```{r}
 #| label: benchmark_sim
 #| warning: false
 #| cache: false
 #| message: false
+refit <- !file.exists("frengression-benchmark.csv")
+saved_fits <- function(design, methods, B) {
+  d <- read.csv("frengression-benchmark.csv")
+  d <- d[d$model == design, ]
+  stopifnot(all(table(factor(d$rep, levels = seq_len(B)),
+                      factor(d$method, levels = methods)) == 1))
+  d <- d[order(d$rep, match(d$method, methods)), ]
+  rows <- function(v) matrix(v, nrow = B, byrow = TRUE,
+                             dimnames = list(NULL, methods))
+  list(ate = rows(d$estimate), se = rows(d$se), cover = rows(d$cover))
+}
+
 B <- 10
 n_syn <- 2000
 
@@ -519,11 +511,16 @@ cover_mat <- ate_mat
 
 SL.lib_fast <- c("SL.glm.interaction", "SL.ranger", "SL.mean")
 
-# True ATE of the specified causal margin (exact, derived above)
+# Contrast for the specified independent standard normal noise law
 true_ate_bench <- true_ate_spec
 
-set.seed(2024)
-for (b in seq_len(B)) {
+if (!refit) {
+  saved <- saved_fits("Binary", methods, B)
+  ate_mat <- saved$ate
+  se_mat <- saved$se
+  cover_mat <- saved$cover
+} else set.seed(2024)
+if (refit) for (b in seq_len(B)) {
   syn <- sample_joint(model_bench, sample_size = n_syn)
 
   x_syn <- as.numeric(syn$x)
@@ -590,10 +587,12 @@ for (b in seq_len(B)) {
 }
 ```
 
+In both tables, Mean is the average estimate across successful fits. Cover is the fraction of reported 95% intervals containing the reference. Fits counts the estimates. We leave interval results missing for frengression.
+
 ```{r}
 #| label: benchmark_results
 #| warning: false
-#| cache: true
+#| cache: false
 #| message: false
 bench_summary <- data.frame(
   Method = colnames(ate_mat),
@@ -607,31 +606,28 @@ bench_summary <- data.frame(
 )
 bench_summary[, c("Mean_SE", "Coverage_95")][is.na(bench_summary[, c("Mean_SE", "Coverage_95")])] <- NA   # no SE for frengression
 
-kable(bench_summary, digits = 4,
+bench_labels <- c("Method", "Mean", "Bias", "SD", "RMSE", "Mean SE", "Cover", "Fits")
+kable(bench_summary, digits = 4, row.names = FALSE, col.names = bench_labels,
       caption = paste0("Monte Carlo Benchmarking (B=", B,
-                       ", n=", n_syn, ", True ATE=",
+                       ", n=", n_syn, ", Reference=",
                        round(true_ate_bench, 4), ")"))
 ```
 
 ```{r}
 #| label: benchmark_plot
 #| warning: false
-#| cache: true
+#| cache: false
 #| message: false
 #| fig-cap: "ATE Estimates Across Synthetic Datasets"
 ate_long <- as.data.frame(ate_mat) |>
   pivot_longer(everything(), names_to = "Method", values_to = "ATE") |>
   filter(!is.na(ATE))
 
-# Trim extreme outliers for readable plot
-q_bounds <- quantile(ate_long$ATE, c(0.02, 0.98), na.rm = TRUE)
-ate_long_trim <- ate_long |> filter(ATE >= q_bounds[1] & ATE <= q_bounds[2])
-
-ggplot(ate_long_trim, aes(x = Method, y = ATE, fill = Method)) +
+ggplot(ate_long, aes(x = Method, y = ATE, fill = Method)) +
   geom_boxplot(alpha = 0.7) +
   geom_hline(yintercept = true_ate_bench, linetype = "dashed", color = "red",
              linewidth = 1) +
-  annotate("text", x = 0.5, y = true_ate_bench, label = "True ATE",
+  annotate("text", x = 0.5, y = true_ate_bench, label = "Reference",
            hjust = 0, vjust = -0.5, color = "red") +
   labs(title = "ATE Estimates Across Frengression-Generated Datasets",
        subtitle = paste0("B=", B, " replications, n=", n_syn, " per dataset"),
@@ -642,20 +638,20 @@ ggplot(ate_long_trim, aes(x = Method, y = ATE, fill = Method)) +
 
 ### Monte Carlo Benchmarking (LaLonde)
 
-Now do the same exercise with the LaLonde-trained model. Here the confounding structure comes from the real data rather than from my hand-written simulation.
+We repeat the comparison with the networks trained on LaLonde data.
 
 ```{r}
 #| label: lalonde_bench
 #| warning: false
 #| cache: false
 #| message: false
-# Y = 0.3*x + eta, so Y(1) - Y(0) = 0.3 for every unit: the true ATE is exactly 0.3.
+# With the same eta for both actions, the specified contrast equals 0.3.
 true_ate_lal <- 0.3
 y1_lal_true <- predict(model_lal_bench, matrix(1, ncol=1), type="mean", nsample=5000, trim=0)
 y0_lal_true <- predict(model_lal_bench, matrix(0, ncol=1), type="mean", nsample=5000, trim=0)
 cat("Monte Carlo check from predict():", round(as.numeric(y1_lal_true - y0_lal_true), 4), "\n")
-cat("True ATE (standardized):", round(true_ate_lal, 4), "\n")
-cat("True ATE (dollars):", round(true_ate_lal * sd(y_lal), 0), "\n")
+cat("Fixed-latent reference (standardized):", round(true_ate_lal, 4), "\n")
+cat("Fixed-latent reference (dollars):", round(true_ate_lal * sd(y_lal), 0), "\n")
 
 B_lal <- 10
 n_syn_lal <- 2000
@@ -668,8 +664,13 @@ cover_mat_lal <- ate_mat_lal
 
 SL.lib_fast <- c("SL.glm.interaction", "SL.ranger", "SL.mean")
 
-set.seed(2024)
-for (b in seq_len(B_lal)) {
+if (!refit) {
+  saved <- saved_fits("LaLonde", methods, B_lal)
+  ate_mat_lal <- saved$ate
+  se_mat_lal <- saved$se
+  cover_mat_lal <- saved$cover
+} else set.seed(2024)
+if (refit) for (b in seq_len(B_lal)) {
   syn <- sample_joint(model_lal_bench, sample_size = n_syn_lal)
 
   x_syn <- as.numeric(syn$x)
@@ -740,7 +741,7 @@ for (b in seq_len(B_lal)) {
 ```{r}
 #| label: lalonde_results
 #| warning: false
-#| cache: true
+#| cache: false
 #| message: false
 bench_lal <- data.frame(
   Method = colnames(ate_mat_lal),
@@ -754,86 +755,48 @@ bench_lal <- data.frame(
 )
 bench_lal[, c("Mean_SE", "Coverage_95")][is.na(bench_lal[, c("Mean_SE", "Coverage_95")])] <- NA   # no SE for frengression
 
-kable(bench_lal, digits = 4,
+kable(bench_lal, digits = 4, row.names = FALSE, col.names = bench_labels,
       caption = paste0("LaLonde-Based Benchmarking (B=", B_lal,
                        ", n=", n_syn_lal,
-                       ", True ATE=", round(true_ate_lal, 4),
+                       ", Reference=", round(true_ate_lal, 4),
                        " [", round(true_ate_lal * sd(y_lal), 0), " dollars])"))
 ```
 
 ```{r}
 #| label: lalonde_plot
 #| warning: false
-#| cache: true
+#| cache: false
 #| message: false
 #| fig-cap: "ATE Estimates from LaLonde-Based Synthetic Data"
 ate_long_lal <- as.data.frame(ate_mat_lal) |>
   pivot_longer(everything(), names_to = "Method", values_to = "ATE") |>
   filter(!is.na(ATE))
 
-q_bounds_lal <- quantile(ate_long_lal$ATE, c(0.02, 0.98), na.rm = TRUE)
-ate_long_lal_trim <- ate_long_lal |>
-  filter(ATE >= q_bounds_lal[1] & ATE <= q_bounds_lal[2])
-
-ggplot(ate_long_lal_trim, aes(x = Method, y = ATE, fill = Method)) +
+ggplot(ate_long_lal, aes(x = Method, y = ATE, fill = Method)) +
   geom_boxplot(alpha = 0.7) +
   geom_hline(yintercept = true_ate_lal, linetype = "dashed", color = "red",
              linewidth = 1) +
-  annotate("text", x = 0.5, y = true_ate_lal, label = "True ATE",
+  annotate("text", x = 0.5, y = true_ate_lal, label = "Reference",
            hjust = 0, vjust = -0.5, color = "red") +
   labs(title = "ATE Estimates: LaLonde-Based Frengression DGP",
        subtitle = paste0("B=", B_lal, " replications, n=", n_syn_lal,
-                         " per dataset\n(confounding learned from real data)"),
+                         " per dataset\n(trained on LaLonde data)"),
        y = "Estimated ATE (standardized)") +
   theme_minimal() +
   theme(legend.position = "none")
 ```
 
-On the hand-written DGP (true ATE 0.0793), frengression does best, with a bias of
-0.0027 and an RMSE of 0.0370. TMLE has a bias of 0.0434 and an RMSE of 0.0914,
-DoubleML's interactive model 0.0922 and 0.1001, and npcausal 0.2004 and 0.2487,
-with coverage of 50%, 40% and 20%. The generated data treat 90% of units, so
-some propensity scores are close to one and the inverse-propensity terms in the
-three doubly robust estimators are unstable. On the LaLonde-generated data (true
-ATE 0.3, or \$2,241), only 3.2% of units are treated, about 64 of 2,000, against 30% in
-the real LaLonde sample: the learned treatment model badly understates
-treatment, and every method struggles. Frengression's bias is $-0.3487$ with an RMSE of 0.3917; TMLE's
-is 0.2203 with an RMSE of 0.6867 and 0% coverage; npcausal and DoubleML are off by
-$-0.7664$ and $-0.8070$, with 10% coverage. Frengression has no coverage entry
-because we have no valid standard error for it.
+Relative to 0.0793, frengression has the smallest RMSE in the first ten replications. The interval methods cover that reference in five, four and two draws for TMLE, DoubleML and npcausal. The generated treatment rate is about 90%. In the LaLonde example it is about 3%. These rates show imbalance. To assess overlap we also need the conditional treatment probabilities.
 
-The coverage column shows where reported standard errors fail. A method whose
-interval covers the truth in 0 or 1 of 10 replications is not merely imprecise;
-its reported standard error is wrong. TMLE's mean SE on the simulated benchmark is
-0.0273 against an actual sampling SD of 0.0848, understating the uncertainty by a
-factor of about three.
-
-One caveat before drawing conclusions: $B = 10$ replications is a very small
-Monte Carlo, so these coverage rates carry a standard error of about 0.15
-themselves, and the ranking of the methods can change from one run of ten to
-the next. An earlier run of this chapter, which used the partially linear
-DoubleML model, scaled the binary covariates and stopped training early, ranked
-DoubleML first on the hand-written DGP. What is stable across runs is that weak
-overlap, 90% treated in one design and 3% in the other, makes the reported
-standard errors of the doubly robust estimators far too small.
-
-All methods show more bias on the LaLonde-generated data than on the hand-written simulation. That is the point of this exercise. The synthetic data has the real data's skewed prior-earnings distribution, and, because the learned treatment model understates treatment, far worse overlap than the real data. Before using such a generator as a benchmark, its treatment and covariate margins should be checked against the real data; here the treatment margin fails that check.
+The LaLonde estimates differ considerably from the specified 0.3. Low coverage can reflect bias, a mismatch between targets, or poor variance estimation. For instance, in the first experiment TMLE's mean reported standard error is 0.0273 and the empirical standard deviation is 0.0848. Ten replications give little precision for either a coverage rate or a ranking.
 
 ## Summary
 
-Frengression uses the Evans and Didelez simulation decomposition, but learns the
-pieces nonparametrically. The practical use is not that it beats TMLE or AIPW
-for a simple ATE. The practical use is that it can learn a realistic
-observational distribution, let us impose a known causal effect, and then
-generate synthetic data where the truth is known.
+We can use a fitted generator to stress-test an estimator. We need to specify the intervention, check the simulated treatment and outcome distributions and compare estimators for the same target. A good fit to observed data alone cannot identify a causal effect.
 
-That makes it useful for benchmarking. The simulation is still artificial, but
-it is less artificial than writing down a clean logistic model and pretending
-that it looks like real observational data.
+All four methods returned ten fits in the LaLonde exercise. Coverage was 1/10 for npcausal, 1/10 for DoubleML and 0/10 for TMLE. Frengression supplied no interval.
 
 ---
-
-All four learners returned ten fits in this exercise. Coverage was 1/10 for npcausal, 1/10 for DoubleML and 0/10 for TMLE. Frengression supplied no interval. Each additional covered interval would move a reported rate by ten percentage points, so these counts give little resolution for ranking coverage.
 
 <!-- see-also-footer -->
 *Systematic treatment: [Julia](https://xiangao.github.io/causal_econometrics_julia/distributional-effects.html).*

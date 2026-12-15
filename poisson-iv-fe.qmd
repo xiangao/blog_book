@@ -15,25 +15,25 @@ knitr::opts_chunk$set(engine.path = list(stata = stataexe))
 
 ## Why a control function is needed
 
-Suppose a panel count-data model has the conditional mean
-
-$$E[y_{it} \mid x_{it}, c_i] = c_i \exp(x_{it} \beta)$$
-
-If a variable in $x_{it}$ is endogenous, linear two-stage least squares does not fit this exponential conditional mean. Nonlinear IV commands such as Stata's `ivpoisson` also cannot absorb high-dimensional individual and time fixed effects.
-
-@lin-wooldridge-2019 propose a two-step control-function estimator for this setting.
+Suppose the structural count mean given an outcome disturbance $U$ is $\exp(\alpha_i+\delta_t+\beta w_{it}+x_{it}\theta+U_{it})$. Selection on $U$ changes the observed mean. Linear IV alone does not estimate this log-mean coefficient. We consider the two-step approach of @lin-wooldridge-2019.
 
 ## The two-step estimator
 
-Let $w_{it}$ be a continuous endogenous regressor and $z_{it}$ an excluded instrument. The first stage regresses $w_{it}$ on the instrument and exogenous controls while absorbing all fixed effects:
+For a continuous regressor we assume a relevant excluded instrument and write the first stage as
 
-$$w_{it} = z_{it}\pi + x_{it1}\gamma + c_i + f_t + v_{it}$$
+$$w_{it}=z_{it}\pi+x_{it}\gamma+a_i+f_t+v_{it}.$$
 
-We save the OLS residual $\hat v_{it}$ and include it in a fixed-effects Poisson model:
+Let $H$ collect the instruments, exogenous controls and fixed effects. Assume $E[\exp(U_{it})\mid H,v_{it}]=\exp(k+\rho v_{it})$. Then
 
-$$E[y_{it} \mid w_{it}, x_{it1}, c_i, f_t, \hat{v}_{it}] = c_i f_t \exp(w_{it}\beta_1 + x_{it1}\beta_2 + \rho \hat{v}_{it})$$
+$$ E[y_{it}\mid H,v_{it}]=\exp(\alpha_i+\delta_t+\beta w_{it}+x_{it}\theta+k+\rho v_{it}). $$
 
-In Stata, the two commands are `reghdfe ..., resid` and `ppmlhdfe`. In R, we can use `fixest::feols()` and `fixest::fepois()`. Testing $H_0:\rho=0$ gives a test of exogeneity. Two inference questions sit here and they have different answers. The test of $\rho = 0$ is fine as it stands: under that null the first stage contributes nothing to the asymptotic variance, so the usual $t$-statistic on $\hat v_{it}$ is valid. Inference on the *corrected* coefficient $\beta_1$ is the problem, because $\hat v_{it}$ is estimated and under the alternative that estimation enters the variance. Either an analytic two-step correction or a bootstrap repeating both stages is needed there. I use a cluster bootstrap over units.
+We absorb $k$ into the intercepts and substitute the fitted residual for $v$. We use `reghdfe` and `ppmlhdfe` in Stata or `feols` and `fepois` in R.
+
+With one excluded instrument we can instead regress the count on $w,z$ and the controls, absorbing the same effects. Write $A,C$ for the coefficients on $w,z$. Substituting the first stage gives $A=\beta+\rho$ and $C=-\rho\pi$. For a nonzero fitted instrument slope this is a change of variables in the sample criterion,
+
+$$\hat\beta=\hat A+\hat C/\hat\pi,\qquad \hat\rho=-\hat C/\hat\pi.$$
+
+Under $H_0:\rho=0$ the first-order contribution from estimating $\pi$ vanishes. With consistently estimated nonzero $\pi$, the absolute test statistic for $\rho$ using the fixed first-stage variance equals the one for $C$ with the same covariance convention. We still need valid inference for the sampling design. Away from the null the linear approximation for $\hat\beta$ includes $(\rho/\pi)(\hat\pi-\pi)$ and its covariance with the other terms matters. We resample whole campaigns and refit both stages.
 
 ## A continuous endogenous variable in Stata
 
@@ -54,7 +54,7 @@ predict double u2h_fe, resid
 ppmlhdfe visits time u2h_fe frfam, absorb(ad female)
 ```
 
-The coefficient on `time` is $0.0448$ ($p = 0.318$). The residual coefficient is $\hat{\rho} = 0.0765$ ($p = 0.096$): positive, but imprecisely estimated. The $p$ value is not a measure of how large the selection is.
+The coefficient on `time` is 0.0448 and the residual coefficient is 0.0765. The reported second-stage $p$ values are 0.318 and 0.096. These calculations use the fitted residual as given and do not allow arbitrary dependence within campaigns.
 
 ### A comparison with linear models
 
@@ -89,11 +89,11 @@ ppmlhdfe visits time frfam, absorb(ad female)
 | Naive FE Poisson | `ppmlhdfe` (no residual) | 0.1188 | 0.0096 | $<0.001$ |
 | Control-Function FE Poisson | `ppmlhdfe` (with $\hat{v}$) | 0.0448 | 0.0449 | 0.318 |
 
-The manual linear control function reproduces the 2SLS coefficient exactly. In the Poisson model, adding the control-function residual reduces the `time` coefficient from $0.1188$ to $0.0448$.
+The linear coefficients agree with the same sample and controls. The variance calculations differ. In the Poisson model the coefficient on `time` falls from 0.1188 to 0.0448. Its table standard error omits first-stage estimation.
 
 ### Cluster bootstrap in Stata
 
-The bootstrap can draw the same cluster more than once. Each copy must get a new identifier through `idcluster()`; otherwise Stata pools the copies into one fixed effect.
+We use `idcluster()` to track each resampled campaign separately. Identical copies have the same optimal intercept at any fixed slope here. Pooling those copies leaves their combined profile criterion unchanged, though the identifiers still matter for tracking the resampling units.
 
 ```{stata}
 *| label: stata3
@@ -117,7 +117,7 @@ xtset, clear
 bootstrap r(b_time) r(b_u2h), reps(1000) seed(123) cluster(ad) idcluster(newid) nodots: ppmlhdfe_cf
 ```
 
-The bootstrap standard error on `time` is $0.0477$ (compared to the unadjusted analytic standard error of $0.0449$).
+The stored bootstrap standard error on `time` is 0.0477. The stored Stata output reports 499 observations and 12 campaigns, matching the R sample size and cluster count.
 
 ## The same estimator in R
 
@@ -152,7 +152,7 @@ m_cf    <- fepois(visits ~ time + u2h_fe + frfam | ad + female, data = d, notes 
 etable(m_naive, m_cf, headers = c("Naive FE Poisson", "Control Function"), se.below = TRUE)
 ```
 
-The point estimates match Stata to seven digits: $0.1187612$ (naive) and $0.0448103$ (control function). With `vcov = "hetero"` the standard errors are heteroskedasticity-robust, as `ppmlhdfe` reports by default: 0.0097 and 0.0456 on `time`, against Stata's 0.0096 and 0.0449. The small gap is `fixest`'s default small-sample correction.
+The estimates on `time` match Stata to seven digits, 0.1187612 and 0.0448103. For the second estimate we obtain a heteroskedasticity-robust standard error of 0.04482 before the small-sample adjustment and 0.04556 with the `fixest` adjustment. Both treat the first-stage residual as observed. Multiplying the unadjusted SEs by $\sqrt{499/498}$ reproduces the five printed Stata slope SEs. For the corrected time slope the two-stage sandwich gives 0.04873 with independent rows and 0.04052 with campaign clusters, before small-sample adjustments. With only 12 campaigns these estimates are illustrative.
 
 ### Cluster bootstrap in R
 
@@ -189,23 +189,19 @@ cat("Bootstrap SE, time     :", round(sd(boot_coefs[, "time"],  na.rm = TRUE), 4
 cat("Bootstrap SE, residual :", round(sd(boot_coefs[, "resid"], na.rm = TRUE), 4), "\n")
 ```
 
-The R bootstrap yields $\text{SE} = 0.0450$. With only 12 clusters in `ad`, small differences across software packages ($0.0477$ in Stata vs. $0.0450$ in R) reflect finite-sample sensitivity in how rare degenerate resamples and singletons are handled.
+All 1,000 R replications completed. We get standard errors of 0.0450 for `time` and 0.0457 for the residual coefficient. We have no matched sequence of campaign draws across programs. We cannot attribute the difference to one cause. With only 12 campaigns, uncertainty about the bootstrap approximation remains.
 
 ## A binary endogenous regressor
 
-When $D_{it}$ is binary, as with program participation, a linear first stage is misspecified because its error cannot satisfy the required conditional-independence restriction.
+For binary treatment we need a restriction on the conditional exponential moment of the outcome disturbance in each treatment arm. A propensity model alone leaves this moment unspecified.
 
 ### A CRE logit first stage
 
-A first-stage logit with a dummy for every unit has an incidental-parameters problem when $T$ is small. For example, its slopes can be about twice as large as they should be when $T=2$. I instead use pooled logit with a Mundlak adjustment, adding the unit means of the time-varying covariates:
+With short panels we try a pooled logit with the unit mean of the instrument. Our working propensity is
 
-$$P(D_{it} = 1 \mid z_{it}, \bar{z}_i) = \Lambda(z_{it}\gamma + \bar{z}_i \pi)$$
+$$p_{it}=\Lambda(\gamma_0+z_{it}\gamma+\bar z_i\pi).$$
 
-For logit, the generalized residual is simply the response residual,
-
-$$\hat r_{it}=D_{it}-\hat p_{it}.$$
-
-We then include $\hat r_{it}$ in the fixed-effects Poisson model.
+The logit score with respect to its index is $D_{it}-p_{it}$. Including the fitted score in the log outcome mean imposes a linear correction on that scale. We compare this approximation with a linear first-stage residual.
 
 ### A simulation
 
@@ -258,12 +254,18 @@ di "CF, Linear First Stage      = " %8.6f b_lin
 restore
 ```
 
-The naive fixed-effects Poisson estimate is $0.747$, more than 2.4 times the true value. The CRE logit control function gives $0.294$, while the linear first-stage control function gives $0.278$.
+The stored estimates are 0.747 for the naive fit, 0.294 for CRE logit and 0.278 for the linear first stage. One draw cannot rank the procedures.
 
-These two are not specifications of equal standing, and reporting them side by side as coequal sensitivity checks would misrepresent the second. The CRE logit control function is the better of the two here, but it is an approximation too. The DGP draws treatment from a normal latent error, so the first stage is a probit, not a logit, and with normal errors the selection factor, the mean of $\exp(0.5u)$ given treatment and the instrument (with $u$ the outcome error in the simulation code), is a nonlinear function of the treatment index. A linear residual term in the exponential mean captures it only approximately, and 0.294 against 0.30 in one draw does not establish consistency. The linear first stage is a misspecified benchmark: as noted above, a linear reduced form for a binary $D_{it}$ has no valid independence assumption behind it, so it is inconsistent whatever the sample size. Agreement between the two says the misspecification happens not to bite much in this sample. It is not evidence that the linear version is an alternative estimator. When the approximation is in doubt, the comparison to reach for is with the exact correction of @terza-1998 or with multiplicative-moment GMM. Both carry stated assumptions, and both are set out in the [Poisson IV chapter](https://xiangao.github.io/causal_econometrics_guide/poisson-iv.html) of the causal econometrics guide.
+Write $\eta=-0.2+0.9z+c_i$ and $s=2D-1$. The conditional propensity given $c_i$ is $\Phi(\eta)$. Since $c_i$ is independent of the instruments, integrating it out gives $\Phi((-0.2+0.9z)/\sqrt{1.25})$. Neither is the working logit above.
+
+The code sets $0.5u=0.4e+0.3\xi$ with independent standard normals $e$ and $\xi$. Completing the square in the selected normal density gives
+
+$$ E[\exp(0.5u)\mid D,z,c_i]=\exp(0.125)\frac{\Phi(s(\eta+0.4))}{\Phi(s\eta)}. $$
+
+The log of this factor is the exact offset for the simulated selection mechanism given $c_i$. It uses the latent effect and the known error law, so it is a simulation benchmark. For treated observations $e>-\eta$, so the log factor exceeds $0.045-0.4\eta$. As $\eta$ tends to minus infinity the bound grows without limit. An intercept plus a fixed multiple of $1-p$ stays bounded. Even the true propensity cannot make this residual specification exact here.
+
+We repeated the design on 200 fresh R panels. The slope RMSEs were 0.0609 for the pooled logit correction, 0.0579 for the linear residual and 0.0269 with the exact offset. These results depend on the design. The adequacy of a linear correction depends on the outcome moment as well as the first stage.
 
 ## What to remember
 
-The control-function approach adds the first-stage residual to the exponential outcome model. For a continuous endogenous variable, we can combine `reghdfe` with `ppmlhdfe` in Stata, or `feols()` with `fepois()` in R. Inference should bootstrap both stages by cluster. For a binary endogenous variable, a CRE logit first stage avoids the incidental-parameters problem from unit dummies, and its residual is $d-\hat p$.
-
-The binary-treatment control function also restricts the conditional exponential moment of the outcome disturbance. The first-stage propensity alone cannot identify this correction. Resampling whole units and refitting both stages accounts for the generated regressor and within-unit dependence together.
+For continuous regressors the control function depends on a conditional moment assumption. We refit both stages when resampling. For binary regressors we also need to justify the form of the correction in each arm. Neither residual specification in the example follows from its normal selection rule.

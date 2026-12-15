@@ -6,7 +6,7 @@ date: "2019-04-22"
 
 ## Comparing marginal effects
 
-A common practice is to plot marginal effects with `margins` and `marginsplot`, then conclude two effects differ whenever their confidence intervals do not overlap. This can be wrong — overlapping intervals do not imply no significant difference, because the test depends on the joint distribution of the two estimates, not on their marginal distributions separately.
+A common practice is to plot marginal effects with `marginsplot` and infer that the effects are indistinguishable if their confidence intervals overlap. That inference can fail. With a common critical value, disjoint symmetric Wald intervals are sufficient evidence of a difference at that level, but they are not necessary.
 ```{r}
 #| echo: false
 #| message: false
@@ -31,11 +31,10 @@ graph export "marginsplot2.svg", as(svg) replace
 
 ![](marginsplot2.svg)
 
-We fit a logit of diabetes on female, age, and their interaction, on 10,335 NHANES II respondents. The interaction is $-0.0207$ with a standard error of 0.0078: on the log-odds scale the female-male gap narrows with age. On the probability scale it need not, and below it first widens. The first `margins` call gives predicted probabilities by gender; the second (with `r.female`) gives the female-vs-male contrast at each age. (On the general question of marginal effects in nonlinear models, see the previous chapter — the coefficient on the link scale is usually more interpretable.)
+We fit an unweighted logit to 10,335 NHANES II respondents with complete data. We use the model-based standard errors throughout. The female-by-age coefficient is $-0.0207$ with a standard error of 0.0078. The signed female-minus-male log-odds gap falls with age. The probability gap initially rises. The first call gives the twelve predicted probabilities. The second gives the six differences between women and men.
 
 Those contrasts run $.0061$, $.0087$, $.0114$, $.0130$, $.0099$ and $-.0042$ at
-ages 20 through 70, significant through age 50 and not thereafter — the gap
-widens, peaks in middle age, then closes and reverses sign.
+ages 20 through 70. The first four gaps differ from zero at the 5% level in separate tests. The fitted gap turns negative near age 68. At 70 its interval includes zero.
 
 Now the point of the chapter. The female effect at age 20 is $.0061$ with a 95%
 interval of $[.0020, .0102]$, and at age 30 it is $.0087$ with an interval of
@@ -57,8 +56,7 @@ lincom _b[r1vs0.female@2._at] - _b[r1vs0.female@1._at]
 ```
 
 The test gives a difference of $.0025709$ with a standard error of $.0007946$,
-$z = 3.24$ and $p = 0.001$. The two effects are different, despite intervals
-that overlap heavily.
+$z = 3.24$ and $p = 0.001$. We reject equality of the two effects even though their intervals overlap.
 
 The standard error is what makes the point. Each individual contrast carries a
 standard error of $.0021$ and $.0028$, but their *difference* carries only
@@ -70,8 +68,7 @@ nearly all of their variance cancels in the difference.
 
 Had we ignored the covariance and used
 $\sqrt{\text{Var}(x)+\text{Var}(y)} = .0035$, we would have got $z = 0.73$ and
-$p = 0.46$. Same data, same two numbers, opposite conclusion. That is the cost
-of reading overlap off a graph.
+$p = 0.46$. This shortcut assumes zero covariance. Checking overlap uses yet another cutoff, the critical value times the sum of the two standard errors.
 
 We can do this with native Stata syntax: `margins ..., post` posts the estimated contrasts as if they were regular coefficients (named `r1vs0.female@1._at`, `r1vs0.female@2._at`, etc. — check `matrix list e(b)` to see the exact names), so `lincom` can test any linear combination of them natively, without depending on a user-written command.
 
@@ -90,11 +87,9 @@ graph export "marginsplot3.svg", as(svg) replace
 ![](marginsplot3.svg)
  
 
-From this we see the difference of effects between point 2 and 1 is .0026, with
-$\chi^2(1) = 10.47$ and $p = 0.0012$ — the same conclusion the `lincom` test
-gave above, and indeed the same test: $3.24^2 = 10.5$. The remaining rows compare
-each later age to age 20, and the widening gap is significant through age 50
-((4 vs 1): $\chi^2 = 5.48$, $p = 0.019$) before losing precision.
+The difference between the gaps at ages 30 and 20 is 0.0026. Squaring the unrounded $z$ statistic gives $\chi^2(1)=10.47$ and $p=0.0012$. We get the same test with `lincom`. Each later age is compared with age 20. At age 50, $\chi^2(1)=5.48$ and $p=0.0192$. These are pointwise tests. If we treat the five comparisons as one family and use Holm's correction, the adjusted $p$ at 50 is 0.0577. Only the comparisons at ages 30 and 40 remain significant at 5%.
+
+The joint rows require care. In this logit the gap vanishes at all six ages exactly when the female coefficient and its interaction with age are both zero. Under that null the gradients of the six gaps span only two directions. We can test the two coefficients directly. The Wald statistic is 9.39 on two degrees of freedom, with $p=0.0091$. Testing whether all gaps are zero asks a different question from testing whether they change with age.
 
 
 
@@ -106,12 +101,7 @@ indistinguishable. A test of the difference depends on the variance of the
 difference,
 $\text{Var}(x-y) = \text{Var}(x) + \text{Var}(y) - 2\,\text{Cov}(x,y)$,
 and the covariance is nowhere to be seen in a plot of the two intervals
-separately. Estimates read off the same fitted model at nearby covariate values
-are strongly positively correlated — 0.99 in this example — so most of their
-variance cancels in the difference, and the difference is pinned down far more
-precisely than either level is. The eyeball test is therefore conservative in a
-specific and misleading way: it reports no difference where a proper test finds
-one.
+separately. Here the correlation of the two contrasts is about 0.991. Because the estimates move together, we estimate their difference more precisely than either level. The sign and size of the covariance depend on the model and the points being compared.
 
 The chapter's numbers make the size of the error concrete. The female-vs-male
 contrasts at ages 20 and 30 have intervals overlapping across most of their
@@ -120,14 +110,12 @@ $z = 3.24$, $p = 0.001$. Ignoring the covariance and combining the two standard
 errors as $\sqrt{\text{Var}(x) + \text{Var}(y)}$ would give $z = 0.73$ and
 $p = 0.46$ — same data, opposite conclusion.
 
-So do not read differences off a `marginsplot`. Ask for them directly:
+We can request the comparison directly.
 
-- `margins r.varname` returns a contrast rather than two levels, with the
-  covariance already handled.
+- `margins r.varname` compares levels with the reference category and uses their covariance.
 - `margins ..., contrast(atcontrast(r))` compares every evaluation point to the
   reference in one call, which is what produced the last table above.
 - `margins ..., post` followed by `lincom` or `test` handles any single contrast
   you can write down, using only built-in commands.
 
-The plot is still the right tool for showing how an effect moves across a
-covariate. It is the wrong tool for judging whether two points on it differ.
+Use the plot to show how the fitted gap moves. Use the contrast and its standard error to compare two ages.

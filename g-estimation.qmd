@@ -8,7 +8,7 @@ date: "2024-04-20"
 
 The g-formula (g-computation algorithm) is a method to estimate the causal effect of a time varying treatment or covariates, developed by @robins-1986-gformula. Note this is distinct from **g-estimation** of structural nested models [@robins-rotnitzky-1992], a different g-methods estimator that uses instrumental-variable-like estimating equations and does not require modeling the joint distribution of all time-varying confounders. This chapter — and the `gfoRmula`/`gmethods` packages used below — implements the g-formula, not g-estimation.
 
-We can imagine such a scenario.  Suppose $A0$ and $A1$ are time 0 and time 1 treatment, can be binary or continuous.  $L1$ is a time 1 covariate.  It can be some intermediate outcome.  Say HbA1c.  HbA1c can be a result of treatment $A0$.  Then it can be a cause for the next period treatment $A1$.   $Y$ is the outcome.  $U$ is the unmeasured confounder.  The causal diagram is shown below.  How do we estimate the effect of treatment?
+We study two treatment decisions, $A_0$ and $A_1$. The first can change a measurement $L_1$ such as HbA1c. This measurement can affect the next treatment and the final outcome $Y$. The diagram includes these four variables.
 
 ```{r}
 #| message: false
@@ -40,7 +40,7 @@ dag %>%
 
 ## Assumptions
 
-There are four potential outcomes, with $A_0$ and $A_1$ can be 0 or 1.  The causal estimand is
+We begin with two binary decisions. The four treatment paths define four potential outcomes. We compare two paths using
 $$ \tau_{a_0,a_1,a_0',a_1'} = E[Y^{a_0,a_1} - Y^{a_0',a_1'}]$$ {#eq-g-estimation-1}
 
 
@@ -48,25 +48,23 @@ To identify the effects, we need assumptions.
 
 1.  Sequential ignorability
 $$ Y^{a_0,a_1} \perp A_0$$ {#eq-g-estimation-2}
-$$ Y^{a_0,a_1} \perp A_1^{a_0} | A_0, L_1^{a_0}$$ {#eq-g-estimation-3}
+$$ Y^{a_0,a_1} \perp A_1 \mid A_0=a_0, L_1 $$ {#eq-g-estimation-3}
 
-In general, treatment at time $t$ is randomized with probabilities depending on the observed past (covariates and intermediate outcomes): at any time $t$, for every regime $\bar a$,
+For a general regime $\bar a$, we assume sequential exchangeability given the observed history,
 $$ Y^{\bar a} \perp A_t \mid H_t $$ {#eq-g-estimation-4}
 where $H_t$ is the **observed** history of treatment and covariates up to time $t$,
 $$H_t=(A_0,  A_1, ..., A_{t-1}; L_1,..., L_{t}).$$ {#eq-g-estimation-5}
-Read this in terms of the *observed* treatment $A_t$ and the *observed* history $H_t$: conditional on what has actually happened up to time $t$, the next treatment is independent of the future potential outcome. The superscripted objects in the two-period statement above (e.g. $A_1^{a_0}$, $L_1^{a_0}$) denote the values that would arise under setting $A_0=a_0$; by consistency these equal the observed $A_1$, $L_1$ on the subset of units with $A_0=a_0$, which is what lets us write the conditioning event in terms of observed variables. The statement itself still involves the potential outcome $Y^{\bar a}$, which we do not observe for units that followed a different regime. Sequential ignorability is an identifying assumption. We use it to derive an observed-data functional, and observing that functional does not test it.
+We include any baseline adjustment variables in $H_t$. For a given regime we use the condition along its path. The potential outcome in the assumption is not observed for people who follow other paths. Computing the g-formula cannot test exchangeability.
 
 2.  Positivity
 
 $$ 0 < P(A_0=a_0) < 1 \quad \text{for each } a_0 \in \{0,1\}$$ {#eq-g-estimation-6}
-$$ 0 < P(A_1=a_1 \mid A_0=a_0, L_1=l) < 1 \quad \text{for each } (a_0,a_1) \text{ and each } l \text{ with } P(A_0=a_0, L_1=l) > 0$$ {#eq-g-estimation-7}
+$$ 0 < P(A_1=a_1 \mid A_0=a_0,L_1=l) < 1 \quad \text{for almost every } l \text{ under } L_1\mid A_0=a_0 $$ {#eq-g-estimation-7}
 
-In general, for a discrete treatment,
-$$ 0 < P(A_t=a_t \mid H_t=h_t) < 1 \quad \text{for every } a_t \text{ and every history } h_t \text{ of positive density}$$ {#eq-g-estimation-8}
+For a discrete treatment with several available choices, the corresponding requirement for comparing all choices is
+$$ 0 < P(A_t=a_t\mid H_t) < 1 \quad \text{almost surely for each available action } a_t. $$ {#eq-g-estimation-8}
 
-For a continuous treatment the point probabilities are zero. Let $f(a_t \mid h_t)$ be the conditional density of $A_t$ given $H_t = h_t$. Positivity then requires $f(a_t \mid h_t) > 0$ for every dose $a_t$ in the regime and every history $h_t$ the data can produce.
-
-Positivity has to hold at *every* treatment value and *every* history the data can produce, not only at the value and history that happen to appear in a worked example. A regime with no one following it at some history is a regime the data cannot speak to.
+For a specific discrete regime we need positive probability for its assigned actions at histories reached under that regime. Conditions for comparing every action are stronger. For continuous treatment, point probabilities vanish. We need appropriate density support and additional regularity to identify means at specified points.
 
 3. Consistency
 
@@ -76,17 +74,19 @@ This is an implication, not a conditional expectation. It says the potential out
 
 ## Identifiability
 
- $$
-\begin{aligned}
-E[Y^{a_0,a_1}] &= E[Y^{a_0,a_1} | A_0=a_0] \\
-&= E[Y^{A_0,a_1} | A_0=a_0] \\
-&= \sum_{l=0,1}E[Y^{A_0,a_1} | A_0=a_0, L=l] P(L=l | A_0=a_0) \\
-&= \sum_{l=0,1}E[Y^{A_0,a_1} | A_0=a_0, L=l, A_1=a_1] P(L=l | A_0=a_0) \\
-&= \sum_{l=0,1}E[Y^{A_0,A_1} | A_0=a_0, L=l, A_1=a_1] P(L=l | A_0=a_0)
-\end{aligned}
-$$ {#eq-g-estimation-10} 
+For binary $L_1$ the argument is
 
-Each equality earns its place from a named assumption. The first adds the conditioning event $A_0 = a_0$, which is sequential ignorability at $t=0$, @eq-g-estimation-2. The second replaces $a_0$ by $A_0$ inside the potential outcome, legitimate because we are already on the event where the two agree. The third is the law of total expectation over $L$. The fourth adds $A_1 = a_1$ to the conditioning set, and that is sequential ignorability at $t=1$, @eq-g-estimation-3, applied conditional on $(A_0, L)$. The fifth replaces $a_1$ by $A_1$ on the same grounds as the second, after which consistency, @eq-g-estimation-9, turns the potential outcome into the observed $Y$. Positivity, @eq-g-estimation-8, is what keeps every conditional expectation in the chain well defined.
+$$
+\begin{aligned}
+E[Y^{a_0,a_1}]
+&=E[Y^{a_0,a_1}\mid A_0=a_0]\\
+&=\sum_{l=0}^1 E[Y^{a_0,a_1}\mid A_0=a_0,L_1=l]P(L_1=l\mid A_0=a_0)\\
+&=\sum_{l=0}^1 E[Y^{a_0,a_1}\mid A_0=a_0,L_1=l,A_1=a_1]P(L_1=l\mid A_0=a_0)\\
+&=\sum_{l=0}^1 E[Y\mid A_0=a_0,L_1=l,A_1=a_1]P(L_1=l\mid A_0=a_0).
+\end{aligned}
+$$ {#eq-g-estimation-10}
+
+We use first-period exchangeability, average over the intermediate history, then use second-period exchangeability and consistency. We sum only over histories with positive mass.
 
 The general case is built the same way, one period at a time: condition on the history so far, apply ignorability at that period, average over the next covariate, and repeat.
 
@@ -96,7 +96,7 @@ The parametric g-formula needs two kinds of component. The first is the outcome 
 
 ## Parametric g-formula
 
-In this simple case, if $Y$ is continuous, we can use a linear model.  If $Y$ is binary, we can use a logistic model.
+For a continuous outcome we can start with an additive linear mean. For binary outcomes a logistic model instead puts the linear predictor on the log odds. The numerical example below uses a saturated linear mean with interactions.
 
 $$ E[Y | A_0, A_1, L_1] = \beta_0 + \beta_1 A_0 + \beta_2 L_1 + \beta_3 A_1$$ {#eq-g-estimation-11}
 
@@ -161,11 +161,9 @@ dat <- uncount(hw3_freq, N) %>%
 
 
 # create lagged variables
-# group_by(id) makes this robust to row order -- lag() would otherwise
-# silently lag across a different person's rows if dat were ever re-sorted
-# (e.g. by time first). Currently harmless here since dat is in id-major
-# order with exactly one row per id per time, but safer to be explicit.
+# Sort within person before taking the lag.
 t1 <- dat %>%
+  arrange(id, time) %>%
   group_by(id) %>%
   mutate(lag_A = lag(A)) %>%
   ungroup() %>%
@@ -213,7 +211,7 @@ new_dat_11$Ey <- predict(Y_mod, newdata = new_dat_11, type = "response")
 mean(new_dat_11$Ey)
 ```
 
-That gives $E[Y^{1,1}] = 150.66$.
+The simulated estimate of $E[Y^{1,1}]$ is 150.66.
 
 Then for $E[Y^{0,0}]$.
 
@@ -240,8 +238,7 @@ mean(new_dat_00$Ey)
 
 ```
 
-And $E[Y^{0,0}] = 134.17$, so always-treat versus never-treat is worth
-$150.66 - 134.17 = 16.49$ by hand.
+The estimate for $E[Y^{0,0}]$ is 134.17. The simulated contrast is 16.49. The noiseless table implies means of 150 and 135, a difference of 15.
 
 Now with the gfoRmula package.
 
@@ -317,38 +314,20 @@ gform_res$sim_data
 
 ```
 
-The package gives 150.19 under always-treat and 134.82 under never-treat, a contrast of 15.37. We can remove the hand calculation’s time-1 simulation noise by predicting the outcome at both values of the binary covariate. For a fitted covariate probability $p$, average $(1-p)\hat m(0)+p\hat m(1)$ over the baseline rows under each regime. This gives 150.0704 and 135.1770, a difference of 14.8934. The original simulation gave 16.49. A gap of 0.48 remains between the package and the integrated hand calculation.
+For each path let $p$ be the fitted probability that $L_1=1$ and let $m_l$ be its fitted outcome at $L_1=l$. We can integrate exactly using $(1-p)m_0+pm_1$. The always-treat and never-treat means are 150.0704 and 135.1770, a contrast of 14.8934.
 
-The natural course is 141.73, sitting between the two regimes, and the
-non-parametric mean of the observed data is 142.60, which is the check that the
-model-based natural course is not badly misspecified.
+The package uses simulated shares of 0.7490 and 0.49759375 in place of 0.75 and 0.50. Replacing $p$ by a share $s$ changes the mean by $(s-p)(m_1-m_0)$. This raises the first mean by 0.1200 and lowers the second by 0.3612. The resulting contrast is 15.3746. The package and the hand calculation use the same fitted outcome surface.
 
-The other two regimes are worth a glance. Treating only at time 0 gives 150.21
-and treating only at time 1 gives 134.76 — so essentially all of the effect
-comes from the first period's treatment, and the second period adds nothing.
-
-Reading `gform_res$coeffs` shows why this needs the g-formula rather than a
-regression. The $L$ model has a coefficient of 1.0986 on lagged treatment, so
-past treatment moves the time-1 covariate; and the $Y$ model has 150.10 on $L$
-and $-270.17$ on the $L \times \text{lag}_1 A$ interaction, so that covariate
-in turn moves the outcome. $L$ is a time-varying confounder affected by past
-treatment, which is exactly the configuration where conditioning on it blocks
-part of the effect and omitting it leaves confounding.
+The simulated natural course is 141.73 and the observed mean is 142.60. Comparing them is a diagnostic. The noiseless outcome table has no effect of the second action at fixed first action and history. The fitted means differ slightly because we added random errors.
 
 ## A second example
 
 Christopher Boyer has a package "gmethods" that can be used to estimate the g-formula.  To me it's a bit more intuitive than the gfoRmula package.  Here is an example in the "gmethods" package, with the same model in the "gfoRmula" package.
 
-The example dataset continuous_eofdata again consists of 7,500 observations on 2,500 individuals with a maximum of 7 follow-up times, where the outcome corresponds to a characteristic only in the last interval (e.g., systolic blood pressure in interval 7). The variables in the dataset are:
-t0: The time index
-id: A unique identifier for each individual
-L1: A time-varying covariate; categorical
-L2: A time-varying covariate; continuous
-L3: A baseline covariate; continuous
-A: The treatment variable; binary
-Y: The outcome of interest; continuous
+The dataset `continuous_eofdata` has 17,500 rows for 2,500 individuals. Each person contributes seven records at times 0 through 6 and one outcome on the final record.
+The person and time identifiers are `id` and `t0`. We observe a categorical covariate `L1`, a continuous covariate `L2` and binary treatment `A` at each visit. The baseline covariate `L3` takes integer values from 5 through 10. The endpoint `Y` is continuous.
 
-The goal is to estimate the mean outcome at time $K + 1 = 7$ under “never treat” versus “always treat.”
+We compare the final means under always treating and never treating.
 
 The DAG would be something like:
 
@@ -459,7 +438,7 @@ gf <- gmethods::gformula(
 )
 
 s <- simulate(
-  gf,
+  gf, seed = 1973267345L,
   interventions = list(
     "Never treat" = function(data, time) set(data, j = "A", value = 0),
     "Always treat" = function(data, time) set(data, j = "A", value = 1)
@@ -470,21 +449,56 @@ s <- simulate(
 s$results
 ```
 
-Both packages agree closely. `gfoRmula` gives a natural course of $-4.363$,
-never-treat $-3.133$ and a mean difference of 1.230; `gmethods` gives $-4.360$,
-$-3.139$ and 1.221, with always-treat at $-4.603$ and a difference of $-0.243$.
-The two implementations differ in the third decimal, which is Monte Carlo noise
-from the 50,000-draw simulation, not a disagreement about the estimand.
+The two packages fit the same coefficients and fitted values for all three transition models using 15,000 rows and for the final outcome using 2,500 rows. The transition regressions pool six follow-up times. The numeric variable `t0` fits a linear trend. Separate time effects would require indicators.
 
-Note the results are very close.  Also note that in the covariates and treatment models, there is a time variable t0.  This is because these models are pooled regression with all time points.  Therefore a time fixed effect is included.  In the outcome model, there is only the last period data, so the time variable is not included.
+For `gfoRmula` the natural, never and always means are −4.3630, −3.1331 and −4.6030. For `gmethods` they are −4.3604, −3.1393 and −4.6030. The displayed differences use the natural course as reference. Subtracting never from always gives −1.4699 and −1.4637. The two runs agree closely.
 
-Standard errors can be calculated with bootstrapping.
+### Checking the categorical transition
+
+There is a problem with both runs. In the versions used here (`gfoRmula` 1.1.1 and `gmethods` 0.0.0.9000), both predict the most likely class for `L1`. At the first follow-up, averaging the fitted probability of category 2 over the observed histories gives 28.50%. We observe 28.68%. The most likely class is never 2.
+
+We repeat the calculation with the same models and draw `L1` from the three fitted probabilities. We resample baseline records and keep the same limits on simulated `L2`. We use common random numbers under the two fixed regimes.
+
+```{r}
+models <- gform_cont_eof$fits
+sd2 <- gform_cont_eof$rmses$L2
+baseline <- subset(as.data.frame(continuous_eofdata), t0 == 0)
+limits <- range(continuous_eofdata$L2)
+forward <- function(arm, n = 50000) {
+  set.seed(3086)
+  d <- baseline[sample.int(nrow(baseline), n, replace = TRUE), ]
+  if (!is.na(arm)) d$A <- arm
+  for (t in 1:6) {
+    d$t0 <- t
+    d$lag1_A <- d$A
+    d$lag1_L1 <- d$L1
+    d$lag1_L2 <- d$L2
+    p <- predict(models$L1, d, type = "probs")
+    u <- runif(n)
+    d$L1 <- factor(1L + (u > p[,1]) + (u > p[,1] + p[,2]),
+                   levels = 1:3)
+    mu <- predict(models$L2, d, type = "response")
+    d$L2 <- pmin(limits[2], pmax(limits[1], rnorm(n, mu, sd2)))
+    if (is.na(arm)) {
+      d$A <- rbinom(n, 1, predict(models$A, d, type = "response"))
+    }
+  }
+  predict(models$Y, d, type = "response")
+}
+natural_mean <- mean(forward(NA))
+never <- forward(0)
+always <- forward(1)
+c(natural = natural_mean, never = mean(never), always = mean(always),
+  difference = mean(always - never), mcse = sd(always - never)/sqrt(length(never)))
+```
+
+The contrast is −2.197 with a Monte Carlo standard error of 0.00184. Numerical integration of the fitted transitions gives −2.199. These estimates depend on the models and identifying assumptions. For sampling uncertainty, resample people with all their records and refit the models.
 
 ## Summary
 
 With treatment over time, a covariate can be both a confounder of later treatment and a result of earlier treatment. Conditioning on it blocks part of the effect, and leaving it out leaves confounding. The g-formula handles this under sequential ignorability, positivity and consistency. It models the time-varying covariate given past treatment and the outcome given the full history. Then it simulates the population forward with the treatments fixed at the regime of interest.
 
-In the two-period example the hand calculation gives 150.66 under always-treat and 134.17 under never-treat, a difference of 16.49. `gfoRmula` gives 15.37, while integrating the fitted hand model over the binary covariate gives 14.89. The original gap includes simulation error. Almost all of the effect comes from the first period's treatment. In the seven-period example, `gfoRmula` and `gmethods` agree to the third decimal. Standard errors come from the bootstrap.
+In the two-period example we can average directly over the binary history and avoid simulation error. In the seven-visit example we need to propagate the whole categorical distribution. Switching from the most likely class to draws from that distribution changes the always-minus-never comparison from about −1.47 to −2.20.
 
 ---
 

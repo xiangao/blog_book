@@ -44,7 +44,7 @@ The maximum is 3 at the middle of the scale, where $\mu=4$, and falls to zero at
 
 ### Why simple adjustments do not solve it
 
-Dividing the standard deviation by the mean does not remove the dependence. That adjustment assumes that variance grows proportionally with the mean, while variance on a bounded scale is compressed at both endpoints. In this example, dividing by $\mu$ only moves the peak from $\mu=4$ to $\mu=1.75$.
+Dividing by the mean would remove a standard deviation proportional to the mean, or a variance proportional to its square. For this bounded scale the upper envelope of the coefficient of variation peaks at $\mu=7/4$. Its square falls short of $9/7$ by $(4\mu-7)^2/(7\mu^2)$.
 
 A Gaussian location-scale model has a related problem. A model such as `sigma ~ group` treats the response as unbounded, so it can interpret compression near an endpoint as a real difference in residual variation.
 
@@ -121,7 +121,7 @@ subj_summary |>
 #| fig-cap: "Subject-level mean vs. SD against the Bhatia-Davis bound, rescaled by $\\sqrt{6/5}$ because `sd()` divides by $n-1 = 5$."
 
 # sd() uses the n - 1 denominator; the Bhatia-Davis bound is for the population
-# (divide-by-n) variance. With six ratings the sample-SD ceiling is sqrt(6/5) times it.
+# The smooth envelope for the sample SD scales by sqrt(6/5). Integer scores can impose a tighter bound.
 sd_max_sample <- sqrt(6 / 5) * sd_max
 ggplot(subj_summary, aes(mean_rating, sd_rating, color = group)) +
   geom_jitter(width = 0.05, height = 0, alpha = 0.5) +
@@ -132,7 +132,7 @@ ggplot(subj_summary, aes(mean_rating, sd_rating, color = group)) +
   theme_minimal(base_size = 12)
 ```
 
-Each subject's SD uses the $n-1$ denominator, so its ceiling is $\sqrt{6/5}$ times the population bound: six ratings split between 1 and 7 give a sample SD of 3.29, not 3. The observed standard deviation averages 0.58 in Group A and 1.22 in Group B. If we looked only at these numbers, we would conclude that raters agree much more about Group A, even though the two latent standard deviations are identical by construction.
+Each subject's SD uses the $n-1$ denominator. The smooth curve multiplies the distributional bound on SD by $\sqrt{6/5}$. Three ratings at each endpoint attain 3.29. Most other achievable means fall strictly below the curve. The mean subject SD is 0.58 in Group A and 1.22 in Group B, even though latent dispersion is identical.
 
 ## Comparing Gaussian and ordinal models
 
@@ -170,35 +170,43 @@ fit_ordinal <- brm(
 #| label: compare-results
 #| echo: true
 
-knitr::kable(round(fixef(fit_gaussian), 2), caption = "Gaussian MELSM: Incorrectly finds group differences in residual SD.")
-knitr::kable(round(fixef(fit_ordinal), 2), caption = "Ordinal MELSM: Correctly recovers equal latent dispersion.")
+knitr::kable(round(fixef(fit_gaussian), 2), caption = "Gaussian model for observed ratings.")
+knitr::kable(round(fixef(fit_ordinal), 2), caption = "Ordinal model for latent dispersion under common thresholds.")
 ```
 
 ### Results
 
-The Gaussian coefficient on `sigma_groupB` is $0.68$. It estimates that Group B's residual standard deviation is $\exp(0.68)\approx1.97$ times Group A's ($95\%\text{ CI}: [1.82,2.14]$). This apparent difference comes from the scale ceiling.
+In the Gaussian fit the posterior mean of `sigma_groupB` is 0.679. Exponentiating gives a Group B to Group A ratio of about 1.97 on the observed scale. The central 95% posterior interval for the ratio is [1.82, 2.14].
 
-The ordinal coefficient on `disc_groupB` is $-0.01$ ($95\%\text{ CI}: [-0.17,0.15]$), which implies a latent standard-deviation ratio of $\exp(0.01)\approx1.01$. The ordinal model recovers the equal dispersion used to generate the data.
+In the ordinal fit the posterior mean of `disc_groupB` is $-0.0147$. We reverse the sign to obtain the log latent SD ratio. Exponentiating gives about 1.015, with central 95% posterior interval [0.86, 1.19]. The data are compatible with equal latent dispersion and with modest differences.
 
 ### An important assumption
 
-The data were generated from the ordinal model's own functional form: a latent normal variable, a constant $\sigma$, and one `cuts` vector shared by both groups. It is therefore not surprising that the ordinal model fits well. What the example shows is narrower: boundary compression by itself does not create a difference in the latent dispersion parameter, while it does create one in the Gaussian model.
+The simulation uses independent normal draws within each subject, a common latent SD and shared cutpoints. There is no subject-specific random intercept in the generator. Both fitted models include one.
 
-The example does not show that the model can distinguish dispersion from threshold differences, because I did not simulate any threshold difference. Common thresholds across groups, or a model that allows them to vary, are needed for identification. If groups use the categories differently, threshold shifts and `disc` can trade off: the cutpoints can absorb a real dispersion difference, or a threshold difference can appear as a change in `disc`. On real data, we need information outside the basic model, such as anchoring vignettes or a partial-invariance specification, to check this assumption.
+In the simulation, two distinct common thresholds suffice to identify relative dispersion. With unrestricted group-specific thresholds we can instead multiply a group's thresholds, location and SD by any positive constant and leave every rating unchanged. If subjects have random intercepts, this rescaling must include their SD too.
+
+Repeated ratings can supply a different restriction. With independent normal errors and a normal subject intercept of common positive SD $\tau$, the marginal and paired probabilities of falling below a threshold identify $\tau/\sigma_g$ in each group. Their ratio identifies relative residual dispersion even with different thresholds. This argument gives no scale information when $\tau=0$, as in our simulation. We need evidence for the restrictions we use, for example from anchoring vignettes.
 
 ## A descriptive alternative
 
-A simpler descriptive measure is the ratio of the observed variance to the maximum possible variance at the same mean:
+At an interior mean we can divide the observed variance, using divisor $n$, by the distributional upper bound at that mean.
 
 $$R = \frac{\text{Var}(Y)}{\text{Var}_{\max}(\mu)} \in [0, 1]$$
 
-where $R = 0$ indicates perfect agreement and $R = 1$ indicates maximum polarization.
+Here $R=0$ means all ratings coincide. At $R=1$ all ratings are at the endpoints, in proportions determined by the mean.
 
-The top of that range is not generally reachable at the subject level. Enumerate every set of six ratings on a 1–7 item and only 7 of the 37 achievable means admit a configuration that attains the Bhatia–Davis bound, namely the integer means where an all-endpoint split is possible. Elsewhere the ceiling is lower: the largest attainable $R$ is $0.83$ at a mean of $3.5$, $0.45$ at $1.5$, and $0.14$ at $7/6$. A subject-level $R$ is therefore measured against a denominator the ratings could not have produced, and the shortfall itself varies with the mean, which is the dependence $R$ was meant to remove.
+For $n$ integer ratings between 1 and 7, put $S=\sum_i(Y_i-1)$ and let $r$ be its remainder upon division by six. The sharp upper bound with divisor $n$ is
 
-Either divide by the sharp finite-sample maximum at the observed mean and rater count, obtained by the enumeration just described, or keep the Bhatia–Davis denominator and say plainly that $R \le 1$ is measured against a possibly unattainable ceiling. The pooled calculation below is the mild case: with a whole group's ratings the achievable means are dense enough that the distributional bound is close to sharp.
+$$
+(\mu-1)(7-\mu)-\frac{r(6-r)}{n}.
+$$
 
-With only six ratings per subject, $R$ is noisy and can be undefined when every rater chooses 1 or everyone chooses 7, giving $0/0$. We can instead calculate it after pooling the ratings within each group:
+To see this, the total shortfall from the distributional bound is $\sum_i(Y_i-1)(7-Y_i)$. Moving two interior ratings apart while preserving their sum reduces that shortfall. Continue until at most one interior rating remains. It must be $1+r$ when $r>0$.
+
+For six ratings, only seven of the 37 means permit all-endpoint configurations. Two of those give an undefined ratio. At the five interior integer means $R$ can equal one. Its maximum is 0.83 at 3.5, 0.45 at 1.5 and 0.14 at $7/6$. Changing the denominator changes the meaning of one. At $7/6$ we must have five 1s and one 2. Their variance $5/36$ is both the minimum and the maximum. Dividing by that maximum gives one even though the ratings differ by only one point.
+
+If all six ratings are 1 or all are 7, the ratio is undefined. We can also describe the distribution of ratings pooled within each group.
 
 ```{r}
 #| label: r-pooled
@@ -215,8 +223,8 @@ df |>
   knitr::kable(caption = "Group-level pooled R metric.")
 ```
 
-Both groups give $R\approx0.21$--$0.22$. Dividing by the maximum attainable variance makes the descriptive measure more comparable across groups with different means. It is still only a normalization, not a model-based correction, and it has no latent dispersion parameter to interpret.
+The pooled ratios are 0.219 and 0.211. Pooling includes differences between subjects. Suppose all raters give one subject a 1 and another subject a 7. The pooled ratio is one despite perfect agreement about each subject.
 
 ## Which approach to use
 
-Raw standard deviations are hard to compare when group means differ on a bounded scale. If the goal is a model of underlying response dispersion, I would use the ordinal location-scale model and examine whether common thresholds are plausible. If the goal is only a descriptive comparison, pooled $R=\text{Var}/\text{Var}_{\max}$ is easier to explain, as long as it is not interpreted as a latent parameter.
+We can describe the spread of observed ratings directly. For a comparison of latent residual dispersion, we need a model and a credible restriction on scale. For a descriptive comparison of pooled ratings, we can report $R$ alongside the mean and the separate within-subject and between-subject variances.

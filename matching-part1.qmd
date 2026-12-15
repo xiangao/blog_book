@@ -8,7 +8,7 @@ This chapter follows R's `MatchIt` and `WeightIt` packages [@ho-imai-king-stuart
 
 ## Assumptions
 
-Matching and weighting require three assumptions for causal identification in observational studies: (1) SUTVA, (2) ignorability (unconfoundedness), and (3) overlap (positivity). Under ignorability, conditioning on $X$ makes treatment assignment $D$ independent of the potential outcomes $Y(0)$ and $Y(1)$. In practice, the distribution of $X$ is rarely balanced across treatment and control groups — matching and weighting restore that balance.
+For a causal interpretation we assume consistent potential outcomes, no interference, conditional exchangeability and overlap for the target population. Matching and weighting aim to improve balance. We check the remaining differences after estimation.
 
 ## Distance
 
@@ -16,9 +16,9 @@ Matching finds control units close to treated units in $X$-space. The first ques
 
 ### Propensity score
 
-The most common distance measure is the propensity score (PS), which is the probability of being treated given $X$.  The benefit is that when there is high dimension of $X$, we can reduce the dimension to a single number, the PS.
+The propensity score is the probability of treatment given $X$. Within a level of the true score strictly between zero and one, the distribution of $X$ is the same in both arms. With an estimated score or approximate matches we check balance on the original covariates.
 
-There are many ways to estimate the propensity score, such as logit, or more flexible parametric "gam", or other machine learning methods, such as "gbm", "lasso", "rpart", "randomforest", "cbps", etc.  Here CBPS has seen more popularity.  The propensity scores are estimated using the covariate balancing propensity score (CBPS) algorithm, which is a form of logistic regression where balance constraints are incorporated into a generalized method of moments estimation of the model coefficients.
+We can estimate the propensity score with a logit, a generalized additive model (GAM) or a machine learning method. Covariate balancing propensity scores (CBPS) incorporate balance conditions into the estimation of the model coefficients.
 
 ### Distance from covariates
 
@@ -31,19 +31,19 @@ With a distance, we then decide which method to use.  The first few matching met
 
 ### Nearest neighbor matching
 
-NNM is widely used; it is also known as greedy matching.  It matches each treated unit to the closest control unit in terms of distance.  The closest control unit is defined as the one with the smallest distance to the treated unit.  If there are multiple control units with the same distance and we want a 1:1 match, one is randomly selected.
+Greedy nearest-neighbor matching takes the next focal unit and finds the closest eligible donor. Without replacement the result can depend on the order of the focal units. Ties depend on the matching rule and data order. Random tie-breaking is one possibility.
 
 ### Optimal pair matching
 
-NNM is not optimal in the sense that it does not necessarily minimize the total distance between matched pairs.  Optimal pair matching is a method that minimizes the total distance (or some other overall criterion) between matched pairs.  It is more computationally intensive than NNM, but it can lead to better balance.
+Greedy matching can miss the minimum total distance without replacement. For example, take treated values 4 and 0 in that order and controls 3 and 6. The greedy total is 7. Swapping the donors gives 5. Optimal pair matching minimizes the sum under the specified constraints. A smaller distance does not guarantee better balance on every covariate.
 
 ### Optimal full matching
 
-OFM assigns each unit (treated or control) to a subclass.  Within each subclass it computes the sum of distances, and it chooses the subclasses to minimize the total distance across all of them.  It is more computationally intensive than NNM and optimal pair matching.  Weights are used based on subclass membership.  Because all units are included, it can be used to estimate ATE.
+In standard full matching each subclass contains one treated unit and one or more controls, or one control and one or more treated units. We minimize the sum of treated–control distances within these subclasses, subject to the matching constraints and the solver tolerance. Weighting subclass contrasts by the treated, control or combined shares targets the ATT, ATC or ATE in the retained sample.
 
 ### Generalized Full matching
 
-GFM is a variant of OFM.  It uses a faster algorithm for large datasets.
+Generalized full matching uses an approximate algorithm designed for large samples.
 
 ### Genetic matching
 
@@ -51,18 +51,17 @@ Genetic matching (`method = "genetic"`, @diamond-sekhon-2013) runs nearest
 neighbor matching on a *scaled* generalized Mahalanobis distance, where the
 scaling weights on the covariates are not fixed in advance but chosen by a
 genetic algorithm that searches for the weighting giving the best covariate
-balance.  That search is the point of the method --- and also why it is far
-slower than the alternatives above.
+balance. The time required depends on the search settings and sample.
 
 ### Exact matching
 
 It's a stratum matching.  First subclasses are defined, by combinations of covariate values.  Then units are assigned to subclasses.  When a subclass has only either control or treated units, it is discarded.
 
-Exact matching is nonparametric, but it works only when covariates are discrete and it happens that there are enough treated and control units in each subclass.
+Exact matching keeps covariate patterns represented in both arms. Continuous covariates can also have exact matches, though repeated values may be rare.
 
 ### Coarsened exact matching
 
-CEM is a more popular stratum matching.  First bins are created after coarsening the covariates.  then use exact matching on the covariate bins.  CEM is nonparametric.  User needs to decide how many bins to create for each covariate.
+With coarsened exact matching we first group covariate values into bins. We then match exactly on the bins. Differences in the original covariates can remain within each bin.
 
 ### Subclassification
 
@@ -109,8 +108,7 @@ bal.tab(treat ~ age + educ + race + married + nodegree + re74 + re75,
         data = lalonde, estimand = "ATT", thresholds = c(m = .05))
 ```
 
-`bal.tab` says the same thing against a stricter 0.05 threshold: all nine
-covariate contrasts fail, with `re74` the worst at $-0.7211$.
+With the 0.05 threshold, `bal.tab` flags all nine covariate contrasts. By default it uses proportion differences on binary indicators and standardized differences on continuous covariates. That is why the largest absolute entry here is 0.7211 for `re74` even though `summary(m.out0)` shows larger standardized differences on race indicators.
 
 First do a PS match. The chunks below run several distance measures in turn —
 the logit of a logistic propensity score, a GAM score with smooth terms in age
@@ -151,7 +149,7 @@ plot(m.out2, type = "jitter", interactive = FALSE)
 plot(summary(m.out2))
 ```
 
-Or use CBPS.
+We next use CBPS for the ATC. We find one treated donor for each control and allow reuse. Here `method = "exact"` selects the just-identified balance equations. It does not impose exact matches on covariates.
 
 ```{r}
 
@@ -168,6 +166,8 @@ summary(m.out3)
 plot(m.out3, type = "jitter", interactive = FALSE)
 plot(summary(m.out3))
 ```
+
+In this run with `CBPS` 0.24, `m.out3$model$converged` is 1. This is the optimizer code for reaching the iteration limit. The 429 controls use 93 treated donors. One donor appears 161 times, leaving an effective treated sample of 6.67. Raising `iterations` to 10,000 in `distance.options` gives code 0 and 89 donors. We use a different design for the outcome regression.
 
 ```{r}
 
@@ -204,7 +204,7 @@ space directly rather than collapsing it to a scalar.
 
 ## Estimation
 
-After we get a matched data that we think is good enough, we can estimate the treatment effect. We use `m.out5`, the full match on a probit score.
+We use the probit full match. We retain all 614 rows. The remaining proportion gap for `nodegree` is 0.0504, or 0.1110 in standardized units.
 
 ```{r}
 
@@ -232,17 +232,17 @@ avg_comparisons(fit,
 
 ```
 
-The ATT is \$1,977 with a subclass-clustered standard error of \$704,
-$p = 0.005$, and a 95% interval of $[596, 3357]$. Training raised 1978 earnings
-for those who took it.
+The regression-adjusted ATT estimate is \$1,977 with a subclass-clustered standard error of \$704, $p=0.005$ and a 95% interval of $[596,3357]$. This calculation treats the fitted match as fixed.
 
-Note we allow interaction of treatment and covariates, but we do not need to demean the covariates here, since we are relying on "marginaleffects" and its "avg_comparisons" function to compute the average treatment effect.  The "newdata" argument is used to specify the effect, in this case ATT.  Note the weights are generated this way:  since it's ATT, all treated units are weighted by 1, and control units are weighted by $p/(1-p)$, where $p$ is proportion of treated units in the subclass.  Anyway, for full matching, we get the comparison of potential outcomes for the treated, with weights, and clustered standard errors on subclasses, because that is the level at which the comparison is conducted.
+The `newdata` argument averages the fitted contrast over treated observations. Each treated unit has weight one. Within a subclass, control weights are proportional to the treated-to-control count ratio, with a common normalization. The simple weighted contrast is \$1,855. Adjustment adds \$122. The change equals minus the sum of the remaining treated-minus-control covariate gaps times their fitted control slopes.
+
+The matching tolerance matters. With `MatchIt` 4.7.2 and `optmatch` 0.10.8, adding `tol = 1e-5` to the full match reduces the sum of absolute probit score differences from 2.177302 to 2.169794. Repeating the regression gives \$1,913 with a standard error of \$744. At `tol = 1e-7` all the weights stay the same, but six links change and the clustered standard error becomes \$758.
 
 ## Summary
 
-Matching rests on SUTVA, unconfoundedness and overlap. It pairs treated and control units that are close in covariates. Closeness can be measured by a propensity score, estimated by logit, a GAM, CBPS or machine learning, or directly by a covariate distance such as Mahalanobis. The method then sets how units are paired: nearest neighbor, optimal pair, full and genetic matching use a distance, while exact, coarsened exact and subclassification match within strata. The test of a match is covariate balance, checked with `cobalt`.
+Matching rests on SUTVA, unconfoundedness and overlap. It pairs treated and control units that are close in covariates. Closeness can be measured by a propensity score, estimated by logit, a GAM, CBPS or machine learning, or directly by a covariate distance such as Mahalanobis. The method then sets how units are paired: nearest neighbor, optimal pair, full and genetic matching use a distance, while exact, coarsened exact and subclassification match within strata. We check covariate balance, overlap and the concentration of the weights.
 
-In the Lalonde data the raw groups are far apart, with standardized differences up to 1.88. After full matching on a probit score, a weighted regression with treatment-covariate interactions and `avg_comparisons` gives an ATT of \$1,977 (704), clustered by subclass. Under conditional exchangeability given the matching covariates, consistency and overlap for the treated, this estimates higher 1978 earnings from training among participants.
+In the Lalonde data the raw groups are far apart, with standardized differences up to 1.88. After full matching on a probit score, a weighted regression with treatment-covariate interactions and `avg_comparisons` gives an ATT of \$1,977 (704), clustered by subclass. For a causal interpretation we need the identification assumptions above and adequate adjustment for the remaining differences. A correctly specified linear conditional mean of untreated earnings in both groups is one sufficient outcome condition.
 
 ---
 

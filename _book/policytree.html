@@ -300,7 +300,7 @@ window.Quarto = {
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./ols-ate.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">12</span>&nbsp; <span class="chapter-title">When is OLS coefficient the ATE</span></span></a>
+ <span class="menu-text"><span class="chapter-number">12</span>&nbsp; <span class="chapter-title">When is the OLS coefficient the ATE?</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
@@ -626,34 +626,30 @@ window.Quarto = {
 <p>The natural objective function is a value function <span class="math inline">\(V(\pi) = E[Y_i(\pi(X_i))]\)</span>, which is the expected value of outcome with this policy. We’d like to maximize this function.</p>
 <p><span id="eq-policytree-2"><span class="math display">\[
 V(\pi) = E[Y_i(\pi(X_i))] = E[Y_i(0)]  + E[\tau(X) \pi(X)]
-\tag{31.2}\]</span></span> Since <span class="math inline">\(\pi\)</span> only enters through <span class="math inline">\(E[\tau(X)\pi(X)]\)</span>, the maximizer is exactly <span class="math inline">\(\pi(X) = 1\{\tau(X) &gt; 0\}\)</span> — treat everyone with a positive effect. A threshold <span class="math inline">\(c \neq 0\)</span> is not a free choice here: it appears once treatment is costly, where maximizing <span class="math inline">\(E[(\tau(X) - c)\pi(X)]\)</span> gives the rule <span class="math inline">\(\tau(X) &gt; c\)</span> with <span class="math inline">\(c\)</span> the per-unit cost. However, estimating <span class="math inline">\(\tau(X)\)</span> is different from maximizing <span class="math inline">\(V\)</span>.</p>
-<p>First, we don’t have the true <span class="math inline">\(\tau\)</span>. The loss function in estimating <span class="math inline">\(\tau(X)\)</span> is different from the loss function in maximizing <span class="math inline">\(V\)</span>. The loss function in estimating <span class="math inline">\(\tau(X)\)</span> is the squared error loss. We’ll see maximizing <span class="math inline">\(V\)</span> is a different problem.</p>
-<p>Second, the <span class="math inline">\(X\)</span> we use to estimate <span class="math inline">\(\tau\)</span> is different from the ones we can use for policy. For example, we have some variables used in CATE estimation that we cannot use for policy, like gender, or age, for discrimination reasons. Or there are variables we have after the experiment that we cannot use for CATE estimation, but we’d like to use for policy learning.</p>
+\tag{31.2}\]</span></span> With unrestricted binary decisions and a constant cost <span class="math inline">\(c\)</span>, we maximize <span class="math inline">\(E[(\tau(X)-c)\pi(X)]\)</span>. We treat where <span class="math inline">\(\tau(X)&gt;c\)</span>. Either action is optimal at equality. Set <span class="math inline">\(c=0\)</span> for <a href="#eq-policytree-2" class="quarto-xref">Equation&nbsp;<span>31.2</span></a>. The loss relative to this rule is</p>
+<p><span class="math display">\[ E[|\tau(X)-c|\,1\{\pi(X)\ne\pi^*(X)\}]. \]</span></p>
+<p>This weights a wrong decision by the net gain forgone. The covariates available when we assign treatment may be a subset of those used for adjustment. When only <span class="math inline">\(Z\)</span> is allowed at decision time, we treat where <span class="math inline">\(E[Y(1)-Y(0)\mid Z]&gt;c\)</span>. Either action is optimal at equality.</p>
 </section><section id="ipw-loss" class="level2" data-number="31.2"><h2 data-number="31.2" class="anchored" data-anchor-id="ipw-loss">
 <span class="header-section-number">31.2</span> IPW loss</h2>
 <p><span class="citation" data-cites="kitagawa-tetenov-2018">Kitagawa and Tetenov (<a href="references.html#ref-kitagawa-tetenov-2018" role="doc-biblioref">2018</a>)</span> proposed a loss function for policy learning. The loss function is based on the inverse propensity weighting.</p>
 <p><span id="eq-policytree-3"><span class="math display">\[
-\hat \pi = argmax \{ \hat V(\pi) : \pi \in \Pi \}
+\hat\pi\in\operatorname*{arg\,max}_{\pi\in\Pi}\widehat V(\pi)
 \tag{31.3}\]</span></span> <span id="eq-policytree-4"><span class="math display">\[
 \hat V(\pi) = \frac{1}{n} \sum_{i=1}^n \frac{1({W_i=\pi(X_i)})} {P[W_i=\pi(X_i) | X_i]} Y_i
 \tag{31.4}\]</span></span></p>
-<p>This is to say when we have <span class="math inline">\(W_i=\pi(X_i)\)</span>, we can use the outcome <span class="math inline">\(Y_i\)</span> to estimate the value function. That is, when we have a policy, we then select the observations that matches that policy then weight the outcome by the inverse propensity score. This is to adjust for the fact that there is selection bias for that policy. Therefore we re-weight it by IPW.</p>
-<p>Obviously we don’t have the true propensity score of <span class="math inline">\(W_i=\pi(X_i)\)</span>, so we need to estimate it. We can estimate it by machine learning.</p>
+<p>For a fixed rule, consistency, conditional exchangeability and positive probability of its assigned actions identify the value in <a href="#eq-policytree-2" class="quarto-xref">Equation&nbsp;<span>31.2</span></a>. Each matching observation receives the inverse of its matching probability. We can use known assignment probabilities in a randomized experiment. Otherwise we generally estimate them.</p>
 </section><section id="aipw-loss" class="level2" data-number="31.3"><h2 data-number="31.3" class="anchored" data-anchor-id="aipw-loss">
 <span class="header-section-number">31.3</span> AIPW loss</h2>
-<p>The IPW loss can be not robust to model misspecification. <span class="citation" data-cites="athey-wager-2021-policy">Athey and Wager (<a href="references.html#ref-athey-wager-2021-policy" role="doc-biblioref">2021</a>)</span> proposed a loss function that is robust to model misspecification. The loss function is based on the doubly robust estimator, AIPW.</p>
+<p>We can estimate the reward for each action using an outcome regression and a propensity model <span class="citation" data-cites="athey-wager-2021-policy">(<a href="references.html#ref-athey-wager-2021-policy" role="doc-biblioref">Athey and Wager 2021</a>)</span>. For a fixed rule and fixed nuisance functions, the expected augmented reward is correct under the identification assumptions if either model is correct. We need integrable scores and positive working probabilities for the assigned actions.</p>
 <p><span id="eq-policytree-5"><span class="math display">\[
-\hat \pi = argmax \{ \hat V(\pi) : \pi \in \Pi \}
+\hat \pi \in \operatorname*{arg\,max}_{\pi\in\Pi}\widehat J(\pi)
 \tag{31.5}\]</span></span> <span id="eq-policytree-6"><span class="math display">\[
-\hat V(\pi) = \frac{1}{n} \sum_{i=1}^n (2\pi(X_i)-1) \hat \Gamma_i
+\widehat J(\pi)=\frac1n\sum_{i=1}^n(2\pi(X_i)-1)\hat\Gamma_i
 \tag{31.6}\]</span></span> <span id="eq-policytree-7"><span class="math display">\[
-\Gamma_i = \hat \mu(1)(X_i) - \hat \mu(0)(X_i) + \frac{W_i}{\hat e(X_i)}(Y_i - \hat \mu(1) (X_i)) - \frac{1-W_i}{1-\hat e(X_i)}(Y_i - \hat \mu(0) (X_i))
+\hat\Gamma_i=\hat\mu_1(X_i)-\hat\mu_0(X_i)+\frac{W_i}{\hat e(X_i)}(Y_i-\hat\mu_1(X_i))-\frac{1-W_i}{1-\hat e(X_i)}(Y_i-\hat\mu_0(X_i))
 \tag{31.7}\]</span></span></p>
-<p>Note the <span class="math inline">\(\Gamma_i\)</span> is the score from the AIPW estimator. It’s basically the efficient influence function we learned from the nonparametric estimation of ATE.</p>
-<p>One clarification about <a href="#eq-policytree-6" class="quarto-xref">Equation&nbsp;<span>31.6</span></a>, because the name is easy to over-read. With scalar doubly robust effect scores <span class="math inline">\(\hat\Gamma_i\)</span>, that quantity is a <em>centered empirical welfare objective</em>, not an estimate of the outcome-level policy value <span class="math inline">\(E[Y(\pi(X))]\)</span>. It has the same maximizer, up to an additive constant and a factor of two, which is all the optimization needs. An estimator of the value itself uses action-specific scores, or adds a control-outcome score to <span class="math inline">\(\pi(X_i)\hat\Gamma_i\)</span>. So maximize <a href="#eq-policytree-6" class="quarto-xref">Equation&nbsp;<span>31.6</span></a>, but do not report its value as the welfare of the learned rule.</p>
-<p>We’d like to maximize this objective.</p>
-<p>The basic idea is for each policy, calculate the score from AIPW estimator. Then calculate the value function. Then search over the policy space for the policy that maximizes the value function.</p>
-<p>This is very computationally intensive task. Right now seems it would work for “shallow” trees. That is, we allow 2 or 3 levels of trees. Otherwise, the search space could be too large to search.</p>
+<p>The score is the difference of augmented rewards <span class="math inline">\(S_1-S_0\)</span>. Under overlap and square integrability, subtracting the ATE from the true score gives the influence function for the ATE in the nonparametric model. The estimated outcome value of a rule uses <span class="math inline">\(S_0+\pi\hat\Gamma\)</span>. Equation <a href="#eq-policytree-6" class="quarto-xref">Equation&nbsp;<span>31.6</span></a> equals twice that estimated value minus the average of <span class="math inline">\(S_1+S_0\)</span>, which is constant across rules.</p>
+<p>We calculate the two reward columns once and use them to search over shallow trees. Evaluating the chosen tree on its search sample can overstate its performance even when the inputs are out-of-bag predictions.</p>
 </section><section id="policytree" class="level2" data-number="31.4"><h2 data-number="31.4" class="anchored" data-anchor-id="policytree">
 <span class="header-section-number">31.4</span> Policytree</h2>
 <p>The simulation is built so that the optimal policy is known. We draw <span class="math inline">\(n = 1000\)</span> observations with ten independent standard normal covariates. The propensity is <span class="math inline">\(e(X) = 1/(1+e^{X_3})\)</span>, so treatment depends on <span class="math inline">\(X_3\)</span> alone. The true CATE is</p>
@@ -661,7 +657,7 @@ V(\pi) = E[Y_i(\pi(X_i))] = E[Y_i(0)]  + E[\tau(X) \pi(X)]
 \tau(X) = \frac{1}{1 + e^{(X_1+X_2)/2}} - \tfrac12,
 \tag{31.8}\]</span></span></p>
 <p>and the outcome is <span class="math inline">\(Y = X_3 + W\tau(X) + N(0,1)\)</span>.</p>
-<p>Because <span class="math inline">\(\tau(X) &gt; 0\)</span> exactly when <span class="math inline">\(X_1 + X_2 &lt; 0\)</span>, the optimal policy is the half-plane below the line <span class="math inline">\(X_1 + X_2 = 0\)</span> — which is the diagonal drawn on the last plot. Note that only <span class="math inline">\(X_1\)</span> and <span class="math inline">\(X_2\)</span> matter for the policy, <span class="math inline">\(X_3\)</span> matters only for selection, and <span class="math inline">\(X_4\)</span> through <span class="math inline">\(X_{10}\)</span> are pure noise.</p>
+<p>Because <span class="math inline">\(\tau(X) &gt; 0\)</span> exactly when <span class="math inline">\(X_1 + X_2 &lt; 0\)</span>, the optimal policy is the half-plane below the line <span class="math inline">\(X_1 + X_2 = 0\)</span> — which is the diagonal drawn on the last plot. Note that only <span class="math inline">\(X_1\)</span> and <span class="math inline">\(X_2\)</span> matter for the policy, <span class="math inline">\(X_3\)</span> matters only for selection and baseline outcomes, and <span class="math inline">\(X_4\)</span> through <span class="math inline">\(X_{10}\)</span> are pure noise.</p>
 <div class="cell">
 <details open="" class="code-fold"><summary>Code</summary><div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1"><pre class="downlit sourceCode r code-with-copy"><code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html">library</a></span><span class="op">(</span><span class="va"><a href="https://github.com/grf-labs/grf">grf</a></span><span class="op">)</span></span>
 <span><span class="kw"><a href="https://rdrr.io/r/base/library.html">library</a></span><span class="op">(</span><span class="va"><a href="https://github.com/grf-labs/policytree">policytree</a></span><span class="op">)</span></span>
@@ -676,16 +672,16 @@ V(\pi) = E[Y_i(\pi(X_i))] = E[Y_i(0)]  + E[\tau(X) \pi(X)]
 <span><span class="va">W</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/stats/Binomial.html">rbinom</a></span><span class="op">(</span><span class="va">n</span>, <span class="fl">1</span>, <span class="va">ee</span><span class="op">)</span></span>
 <span><span class="va">Y</span> <span class="op">&lt;-</span> <span class="va">X</span><span class="op">[</span>, <span class="fl">3</span><span class="op">]</span> <span class="op">+</span> <span class="va">W</span> <span class="op">*</span> <span class="va">tt</span> <span class="op">+</span> <span class="fu"><a href="https://rdrr.io/r/stats/Normal.html">rnorm</a></span><span class="op">(</span><span class="va">n</span><span class="op">)</span></span>
 <span></span>
-<span><span class="va">cf</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/pkg/grf/man/causal_forest.html">causal_forest</a></span><span class="op">(</span><span class="va">X</span>, <span class="va">Y</span>, <span class="va">W</span><span class="op">)</span></span>
+<span><span class="va">cf</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/pkg/grf/man/causal_forest.html">causal_forest</a></span><span class="op">(</span><span class="va">X</span>, <span class="va">Y</span>, <span class="va">W</span>, num.threads <span class="op">=</span> <span class="fl">4</span><span class="op">)</span></span>
 <span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/graphics/plot.default.html">plot</a></span><span class="op">(</span><span class="va">tt</span>, <span class="fu"><a href="https://rdrr.io/r/stats/predict.html">predict</a></span><span class="op">(</span><span class="va">cf</span><span class="op">)</span><span class="op">$</span><span class="va">predictions</span><span class="op">)</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<span><span class="fu"><a href="https://rdrr.io/r/graphics/plot.default.html">plot</a></span><span class="op">(</span><span class="va">tt</span>, <span class="fu"><a href="https://rdrr.io/r/stats/predict.html">predict</a></span><span class="op">(</span><span class="va">cf</span>, num.threads <span class="op">=</span> <span class="fl">4</span><span class="op">)</span><span class="op">$</span><span class="va">predictions</span><span class="op">)</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details><div class="cell-output-display">
 <div>
 <figure class="figure"><p><img src="policytree_files/figure-html/unnamed-chunk-1-1.png" class="img-fluid figure-img" width="672"></p>
 </figure>
 </div>
 </div>
-<details open="" class="code-fold"><summary>Code</summary><div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb2"><pre class="downlit sourceCode r code-with-copy"><code class="sourceCode R"><span><span class="va">dr</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/pkg/policytree/man/double_robust_scores.html">double_robust_scores</a></span><span class="op">(</span><span class="va">cf</span><span class="op">)</span></span>
+<details open="" class="code-fold"><summary>Code</summary><div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb2"><pre class="downlit sourceCode r code-with-copy"><code class="sourceCode R"><span><span class="va">dr</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/pkg/policytree/man/double_robust_scores.html">double_robust_scores</a></span><span class="op">(</span><span class="va">cf</span>, num.threads <span class="op">=</span> <span class="fl">4</span><span class="op">)</span></span>
 <span><span class="va">tree</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/pkg/policytree/man/policy_tree.html">policy_tree</a></span><span class="op">(</span><span class="va">X</span>, <span class="va">dr</span>, <span class="fl">2</span><span class="op">)</span></span>
 <span><span class="va">tree</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details><div class="cell-output cell-output-stdout">
@@ -723,14 +719,13 @@ Variable splits:
 </div>
 </div>
 </div>
-<p>In the example, first “causal_forest” is used to estimate the CATE. “double_robust_scores” is used to calculate the AIPW score. Then “policy_tree” is used to estimate the policy tree. The level of tree is set to 2.</p>
-<p>Read the fitted tree against the truth rather than on its own terms. The optimal rule is a <em>diagonal</em> boundary, <span class="math inline">\(X_1 + X_2 &lt; 0\)</span>, and a depth-2 axis-aligned tree cannot represent it exactly. That is approximation error. It need not be large: a depth-2 tree that splits on <span class="math inline">\(X_1\)</span> and <span class="math inline">\(X_2\)</span> can follow the diagonal with a coarse staircase. Runs of this chunk often split instead on noise covariates such as <span class="math inline">\(X_8\)</span> and <span class="math inline">\(X_{10}\)</span>. That is a different error, estimation error: the doubly robust scores are noisy, and searching over every covariate and threshold in one sample can pick splits that fit the noise. The last plot shows both: the coloured regions are rectangles, the true boundary is the drawn line, and the gap between them mixes the class’s approximation error with the estimated rule’s mistakes. Comparing the estimated rule with the best depth-2 tree in population would separate the two.</p>
-<p>The <code>boxplot(tt ~ pp)</code> is the honest summary: it shows the distribution of the <em>true</em> effect within each recommended action. A good rule puts most of the positive-<span class="math inline">\(\tau\)</span> mass in the “treat” box.</p>
-<p>In this draw (seed 31) the tree splits first on <span class="math inline">\(X_1\)</span> at <span class="math inline">\(-0.18\)</span>. Below it, it treats unless the noise covariate <span class="math inline">\(X_8\)</span> exceeds 1.04; above it, it treats only when <span class="math inline">\(X_2 &lt; -1.21\)</span>. That is a coarse staircase along the true boundary <span class="math inline">\(X_1 + X_2 &lt; 0\)</span>, plus one split on noise. The boxplot passes the check: the median true effect is about 0.10 among units the rule treats and about <span class="math inline">\(-0.07\)</span> among those it does not, though both boxes contain units on the wrong side of zero. With another seed the splits, and how well the rule does, can change, because the signal is weak: the true effect has a standard deviation of about 0.16, against <span class="math inline">\(X_3\)</span> plus noise with a standard deviation of about 1.4.</p>
+<p>The forest supplies out-of-bag predictions. <code>double_robust_scores</code> gives one column per action. <code>policy_tree</code> searches over depth-two rules. The returned actions 1 and 2 mean control and treatment, so the binary decision is <code>pp - 1</code>.</p>
+<p>A finite tree using one coordinate at a time cannot reproduce the entire diagonal. Beyond its last split on <span class="math inline">\(X_1\)</span>, varying <span class="math inline">\(X_1\)</span> at fixed <span class="math inline">\(X_2\)</span> cannot change the action, yet we can still cross the diagonal. The boxplot compares true effects within the two recommendations on the search sample.</p>
+<p>With seed 31 the tree first splits on <span class="math inline">\(X_1\)</span>. For <span class="math inline">\(X_1\le -0.17968\)</span> it treats when <span class="math inline">\(X_8\le 1.04220\)</span>. For larger <span class="math inline">\(X_1\)</span> it treats when <span class="math inline">\(X_2\le-1.20838\)</span>. We have rounded the cutoffs. The median true effect is 0.103 among those assigned treatment and −0.073 among those assigned control. The standard deviation of the true effect is 0.157. That of <span class="math inline">\(X_3\)</span> plus noise is 1.388.</p>
+<p>The fitted tree maximizes the training objective. We can check this by searching the 9,990 possible root splits. In each child, sort the reward differences by each potential split variable. If the sum up to the cutoff is <span class="math inline">\(A\)</span> and the total in the child is <span class="math inline">\(B\)</span>, the best gain over control is the largest of <span class="math inline">\(0\)</span>, <span class="math inline">\(A\)</span>, <span class="math inline">\(B-A\)</span> and <span class="math inline">\(B\)</span>. The best training gain is 0.1697.</p>
 </section><section id="summary" class="level2" data-number="31.5"><h2 data-number="31.5" class="anchored" data-anchor-id="summary">
 <span class="header-section-number">31.5</span> Summary</h2>
-<p>Policy learning chooses whom to treat so as to maximize the expected outcome. With no cost the best rule treats everyone with a positive conditional effect, and with a cost <span class="math inline">\(c\)</span> everyone whose effect exceeds <span class="math inline">\(c\)</span>. Estimating the effects well is a different problem from choosing the rule, and the variables a policy may use can differ from those used to estimate effects. Kitagawa and Tetenov maximize an inverse-propensity-weighted estimate of the policy’s value. Athey and Wager use doubly robust AIPW scores, and <code>policytree</code> searches over shallow trees with those scores.</p>
-<p>In the simulation the optimal rule is a diagonal boundary. A depth-2 tree can only make perpendicular cuts, so its splits often land on noise variables and say little about which variables matter. The useful check is the distribution of the true effect within each recommended action. The simulation sets seed 31. Splits can change with a different training sample. Estimate welfare on independent evaluation rows and compare the tree with the best attainable rule of the same depth.</p>
+<p>In this simulation we can evaluate a fixed rule by integrating <span class="math inline">\(\tau(X)\pi(X)\)</span> over new covariates. The learned tree gains 0.04588 over treating nobody. The unrestricted rule gains 0.06556. A depth-two comparison splits first at <span class="math inline">\(X_1=0\)</span> and treats below <span class="math inline">\(X_2=0.79362\)</span> in the left branch and below <span class="math inline">\(X_2=-0.79362\)</span> in the right branch. It gains 0.06006. We lose at least 0.01418 from the choice of tree within the class, up to rounding. At most 0.00550 of the gap comes from restricting the rule to a depth-two tree.</p>
 <hr>
 <!-- see-also-footer --><p><em>Systematic treatment: <a href="https://xiangao.github.io/causal_econometrics_guide/heterogeneous-effects.html">R</a> · <a href="https://xiangao.github.io/causal_econometrics_julia/heterogeneous-effects.html">Julia</a>.</em></p>
 
@@ -1229,143 +1224,108 @@ Kitagawa, Toru, and Aleksey Tetenov. 2018. <span>“Who Should Be Treated? Empir
 <span id="cb7-21"><a href="#cb7-21" aria-hidden="true" tabindex="-1"></a>$$</span>
 <span id="cb7-22"><a href="#cb7-22" aria-hidden="true" tabindex="-1"></a>V(\pi) = E<span class="co">[</span><span class="ot">Y_i(\pi(X_i))</span><span class="co">]</span> = E<span class="co">[</span><span class="ot">Y_i(0)</span><span class="co">]</span>  + E<span class="co">[</span><span class="ot">\tau(X) \pi(X)</span><span class="co">]</span></span>
 <span id="cb7-23"><a href="#cb7-23" aria-hidden="true" tabindex="-1"></a>$$ {#eq-policytree-2}</span>
-<span id="cb7-24"><a href="#cb7-24" aria-hidden="true" tabindex="-1"></a>Since $\pi$ only enters through $E<span class="co">[</span><span class="ot">\tau(X)\pi(X)</span><span class="co">]</span>$, the maximizer is exactly</span>
-<span id="cb7-25"><a href="#cb7-25" aria-hidden="true" tabindex="-1"></a>$\pi(X) = 1<span class="sc">\{</span>\tau(X) &gt; 0<span class="sc">\}</span>$ --- treat everyone with a positive effect.  A</span>
-<span id="cb7-26"><a href="#cb7-26" aria-hidden="true" tabindex="-1"></a>threshold $c \neq 0$ is not a free choice here: it appears once treatment is</span>
-<span id="cb7-27"><a href="#cb7-27" aria-hidden="true" tabindex="-1"></a>costly, where maximizing $E<span class="co">[</span><span class="ot">(\tau(X) - c)\pi(X)</span><span class="co">]</span>$ gives the rule</span>
-<span id="cb7-28"><a href="#cb7-28" aria-hidden="true" tabindex="-1"></a>$\tau(X) &gt; c$ with $c$ the per-unit cost.  However, estimating $\tau(X)$ is different from maximizing $V$.</span>
+<span id="cb7-24"><a href="#cb7-24" aria-hidden="true" tabindex="-1"></a>With unrestricted binary decisions and a constant cost $c$, we maximize $E<span class="co">[</span><span class="ot">(\tau(X)-c)\pi(X)</span><span class="co">]</span>$. We treat where $\tau(X)&gt;c$. Either action is optimal at equality. Set $c=0$ for @eq-policytree-2. The loss relative to this rule is</span>
+<span id="cb7-25"><a href="#cb7-25" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-26"><a href="#cb7-26" aria-hidden="true" tabindex="-1"></a>$$ E<span class="co">[</span><span class="ot">|\tau(X)-c|\,1\{\pi(X)\ne\pi^*(X)\}</span><span class="co">]</span>. $$</span>
+<span id="cb7-27"><a href="#cb7-27" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-28"><a href="#cb7-28" aria-hidden="true" tabindex="-1"></a>This weights a wrong decision by the net gain forgone. The covariates available when we assign treatment may be a subset of those used for adjustment. When only $Z$ is allowed at decision time, we treat where $E<span class="co">[</span><span class="ot">Y(1)-Y(0)\mid Z</span><span class="co">]</span>&gt;c$. Either action is optimal at equality.</span>
 <span id="cb7-29"><a href="#cb7-29" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb7-30"><a href="#cb7-30" aria-hidden="true" tabindex="-1"></a>First, we don't have the true $\tau$.  The loss function in estimating $\tau(X)$ is different from the loss function in maximizing $V$.  The loss function in estimating $\tau(X)$ is the squared error loss.  We'll see maximizing $V$ is a different problem.</span>
+<span id="cb7-30"><a href="#cb7-30" aria-hidden="true" tabindex="-1"></a><span class="fu">## IPW loss</span></span>
 <span id="cb7-31"><a href="#cb7-31" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb7-32"><a href="#cb7-32" aria-hidden="true" tabindex="-1"></a>Second, the $X$ we use to estimate $\tau$ is different from the ones we can use for policy.  For example, we have some variables used in CATE estimation that we cannot use for policy, like gender, or age, for discrimination reasons.  Or there are variables we have after the experiment that we cannot use for CATE estimation, but we'd like to use for policy learning.</span>
+<span id="cb7-32"><a href="#cb7-32" aria-hidden="true" tabindex="-1"></a>@kitagawa-tetenov-2018 proposed a loss function for policy learning.  The loss function is based on the inverse propensity weighting.</span>
 <span id="cb7-33"><a href="#cb7-33" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb7-34"><a href="#cb7-34" aria-hidden="true" tabindex="-1"></a><span class="fu">## IPW loss</span></span>
-<span id="cb7-35"><a href="#cb7-35" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb7-36"><a href="#cb7-36" aria-hidden="true" tabindex="-1"></a>@kitagawa-tetenov-2018 proposed a loss function for policy learning.  The loss function is based on the inverse propensity weighting.</span>
-<span id="cb7-37"><a href="#cb7-37" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb7-38"><a href="#cb7-38" aria-hidden="true" tabindex="-1"></a>$$</span>
-<span id="cb7-39"><a href="#cb7-39" aria-hidden="true" tabindex="-1"></a>\hat \pi = argmax <span class="sc">\{</span> \hat V(\pi) : \pi \in \Pi <span class="sc">\}</span></span>
-<span id="cb7-40"><a href="#cb7-40" aria-hidden="true" tabindex="-1"></a>$$ {#eq-policytree-3}</span>
-<span id="cb7-41"><a href="#cb7-41" aria-hidden="true" tabindex="-1"></a>$$</span>
-<span id="cb7-42"><a href="#cb7-42" aria-hidden="true" tabindex="-1"></a> \hat V(\pi) = \frac{1}{n} \sum_{i=1}^n \frac{1({W_i=\pi(X_i)})} {P<span class="co">[</span><span class="ot">W_i=\pi(X_i) | X_i</span><span class="co">]</span>} Y_i</span>
-<span id="cb7-43"><a href="#cb7-43" aria-hidden="true" tabindex="-1"></a>$$ {#eq-policytree-4}</span>
+<span id="cb7-34"><a href="#cb7-34" aria-hidden="true" tabindex="-1"></a>$$</span>
+<span id="cb7-35"><a href="#cb7-35" aria-hidden="true" tabindex="-1"></a>\hat\pi\in\operatorname*{arg\,max}_{\pi\in\Pi}\widehat V(\pi)</span>
+<span id="cb7-36"><a href="#cb7-36" aria-hidden="true" tabindex="-1"></a>$$ {#eq-policytree-3}</span>
+<span id="cb7-37"><a href="#cb7-37" aria-hidden="true" tabindex="-1"></a>$$</span>
+<span id="cb7-38"><a href="#cb7-38" aria-hidden="true" tabindex="-1"></a> \hat V(\pi) = \frac{1}{n} \sum_{i=1}^n \frac{1({W_i=\pi(X_i)})} {P<span class="co">[</span><span class="ot">W_i=\pi(X_i) | X_i</span><span class="co">]</span>} Y_i</span>
+<span id="cb7-39"><a href="#cb7-39" aria-hidden="true" tabindex="-1"></a>$$ {#eq-policytree-4}</span>
+<span id="cb7-40"><a href="#cb7-40" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-41"><a href="#cb7-41" aria-hidden="true" tabindex="-1"></a>For a fixed rule, consistency, conditional exchangeability and positive probability of its assigned actions identify the value in @eq-policytree-2. Each matching observation receives the inverse of its matching probability. We can use known assignment probabilities in a randomized experiment. Otherwise we generally estimate them.</span>
+<span id="cb7-42"><a href="#cb7-42" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-43"><a href="#cb7-43" aria-hidden="true" tabindex="-1"></a><span class="fu">## AIPW loss</span></span>
 <span id="cb7-44"><a href="#cb7-44" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb7-45"><a href="#cb7-45" aria-hidden="true" tabindex="-1"></a>This is to say when we have $W_i=\pi(X_i)$, we can use the outcome $Y_i$ to estimate the value function.  That is, when we have a policy, we then select the observations that matches that policy then weight the outcome by the inverse propensity score.  This is to adjust for the fact that there is selection bias for that policy.  Therefore we re-weight it by IPW.</span>
+<span id="cb7-45"><a href="#cb7-45" aria-hidden="true" tabindex="-1"></a>We can estimate the reward for each action using an outcome regression and a propensity model <span class="co">[</span><span class="ot">@athey-wager-2021-policy</span><span class="co">]</span>. For a fixed rule and fixed nuisance functions, the expected augmented reward is correct under the identification assumptions if either model is correct. We need integrable scores and positive working probabilities for the assigned actions.</span>
 <span id="cb7-46"><a href="#cb7-46" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb7-47"><a href="#cb7-47" aria-hidden="true" tabindex="-1"></a>Obviously we don't have the true propensity score of  $W_i=\pi(X_i)$, so we need to estimate it.  We can estimate it by machine learning.</span>
-<span id="cb7-48"><a href="#cb7-48" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb7-49"><a href="#cb7-49" aria-hidden="true" tabindex="-1"></a><span class="fu">## AIPW loss</span></span>
-<span id="cb7-50"><a href="#cb7-50" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb7-51"><a href="#cb7-51" aria-hidden="true" tabindex="-1"></a>The IPW loss can be not robust to model misspecification. @athey-wager-2021-policy proposed a loss function that is robust to model misspecification.  The loss function is based on the doubly robust estimator, AIPW.</span>
-<span id="cb7-52"><a href="#cb7-52" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-47"><a href="#cb7-47" aria-hidden="true" tabindex="-1"></a>$$</span>
+<span id="cb7-48"><a href="#cb7-48" aria-hidden="true" tabindex="-1"></a>\hat \pi \in \operatorname*{arg\,max}_{\pi\in\Pi}\widehat J(\pi)</span>
+<span id="cb7-49"><a href="#cb7-49" aria-hidden="true" tabindex="-1"></a>$$ {#eq-policytree-5}</span>
+<span id="cb7-50"><a href="#cb7-50" aria-hidden="true" tabindex="-1"></a>$$</span>
+<span id="cb7-51"><a href="#cb7-51" aria-hidden="true" tabindex="-1"></a> \widehat J(\pi)=\frac1n\sum_{i=1}^n(2\pi(X_i)-1)\hat\Gamma_i</span>
+<span id="cb7-52"><a href="#cb7-52" aria-hidden="true" tabindex="-1"></a>$$ {#eq-policytree-6}</span>
 <span id="cb7-53"><a href="#cb7-53" aria-hidden="true" tabindex="-1"></a>$$</span>
-<span id="cb7-54"><a href="#cb7-54" aria-hidden="true" tabindex="-1"></a>\hat \pi = argmax <span class="sc">\{</span> \hat V(\pi) : \pi \in \Pi <span class="sc">\}</span></span>
-<span id="cb7-55"><a href="#cb7-55" aria-hidden="true" tabindex="-1"></a>$$ {#eq-policytree-5}</span>
-<span id="cb7-56"><a href="#cb7-56" aria-hidden="true" tabindex="-1"></a>$$</span>
-<span id="cb7-57"><a href="#cb7-57" aria-hidden="true" tabindex="-1"></a> \hat V(\pi) = \frac{1}{n} \sum_{i=1}^n (2\pi(X_i)-1) \hat \Gamma_i</span>
-<span id="cb7-58"><a href="#cb7-58" aria-hidden="true" tabindex="-1"></a>$$ {#eq-policytree-6}</span>
-<span id="cb7-59"><a href="#cb7-59" aria-hidden="true" tabindex="-1"></a>$$</span>
-<span id="cb7-60"><a href="#cb7-60" aria-hidden="true" tabindex="-1"></a> \Gamma_i = \hat \mu(1)(X_i) - \hat \mu(0)(X_i) + \frac{W_i}{\hat e(X_i)}(Y_i - \hat \mu(1) (X_i)) - \frac{1-W_i}{1-\hat e(X_i)}(Y_i - \hat \mu(0) (X_i))</span>
-<span id="cb7-61"><a href="#cb7-61" aria-hidden="true" tabindex="-1"></a>$$ {#eq-policytree-7}</span>
+<span id="cb7-54"><a href="#cb7-54" aria-hidden="true" tabindex="-1"></a> \hat\Gamma_i=\hat\mu_1(X_i)-\hat\mu_0(X_i)+\frac{W_i}{\hat e(X_i)}(Y_i-\hat\mu_1(X_i))-\frac{1-W_i}{1-\hat e(X_i)}(Y_i-\hat\mu_0(X_i))</span>
+<span id="cb7-55"><a href="#cb7-55" aria-hidden="true" tabindex="-1"></a>$$ {#eq-policytree-7}</span>
+<span id="cb7-56"><a href="#cb7-56" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-57"><a href="#cb7-57" aria-hidden="true" tabindex="-1"></a>The score is the difference of augmented rewards $S_1-S_0$. Under overlap and square integrability, subtracting the ATE from the true score gives the influence function for the ATE in the nonparametric model. The estimated outcome value of a rule uses $S_0+\pi\hat\Gamma$. Equation @eq-policytree-6 equals twice that estimated value minus the average of $S_1+S_0$, which is constant across rules.</span>
+<span id="cb7-58"><a href="#cb7-58" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-59"><a href="#cb7-59" aria-hidden="true" tabindex="-1"></a>We calculate the two reward columns once and use them to search over shallow trees. Evaluating the chosen tree on its search sample can overstate its performance even when the inputs are out-of-bag predictions.</span>
+<span id="cb7-60"><a href="#cb7-60" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-61"><a href="#cb7-61" aria-hidden="true" tabindex="-1"></a><span class="fu">## Policytree</span></span>
 <span id="cb7-62"><a href="#cb7-62" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb7-63"><a href="#cb7-63" aria-hidden="true" tabindex="-1"></a>Note the $\Gamma_i$ is the score from the AIPW estimator. It's basically the efficient influence function we learned from the nonparametric estimation of ATE.</span>
-<span id="cb7-64"><a href="#cb7-64" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb7-65"><a href="#cb7-65" aria-hidden="true" tabindex="-1"></a>One clarification about @eq-policytree-6, because the name is easy to over-read. With scalar doubly robust effect scores $\hat\Gamma_i$, that quantity is a *centered empirical welfare objective*, not an estimate of the outcome-level policy value $E<span class="co">[</span><span class="ot">Y(\pi(X))</span><span class="co">]</span>$. It has the same maximizer, up to an additive constant and a factor of two, which is all the optimization needs. An estimator of the value itself uses action-specific scores, or adds a control-outcome score to $\pi(X_i)\hat\Gamma_i$. So maximize @eq-policytree-6, but do not report its value as the welfare of the learned rule.</span>
+<span id="cb7-63"><a href="#cb7-63" aria-hidden="true" tabindex="-1"></a>The simulation is built so that the optimal policy is known. We draw $n = 1000$</span>
+<span id="cb7-64"><a href="#cb7-64" aria-hidden="true" tabindex="-1"></a>observations with ten independent standard normal covariates. The propensity is</span>
+<span id="cb7-65"><a href="#cb7-65" aria-hidden="true" tabindex="-1"></a>$e(X) = 1/(1+e^{X_3})$, so treatment depends on $X_3$ alone. The true CATE is</span>
 <span id="cb7-66"><a href="#cb7-66" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb7-67"><a href="#cb7-67" aria-hidden="true" tabindex="-1"></a>We'd like to maximize this objective.</span>
-<span id="cb7-68"><a href="#cb7-68" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb7-69"><a href="#cb7-69" aria-hidden="true" tabindex="-1"></a>The basic idea is for each policy, calculate the score from AIPW estimator.  Then calculate the value function.  Then search over the policy space for the policy that maximizes the value function.</span>
+<span id="cb7-67"><a href="#cb7-67" aria-hidden="true" tabindex="-1"></a>$$</span>
+<span id="cb7-68"><a href="#cb7-68" aria-hidden="true" tabindex="-1"></a>\tau(X) = \frac{1}{1 + e^{(X_1+X_2)/2}} - \tfrac12,</span>
+<span id="cb7-69"><a href="#cb7-69" aria-hidden="true" tabindex="-1"></a>$$ {#eq-policytree-8}</span>
 <span id="cb7-70"><a href="#cb7-70" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb7-71"><a href="#cb7-71" aria-hidden="true" tabindex="-1"></a>This is very computationally intensive task.  Right now seems it would work for "shallow" trees.  That is, we allow 2 or 3 levels of trees.  Otherwise, the search space could be too large to search.</span>
+<span id="cb7-71"><a href="#cb7-71" aria-hidden="true" tabindex="-1"></a>and the outcome is $Y = X_3 + W\tau(X) + N(0,1)$.</span>
 <span id="cb7-72"><a href="#cb7-72" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb7-73"><a href="#cb7-73" aria-hidden="true" tabindex="-1"></a><span class="fu">## Policytree</span></span>
-<span id="cb7-74"><a href="#cb7-74" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb7-75"><a href="#cb7-75" aria-hidden="true" tabindex="-1"></a>The simulation is built so that the optimal policy is known. We draw $n = 1000$</span>
-<span id="cb7-76"><a href="#cb7-76" aria-hidden="true" tabindex="-1"></a>observations with ten independent standard normal covariates. The propensity is</span>
-<span id="cb7-77"><a href="#cb7-77" aria-hidden="true" tabindex="-1"></a>$e(X) = 1/(1+e^{X_3})$, so treatment depends on $X_3$ alone. The true CATE is</span>
-<span id="cb7-78"><a href="#cb7-78" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb7-79"><a href="#cb7-79" aria-hidden="true" tabindex="-1"></a>$$</span>
-<span id="cb7-80"><a href="#cb7-80" aria-hidden="true" tabindex="-1"></a>\tau(X) = \frac{1}{1 + e^{(X_1+X_2)/2}} - \tfrac12,</span>
-<span id="cb7-81"><a href="#cb7-81" aria-hidden="true" tabindex="-1"></a>$$ {#eq-policytree-8}</span>
-<span id="cb7-82"><a href="#cb7-82" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb7-83"><a href="#cb7-83" aria-hidden="true" tabindex="-1"></a>and the outcome is $Y = X_3 + W\tau(X) + N(0,1)$.</span>
-<span id="cb7-84"><a href="#cb7-84" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb7-85"><a href="#cb7-85" aria-hidden="true" tabindex="-1"></a>Because $\tau(X) &gt; 0$ exactly when $X_1 + X_2 &lt; 0$, the optimal policy is the</span>
-<span id="cb7-86"><a href="#cb7-86" aria-hidden="true" tabindex="-1"></a>half-plane below the line $X_1 + X_2 = 0$ — which is the diagonal drawn on the</span>
-<span id="cb7-87"><a href="#cb7-87" aria-hidden="true" tabindex="-1"></a>last plot. Note that only $X_1$ and $X_2$ matter for the policy, $X_3$ matters</span>
-<span id="cb7-88"><a href="#cb7-88" aria-hidden="true" tabindex="-1"></a>only for selection, and $X_4$ through $X_{10}$ are pure noise.</span>
-<span id="cb7-89"><a href="#cb7-89" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb7-92"><a href="#cb7-92" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
-<span id="cb7-93"><a href="#cb7-93" aria-hidden="true" tabindex="-1"></a><span class="co">#| echo: true</span></span>
-<span id="cb7-94"><a href="#cb7-94" aria-hidden="true" tabindex="-1"></a><span class="co">#| message: false</span></span>
-<span id="cb7-95"><a href="#cb7-95" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb7-96"><a href="#cb7-96" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(grf)</span>
-<span id="cb7-97"><a href="#cb7-97" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(policytree)</span>
-<span id="cb7-98"><a href="#cb7-98" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(DiagrammeR)</span>
-<span id="cb7-99"><a href="#cb7-99" aria-hidden="true" tabindex="-1"></a><span class="fu">set.seed</span>(<span class="dv">31</span>)</span>
-<span id="cb7-100"><a href="#cb7-100" aria-hidden="true" tabindex="-1"></a>n <span class="ot">&lt;-</span> <span class="dv">1000</span></span>
-<span id="cb7-101"><a href="#cb7-101" aria-hidden="true" tabindex="-1"></a>p <span class="ot">&lt;-</span> <span class="dv">10</span></span>
-<span id="cb7-102"><a href="#cb7-102" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb7-103"><a href="#cb7-103" aria-hidden="true" tabindex="-1"></a>X <span class="ot">&lt;-</span> <span class="fu">matrix</span>(<span class="fu">rnorm</span>(n <span class="sc">*</span> p), n, p)</span>
-<span id="cb7-104"><a href="#cb7-104" aria-hidden="true" tabindex="-1"></a>ee <span class="ot">&lt;-</span> <span class="dv">1</span> <span class="sc">/</span> (<span class="dv">1</span> <span class="sc">+</span> <span class="fu">exp</span>(X[, <span class="dv">3</span>]))</span>
-<span id="cb7-105"><a href="#cb7-105" aria-hidden="true" tabindex="-1"></a>tt <span class="ot">&lt;-</span> <span class="dv">1</span> <span class="sc">/</span> (<span class="dv">1</span> <span class="sc">+</span> <span class="fu">exp</span>((X[, <span class="dv">1</span>] <span class="sc">+</span> X[, <span class="dv">2</span>]) <span class="sc">/</span> <span class="dv">2</span>)) <span class="sc">-</span> <span class="fl">0.5</span></span>
-<span id="cb7-106"><a href="#cb7-106" aria-hidden="true" tabindex="-1"></a>W <span class="ot">&lt;-</span> <span class="fu">rbinom</span>(n, <span class="dv">1</span>, ee)</span>
-<span id="cb7-107"><a href="#cb7-107" aria-hidden="true" tabindex="-1"></a>Y <span class="ot">&lt;-</span> X[, <span class="dv">3</span>] <span class="sc">+</span> W <span class="sc">*</span> tt <span class="sc">+</span> <span class="fu">rnorm</span>(n)</span>
-<span id="cb7-108"><a href="#cb7-108" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb7-109"><a href="#cb7-109" aria-hidden="true" tabindex="-1"></a>cf <span class="ot">&lt;-</span> <span class="fu">causal_forest</span>(X, Y, W)</span>
-<span id="cb7-110"><a href="#cb7-110" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb7-111"><a href="#cb7-111" aria-hidden="true" tabindex="-1"></a><span class="fu">plot</span>(tt, <span class="fu">predict</span>(cf)<span class="sc">$</span>predictions)</span>
-<span id="cb7-112"><a href="#cb7-112" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb7-113"><a href="#cb7-113" aria-hidden="true" tabindex="-1"></a>dr <span class="ot">&lt;-</span> <span class="fu">double_robust_scores</span>(cf)</span>
-<span id="cb7-114"><a href="#cb7-114" aria-hidden="true" tabindex="-1"></a>tree <span class="ot">&lt;-</span> <span class="fu">policy_tree</span>(X, dr, <span class="dv">2</span>)</span>
-<span id="cb7-115"><a href="#cb7-115" aria-hidden="true" tabindex="-1"></a>tree</span>
-<span id="cb7-116"><a href="#cb7-116" aria-hidden="true" tabindex="-1"></a>pp <span class="ot">&lt;-</span> <span class="fu">predict</span>(tree, X)</span>
-<span id="cb7-117"><a href="#cb7-117" aria-hidden="true" tabindex="-1"></a><span class="fu">boxplot</span>(tt <span class="sc">~</span> pp)</span>
-<span id="cb7-118"><a href="#cb7-118" aria-hidden="true" tabindex="-1"></a><span class="fu">plot</span>(tree)</span>
+<span id="cb7-73"><a href="#cb7-73" aria-hidden="true" tabindex="-1"></a>Because $\tau(X) &gt; 0$ exactly when $X_1 + X_2 &lt; 0$, the optimal policy is the</span>
+<span id="cb7-74"><a href="#cb7-74" aria-hidden="true" tabindex="-1"></a>half-plane below the line $X_1 + X_2 = 0$ — which is the diagonal drawn on the</span>
+<span id="cb7-75"><a href="#cb7-75" aria-hidden="true" tabindex="-1"></a>last plot. Note that only $X_1$ and $X_2$ matter for the policy, $X_3$ matters</span>
+<span id="cb7-76"><a href="#cb7-76" aria-hidden="true" tabindex="-1"></a>only for selection and baseline outcomes, and $X_4$ through $X_{10}$ are pure noise.</span>
+<span id="cb7-77"><a href="#cb7-77" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-80"><a href="#cb7-80" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb7-81"><a href="#cb7-81" aria-hidden="true" tabindex="-1"></a><span class="co">#| echo: true</span></span>
+<span id="cb7-82"><a href="#cb7-82" aria-hidden="true" tabindex="-1"></a><span class="co">#| message: false</span></span>
+<span id="cb7-83"><a href="#cb7-83" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-84"><a href="#cb7-84" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(grf)</span>
+<span id="cb7-85"><a href="#cb7-85" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(policytree)</span>
+<span id="cb7-86"><a href="#cb7-86" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(DiagrammeR)</span>
+<span id="cb7-87"><a href="#cb7-87" aria-hidden="true" tabindex="-1"></a><span class="fu">set.seed</span>(<span class="dv">31</span>)</span>
+<span id="cb7-88"><a href="#cb7-88" aria-hidden="true" tabindex="-1"></a>n <span class="ot">&lt;-</span> <span class="dv">1000</span></span>
+<span id="cb7-89"><a href="#cb7-89" aria-hidden="true" tabindex="-1"></a>p <span class="ot">&lt;-</span> <span class="dv">10</span></span>
+<span id="cb7-90"><a href="#cb7-90" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-91"><a href="#cb7-91" aria-hidden="true" tabindex="-1"></a>X <span class="ot">&lt;-</span> <span class="fu">matrix</span>(<span class="fu">rnorm</span>(n <span class="sc">*</span> p), n, p)</span>
+<span id="cb7-92"><a href="#cb7-92" aria-hidden="true" tabindex="-1"></a>ee <span class="ot">&lt;-</span> <span class="dv">1</span> <span class="sc">/</span> (<span class="dv">1</span> <span class="sc">+</span> <span class="fu">exp</span>(X[, <span class="dv">3</span>]))</span>
+<span id="cb7-93"><a href="#cb7-93" aria-hidden="true" tabindex="-1"></a>tt <span class="ot">&lt;-</span> <span class="dv">1</span> <span class="sc">/</span> (<span class="dv">1</span> <span class="sc">+</span> <span class="fu">exp</span>((X[, <span class="dv">1</span>] <span class="sc">+</span> X[, <span class="dv">2</span>]) <span class="sc">/</span> <span class="dv">2</span>)) <span class="sc">-</span> <span class="fl">0.5</span></span>
+<span id="cb7-94"><a href="#cb7-94" aria-hidden="true" tabindex="-1"></a>W <span class="ot">&lt;-</span> <span class="fu">rbinom</span>(n, <span class="dv">1</span>, ee)</span>
+<span id="cb7-95"><a href="#cb7-95" aria-hidden="true" tabindex="-1"></a>Y <span class="ot">&lt;-</span> X[, <span class="dv">3</span>] <span class="sc">+</span> W <span class="sc">*</span> tt <span class="sc">+</span> <span class="fu">rnorm</span>(n)</span>
+<span id="cb7-96"><a href="#cb7-96" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-97"><a href="#cb7-97" aria-hidden="true" tabindex="-1"></a>cf <span class="ot">&lt;-</span> <span class="fu">causal_forest</span>(X, Y, W, <span class="at">num.threads =</span> <span class="dv">4</span>)</span>
+<span id="cb7-98"><a href="#cb7-98" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-99"><a href="#cb7-99" aria-hidden="true" tabindex="-1"></a><span class="fu">plot</span>(tt, <span class="fu">predict</span>(cf, <span class="at">num.threads =</span> <span class="dv">4</span>)<span class="sc">$</span>predictions)</span>
+<span id="cb7-100"><a href="#cb7-100" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-101"><a href="#cb7-101" aria-hidden="true" tabindex="-1"></a>dr <span class="ot">&lt;-</span> <span class="fu">double_robust_scores</span>(cf, <span class="at">num.threads =</span> <span class="dv">4</span>)</span>
+<span id="cb7-102"><a href="#cb7-102" aria-hidden="true" tabindex="-1"></a>tree <span class="ot">&lt;-</span> <span class="fu">policy_tree</span>(X, dr, <span class="dv">2</span>)</span>
+<span id="cb7-103"><a href="#cb7-103" aria-hidden="true" tabindex="-1"></a>tree</span>
+<span id="cb7-104"><a href="#cb7-104" aria-hidden="true" tabindex="-1"></a>pp <span class="ot">&lt;-</span> <span class="fu">predict</span>(tree, X)</span>
+<span id="cb7-105"><a href="#cb7-105" aria-hidden="true" tabindex="-1"></a><span class="fu">boxplot</span>(tt <span class="sc">~</span> pp)</span>
+<span id="cb7-106"><a href="#cb7-106" aria-hidden="true" tabindex="-1"></a><span class="fu">plot</span>(tree)</span>
+<span id="cb7-107"><a href="#cb7-107" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-108"><a href="#cb7-108" aria-hidden="true" tabindex="-1"></a><span class="fu">plot</span>(X[, <span class="dv">1</span>], X[, <span class="dv">2</span>], <span class="at">col =</span> pp)</span>
+<span id="cb7-109"><a href="#cb7-109" aria-hidden="true" tabindex="-1"></a><span class="fu">abline</span>(<span class="dv">0</span>, <span class="sc">-</span><span class="dv">1</span>, <span class="at">lwd =</span> <span class="dv">4</span>, <span class="at">col =</span> <span class="dv">4</span>)</span>
+<span id="cb7-110"><a href="#cb7-110" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb7-111"><a href="#cb7-111" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-112"><a href="#cb7-112" aria-hidden="true" tabindex="-1"></a>The forest supplies out-of-bag predictions. <span class="in">`double_robust_scores`</span> gives one column per action. <span class="in">`policy_tree`</span> searches over depth-two rules. The returned actions 1 and 2 mean control and treatment, so the binary decision is <span class="in">`pp - 1`</span>.</span>
+<span id="cb7-113"><a href="#cb7-113" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-114"><a href="#cb7-114" aria-hidden="true" tabindex="-1"></a>A finite tree using one coordinate at a time cannot reproduce the entire diagonal. Beyond its last split on $X_1$, varying $X_1$ at fixed $X_2$ cannot change the action, yet we can still cross the diagonal. The boxplot compares true effects within the two recommendations on the search sample.</span>
+<span id="cb7-115"><a href="#cb7-115" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-116"><a href="#cb7-116" aria-hidden="true" tabindex="-1"></a>With seed 31 the tree first splits on $X_1$. For $X_1\le -0.17968$ it treats when $X_8\le 1.04220$. For larger $X_1$ it treats when $X_2\le-1.20838$. We have rounded the cutoffs. The median true effect is 0.103 among those assigned treatment and −0.073 among those assigned control. The standard deviation of the true effect is 0.157. That of $X_3$ plus noise is 1.388.</span>
+<span id="cb7-117"><a href="#cb7-117" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-118"><a href="#cb7-118" aria-hidden="true" tabindex="-1"></a>The fitted tree maximizes the training objective. We can check this by searching the 9,990 possible root splits. In each child, sort the reward differences by each potential split variable. If the sum up to the cutoff is $A$ and the total in the child is $B$, the best gain over control is the largest of $0$, $A$, $B-A$ and $B$. The best training gain is 0.1697.</span>
 <span id="cb7-119"><a href="#cb7-119" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb7-120"><a href="#cb7-120" aria-hidden="true" tabindex="-1"></a><span class="fu">plot</span>(X[, <span class="dv">1</span>], X[, <span class="dv">2</span>], <span class="at">col =</span> pp)</span>
-<span id="cb7-121"><a href="#cb7-121" aria-hidden="true" tabindex="-1"></a><span class="fu">abline</span>(<span class="dv">0</span>, <span class="sc">-</span><span class="dv">1</span>, <span class="at">lwd =</span> <span class="dv">4</span>, <span class="at">col =</span> <span class="dv">4</span>)</span>
-<span id="cb7-122"><a href="#cb7-122" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb7-120"><a href="#cb7-120" aria-hidden="true" tabindex="-1"></a><span class="fu">## Summary</span></span>
+<span id="cb7-121"><a href="#cb7-121" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-122"><a href="#cb7-122" aria-hidden="true" tabindex="-1"></a>In this simulation we can evaluate a fixed rule by integrating $\tau(X)\pi(X)$ over new covariates. The learned tree gains 0.04588 over treating nobody. The unrestricted rule gains 0.06556. A depth-two comparison splits first at $X_1=0$ and treats below $X_2=0.79362$ in the left branch and below $X_2=-0.79362$ in the right branch. It gains 0.06006. We lose at least 0.01418 from the choice of tree within the class, up to rounding. At most 0.00550 of the gap comes from restricting the rule to a depth-two tree.</span>
 <span id="cb7-123"><a href="#cb7-123" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb7-124"><a href="#cb7-124" aria-hidden="true" tabindex="-1"></a>In the example, first "causal_forest" is used to estimate the CATE.  "double_robust_scores" is used to calculate the AIPW score.  Then "policy_tree" is used to estimate the policy tree. The level of tree is set to 2.</span>
+<span id="cb7-124"><a href="#cb7-124" aria-hidden="true" tabindex="-1"></a>---</span>
 <span id="cb7-125"><a href="#cb7-125" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb7-126"><a href="#cb7-126" aria-hidden="true" tabindex="-1"></a>Read the fitted tree against the truth rather than on its own terms. The optimal</span>
-<span id="cb7-127"><a href="#cb7-127" aria-hidden="true" tabindex="-1"></a>rule is a *diagonal* boundary, $X_1 + X_2 &lt; 0$, and a depth-2 axis-aligned tree</span>
-<span id="cb7-128"><a href="#cb7-128" aria-hidden="true" tabindex="-1"></a>cannot represent it exactly. That is approximation error. It need not be large:</span>
-<span id="cb7-129"><a href="#cb7-129" aria-hidden="true" tabindex="-1"></a>a depth-2 tree that splits on $X_1$ and $X_2$ can follow the diagonal with a</span>
-<span id="cb7-130"><a href="#cb7-130" aria-hidden="true" tabindex="-1"></a>coarse staircase. Runs of this chunk often</span>
-<span id="cb7-131"><a href="#cb7-131" aria-hidden="true" tabindex="-1"></a>split instead on noise covariates such as $X_8$ and $X_{10}$. That is a different</span>
-<span id="cb7-132"><a href="#cb7-132" aria-hidden="true" tabindex="-1"></a>error, estimation error: the doubly robust scores are noisy, and searching over</span>
-<span id="cb7-133"><a href="#cb7-133" aria-hidden="true" tabindex="-1"></a>every covariate and threshold in one sample can pick splits that fit the noise.</span>
-<span id="cb7-134"><a href="#cb7-134" aria-hidden="true" tabindex="-1"></a>The last plot shows both: the coloured regions are rectangles, the true boundary is</span>
-<span id="cb7-135"><a href="#cb7-135" aria-hidden="true" tabindex="-1"></a>the drawn line, and the gap between them mixes the class's approximation error</span>
-<span id="cb7-136"><a href="#cb7-136" aria-hidden="true" tabindex="-1"></a>with the estimated rule's mistakes. Comparing the estimated rule with the best</span>
-<span id="cb7-137"><a href="#cb7-137" aria-hidden="true" tabindex="-1"></a>depth-2 tree in population would separate the two.</span>
-<span id="cb7-138"><a href="#cb7-138" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb7-139"><a href="#cb7-139" aria-hidden="true" tabindex="-1"></a>The <span class="in">`boxplot(tt ~ pp)`</span> is the honest summary: it shows the distribution of the</span>
-<span id="cb7-140"><a href="#cb7-140" aria-hidden="true" tabindex="-1"></a>*true* effect within each recommended action. A good rule puts most of the</span>
-<span id="cb7-141"><a href="#cb7-141" aria-hidden="true" tabindex="-1"></a>positive-$\tau$ mass in the "treat" box.</span>
-<span id="cb7-142"><a href="#cb7-142" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb7-143"><a href="#cb7-143" aria-hidden="true" tabindex="-1"></a>In this draw (seed 31) the tree splits first on $X_1$ at $-0.18$. Below it, it</span>
-<span id="cb7-144"><a href="#cb7-144" aria-hidden="true" tabindex="-1"></a>treats unless the noise covariate $X_8$ exceeds 1.04; above it, it treats only</span>
-<span id="cb7-145"><a href="#cb7-145" aria-hidden="true" tabindex="-1"></a>when $X_2 &lt; -1.21$. That is a coarse staircase along the true boundary</span>
-<span id="cb7-146"><a href="#cb7-146" aria-hidden="true" tabindex="-1"></a>$X_1 + X_2 &lt; 0$, plus one split on noise. The boxplot passes the check: the</span>
-<span id="cb7-147"><a href="#cb7-147" aria-hidden="true" tabindex="-1"></a>median true effect is about 0.10 among units the rule treats and about $-0.07$</span>
-<span id="cb7-148"><a href="#cb7-148" aria-hidden="true" tabindex="-1"></a>among those it does not, though both boxes contain units on the wrong side of</span>
-<span id="cb7-149"><a href="#cb7-149" aria-hidden="true" tabindex="-1"></a>zero. With another seed the splits, and how well the rule does, can change,</span>
-<span id="cb7-150"><a href="#cb7-150" aria-hidden="true" tabindex="-1"></a>because the signal is weak: the true effect has a standard deviation of about</span>
-<span id="cb7-151"><a href="#cb7-151" aria-hidden="true" tabindex="-1"></a>0.16, against $X_3$ plus noise with a standard deviation of about 1.4.</span>
-<span id="cb7-152"><a href="#cb7-152" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb7-153"><a href="#cb7-153" aria-hidden="true" tabindex="-1"></a><span class="fu">## Summary</span></span>
-<span id="cb7-154"><a href="#cb7-154" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb7-155"><a href="#cb7-155" aria-hidden="true" tabindex="-1"></a>Policy learning chooses whom to treat so as to maximize the expected outcome. With no cost the best rule treats everyone with a positive conditional effect, and with a cost $c$ everyone whose effect exceeds $c$. Estimating the effects well is a different problem from choosing the rule, and the variables a policy may use can differ from those used to estimate effects. Kitagawa and Tetenov maximize an inverse-propensity-weighted estimate of the policy's value. Athey and Wager use doubly robust AIPW scores, and <span class="in">`policytree`</span> searches over shallow trees with those scores.</span>
-<span id="cb7-156"><a href="#cb7-156" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb7-157"><a href="#cb7-157" aria-hidden="true" tabindex="-1"></a>In the simulation the optimal rule is a diagonal boundary. A depth-2 tree can only make perpendicular cuts, so its splits often land on noise variables and say little about which variables matter. The useful check is the distribution of the true effect within each recommended action. The simulation sets seed 31. Splits can change with a different training sample. Estimate welfare on independent evaluation rows and compare the tree with the best attainable rule of the same depth.</span>
-<span id="cb7-158"><a href="#cb7-158" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb7-159"><a href="#cb7-159" aria-hidden="true" tabindex="-1"></a>---</span>
-<span id="cb7-160"><a href="#cb7-160" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb7-161"><a href="#cb7-161" aria-hidden="true" tabindex="-1"></a><span class="co">&lt;!-- see-also-footer --&gt;</span></span>
-<span id="cb7-162"><a href="#cb7-162" aria-hidden="true" tabindex="-1"></a>*Systematic treatment: [R](https://xiangao.github.io/causal_econometrics_guide/heterogeneous-effects.html) · [Julia](https://xiangao.github.io/causal_econometrics_julia/heterogeneous-effects.html).*</span>
+<span id="cb7-126"><a href="#cb7-126" aria-hidden="true" tabindex="-1"></a><span class="co">&lt;!-- see-also-footer --&gt;</span></span>
+<span id="cb7-127"><a href="#cb7-127" aria-hidden="true" tabindex="-1"></a>*Systematic treatment: [R](https://xiangao.github.io/causal_econometrics_guide/heterogeneous-effects.html) · [Julia](https://xiangao.github.io/causal_econometrics_julia/heterogeneous-effects.html).*</span>
 </code></pre></div><button title="Copy to Clipboard" class="code-copy-button" data-in-quarto-modal=""><i class="bi"></i></button></div>
 </div></div></div></div></div>
 </div> <!-- /content -->

@@ -7,7 +7,7 @@ date: "2022-04-06"
 
 ## Chow test
 
-To compare a coefficient across two subsamples, interact the subsample indicator with the covariates and run one pooled regression. If only the treatment is interacted, all other coefficients are constrained equal across subsamples; interacting everything relaxes that. This is the Chow test. (The overlapping-samples extension below follows Austin Nichols's Statalist code.)
+To compare a coefficient across two subsamples, interact the subsample indicator with the covariates and run one pooled regression. Include a group indicator for distinct intercepts. Each slope without an interaction is common to the two groups. Interacting all slopes gives the separate fits. Here the Chow test concerns just one slope. Its classical F reference assumes independent Gaussian errors with common variance conditional on the design. (The overlapping-samples extension below follows Austin Nichols's Statalist code.)
 
 The data are Stata's `nlsw88`, an extract from the 1988 National Longitudinal
 Survey of Young Women. With non-missing wage and hours, 938 of the women live in
@@ -64,13 +64,8 @@ unattractive, `suest` avoids it: it stacks the two stored estimates with their
 joint covariance and reports robust standard errors, 0.0174 and 0.0135 here.
 
 `test _b[hours1]-_b[hours2]=0` is the Chow test, and it gives
-$F(1, 2238) = 4.20$ with $p = 0.0405$. The returns to hours are steeper outside
-the South, and the gap of 0.048 dollars per hour is just significant at 5%.
-Note that the `south` dummy itself is 0.163 with $p = 0.860$ — the two regions
-differ in slope, not in intercept, which is precisely the pattern a
-treatment-only interaction would have missed. Stata's `suest` does the same job
-by stacking the two stored estimates and their covariance structure; the
-interaction approach is more flexible since it works with any estimator.
+$F(1, 2238) = 4.20$ with $p = 0.0405$. The estimated wage slope is larger outside the South. The difference of 0.048 is significant at 5% under the pooled variance assumptions.
+The `south` coefficient of 0.163 ($p = 0.860$) compares fitted wages at zero hours. We have little evidence about an intercept difference. Including the region dummy lets the intercepts differ while we test the slopes.
 
 ## A comparison with two different outcomes
 
@@ -81,9 +76,7 @@ because the payoff is the last two columns of the table agreeing.
 
 1. `reg south wage hours` and `reg smsa wage hours`, each stored with `est sto`.
    These are the two equations we want to compare, fitted separately.
-2. `suest south smsa` refits them jointly and stacks the two coefficient
-   vectors into one, with a robust covariance matrix across equations. This is
-   the benchmark: it is the standard way to test a cross-equation hypothesis.
+2. `suest south smsa` combines the stored estimates and uses the equation scores to estimate their joint robust covariance matrix.
 3. `preserve`, because the next steps reshape the data and we want it back.
 4. `gen Y1=south`, `gen Y2=smsa`, `gen id=_n`. Copy the two outcomes into a
    numbered pair and give every woman an id.
@@ -127,9 +120,7 @@ gen wage1=wage*(subsample==1)
 gen wage2=wage*(subsample==2)
 gen hours1=hours*(subsample==1)
 gen hours2=hours*(subsample==2)
-* Each individual contributes TWO rows here (one per stacked outcome), so the
-* errors are correlated within id.  Clustering on the stacking id is what makes
-* the cross-equation test comparable to suest -- see the note below.
+* Cluster the two rows per woman to allow for correlated errors.
 reg Y wage? hours? subsample, cluster(id)
 test _b[wage1]-_b[wage2]=0
 est sto stacked
@@ -153,12 +144,8 @@ both single-equation fits exactly, in one regression, with both coefficients now
 addressable by `test`. Note the sample size, 4,484 in the stacked column against
 2,242 in the others — the reshape doubled the rows, which is the next point.
 
-One detail matters a great deal here, and it is easy to skip.  Stacking puts **two
-rows per person** in the data, so the two error terms belonging to the same person
-are correlated by construction.  The cross-equation test is precisely a comparison
-*across* those two rows, so its standard error has to account for that
-correlation.  Clustering on the stacking id does it, and it is not a cosmetic
-adjustment:
+Stacking gives each person two rows. Her two errors may be correlated.
+Clustering on the person allows for this dependence when we compare the slopes.
 
 | | test of the wage coefficient across equations |
 |---|---|
@@ -166,19 +153,14 @@ adjustment:
 | stacked, **no** clustering | $F(1, 4478) = 114.12$ |
 | stacked, `cluster(id)` | $F(1, 2241) = 72.14$ |
 
-Without clustering the statistic is inflated by more than half.  With it, the
-stacked test reproduces `suest` almost exactly -- the small remaining gap is just
-the $F$-versus-$\chi^2$ finite-sample adjustment.  Note that `robust` alone will
-*not* fix this; the cluster variable has to be the id you stacked on.
+The conventional stacked test pools the error variance. Row-level robust errors still omit the covariance across equations. Clustering by person retains it. The clustered regression also multiplies the variance by $(4484-1)/(4484-6)$ relative to `suest`. Dividing the unrounded statistic by this factor gives 72.14. The choice of reference distribution affects the tail probability.
 
 ## Overlapping samples
 
 The same method extends to overlapping subsamples. Here south and smsa overlap
 — some observations belong to both — so a simple split is not possible.
 
-The reshape trick from the previous section will not work here, because a woman
-who is both southern and in an SMSA has to appear in both subsamples rather than
-be assigned to one. `expand` handles that instead:
+We need one row for each sample a woman belongs to. We can reshape two membership indicators and keep positive entries. Here we use `expand` to create the two potential rows before filtering.
 
 1. `ta south smsa` shows the overlap, which is the reason for what follows.
 2. `preserve`, then `expand 2` duplicates every row, so each woman now has two
@@ -229,10 +211,7 @@ esttab south smsa suest stacked, nogaps mti
 
 ```
 
-The cross-tab shows the overlap: of the 1,304 non-South women, 996 live in an
-SMSA, so the two subsamples share members and cannot be produced by a simple
-split. Expanding the data and keeping each observation under whichever
-subsample it belongs to handles that. The pooled `hours1` is 0.0623497, again
+Of the 942 women in the South, 585 live in an SMSA. We have wage and hours for 582 of those women. Each contributes one row to each regression. The pooled `hours1` is 0.0623497, again
 reproducing the South regression exactly, and `hours2` is 0.0954 for the SMSA
 subsample. The `n` indicator is 0.341 with $p = 0.578$.
 
@@ -242,21 +221,9 @@ The interaction approach works with IV. Interact both the endogenous variable an
 the instrument with the subsample indicator. Here `hours` is instrumented by
 `union` within each region.
 
-The point is not to get a different estimate. The two interacted 2SLS
-coefficients reproduce the two subsample IV regressions exactly, just as they did
-for OLS. The point is that running them separately leaves the two estimates in
-different `ivregress` results with no joint covariance between them, so there is
-nothing to test the difference *with*. Interacting puts both in one estimation,
-so `test _b[hours1]-_b[hours2]=0` can reach both coefficients and their
-covariance. That is the whole reason for the construction, and it is the same
-reason as in the OLS case.
+The fully interacted 2SLS regression returns both slopes and lets us test their difference directly. Separate fits also suffice if we can recover the joint covariance. For independent samples that covariance is zero.
 
-Two details specific to IV. The instrument must be split alongside the
-endogenous variable — `union1` and `union2`, not just `hours1` and `hours2` —
-because an instrument that is not subsample-specific would identify a single
-pooled first stage and defeat the purpose. And the number of instruments must
-still match the number of endogenous regressors: two of each here, so the system
-is exactly identified, as each subsample regression was on its own.
+We split `union` alongside `hours`. A single excluded instrument cannot identify both slopes in this design. We need rank two after accounting for the included controls. Here the two excluded instruments are the interactions of `union` with the two region indicators. With valid moments and a nonzero first-stage coefficient in each region, the slopes are exactly identified. Additional valid instruments can overidentify the model.
 
 
 
@@ -277,20 +244,14 @@ ivregress 2sls wage south (hours1 hours2 = union1 union2)
 test _b[hours1]-_b[hours2]=0
 ```
 
-The IV estimates are 0.978 in the South and 0.626 elsewhere, against OLS values
-of 0.062 and 0.111 — an order of magnitude larger, with standard errors to
-match (0.519 and 0.297). And the Chow test now gives $\chi^2(1) = 0.35$ with
-$p = 0.5554$, where the OLS version rejected at $p = 0.0405$. Instrumenting has
-not overturned the difference between regions; it has made the data too
-imprecise to detect it. The lesson is about the test, not the subsamples: a
-Chow test inherits the precision of whatever estimator it is built on.
+The IV regression uses 1,877 women, compared with 2,242 for the initial OLS regression. On those 1,877 rows OLS gives slopes of 0.0381 in the South and 0.0780 elsewhere. With IV the estimates are 0.9782 and 0.6256, with pooled standard errors of 0.5189 and 0.2973. The estimated difference changes sign and becomes much less precise. The conventional IV test gives $\chi^2(1)=0.35$ and $p=0.5554$. We cannot conclude that the slopes are equal. The separate first-stage F statistics are only 2.91 and 7.09. Weak identification can make the usual Wald approximation unreliable. These calculations illustrate the specification. A causal interpretation would also need a credible exclusion restriction.
 
 ## IV with fixed effects
 
 With fixed effects the pooled regression needs the fixed effects themselves interacted with the subsample indicator. The first attempt below omits this and fails to reproduce the separate estimates:
 
 ::: {.callout-warning}
-The examples below cluster standard errors on `race`, which in `nlsw88` has only three categories (White, Black, Other). Cluster-robust standard errors rely on asymptotics in the number of clusters $G \to \infty$; with $G=3$ they are severely downward-biased, inflating t-statistics and false-positive rates. These chunks use `race` purely to illustrate the fixed-effect/IV mechanics — in an actual analysis, cluster on a variable with many more categories (e.g., `industry` or `occupation`), or on the true level of treatment assignment/sampling design.
+Clustering on `race` gives only three clusters. The many-cluster approximation is unreliable here. Use these calculations to see how the fixed effects enter the IV fit. In an application, choose clusters according to the sampling, assignment and dependence structure.
 :::
 
 
@@ -339,13 +300,7 @@ ivregress 2sls wage south (hours1 hours2 = union1 union2) i.race1 i.race2, clust
 
 This reproduces the separate estimates exactly: 1.107099 and 0.7023322 in the pooled regression against 1.107099 and 0.7023322 separately. The approach builds explicit dummies from the interaction of the fixed-effect variable and the subsample indicator, which becomes impractical when the number of fixed-effect levels is large.
 
-One caution about how those dummies were built.  `race1 = race*(south==1)` multiplies
-a *categorical code* by an indicator, so non-south observations are assigned
-`race1 = 0` and then `i.race1` treats 0 as its own category.  That is safe here only
-because `race` has no zero level (it is coded 1/2/3).  If the absorbed variable did
-have a 0 category, those observations and all the non-south ones would be silently
-collapsed into the same dummy.  For a general recipe, build the interactions from the
-category dummies directly (`i.race#i.south`) rather than from the code.
+The `south` indicator gives each group its own intercept. With both sets of categorical indicators, a genuine zero level can serve as the reference category within each group. Recoding `race` to 0/1/2 leaves both estimates unchanged here. Writing `i.south##i.race` makes the separate intercepts and race effects explicit.
 
 Alternatively, pass the two interaction variables to `reghdfe`'s absorb option as a two-way fixed effect:
 
@@ -425,25 +380,9 @@ in the South quite differently from how it predicts living in an SMSA. (The
 
 ## Conclusion
 
-`suest` and the stacking method both test cross-equation hypotheses with robust standard errors. `sureg` does the same under a GLS framework, but it assumes homoscedastic errors across equations; under misspecification it remains consistent but its standard errors are invalid. When the equations share covariates `sureg` and OLS give the same point estimates; with different regressors they can differ. If the cross-equation error covariance is zero, GLS still gives the separate OLS coefficients.
+Classical SUR allows the equations to have different error variances. It assumes a common cross-equation covariance matrix across independent observations. With identical regressors on the same rows and a nonsingular covariance matrix, GLS gives the separate OLS fits. With different regressors the coefficients can change. A diagonal covariance matrix also yields separate fits. Misspecifying the covariance can invalidate the usual standard errors. Consistency still needs valid moments.
 
-The stacking approach is the most portable. It works in any language, extends to IV and fixed-effect models, and requires only that the single-equation estimator works — no special post-estimation infrastructure.
+A stacked fit needs separate parameters and the intended observations in each equation. Shared restrictions, tuning rules or weights can change the result. A test of the difference also needs the cross-equation covariance. For supported estimators, `suest` can combine the scores from separate fits, including fits on overlapping samples or with different regressors.
 
-One pattern runs through every example in this chapter, and it is worth stating
-once on its own. A Chow test is a hypothesis about two coefficients that live in
-two different regressions. Stata's `test` can only reach coefficients inside a
-single stored estimation result, and, more importantly, testing a difference
-requires the covariance between the two estimates, which separate regressions
-never produce. Every construction here — the reshape for two outcomes, the
-`expand` for overlapping samples, the split instruments under IV, the absorbed
-fixed effects — exists to move both coefficients into one estimation so that the
-covariance exists and `test` can use it. `suest` does the
-same thing by a different route, refitting the stored estimates jointly with a
-robust cross-equation covariance matrix.
-
-So the choice among them is practical rather than statistical. Use `suest` when
-the estimator supports it and the samples are the same. Stack when the samples
-overlap, when the covariates differ across equations, or when the estimator is
-one `suest` will not take — which, in practice, means most fixed-effect and IV
-commands.
+Stacking is useful when we need explicit control over how we share parameters, define samples or cluster observations. Check that the stacked specification reproduces the intended separate fits.
 

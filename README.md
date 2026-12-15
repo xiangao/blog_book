@@ -19,6 +19,19 @@ quarto render    # Render the book
 quarto preview   # Preview with live reload
 ```
 
+The published [HTML book](https://xiangao.github.io/blog_book/) and
+[PDF](https://xiangao.github.io/blog_book/Topics-on-econometrics-and-causal-inference.pdf)
+come from the committed `_book/` directory. A full render reuses the checked
+chapter results in `_freeze/`. Re-executing code requires the analysis
+packages and a working Stata installation. See [AGENTS.md](AGENTS.md) for
+cache checks when changing the code.
+
+[frengression-benchmark.csv](frengression-benchmark.csv) contains the
+estimates, reported standard errors and coverage indicators for both
+ten-sample experiments. The chapter computes the tables and plots from
+these rows. Set `refit` to `TRUE` in the chapter and execute it in order
+to repeat the fits.
+
 ## Writing style
 
 Chapters are written in a direct, conversational voice: state the question, show the

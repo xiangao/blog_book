@@ -8,9 +8,7 @@ date: "2017-10-10"
 
 In empirical studies, data sets with a lot of zeros are often hard to model.  There are various models to deal with it:  zero-inflated Poisson model, Negative Binomial (NB) model, hurdle model, etc.  
 
-Here we are following a zero-inflated model's thinking:  model the data with two processes.  One is a Bernoulli process, the other one is a count data process (Poisson or NB).
-
-We'd like to see, in this simulation exercise, how different models perform with changes of sample size and percentage of zeros (we expect the less zero, the better a plain Poisson model would perform).  Therefore we vary sample size $n$ and an indicator of how much percentage of zeros in the data $\theta$.
+We vary the sample size and the intercept $\theta$ of a Bernoulli draw. A larger $\theta$ raises the probability that we keep the count. A retained count can itself be zero.
 
 For the count data process ($y_c$):
 $$ y_c = \lfloor \exp(2 x + u) \rfloor, \qquad u \sim N(0, \sigma^2) $$ {#eq-count-data-1}
@@ -24,7 +22,7 @@ across the models compared below.
 For the Bernoulli process ($y_b$):
 
 $$ z_1 = 4 z + \theta $$ {#eq-count-data-2}
-$$ logit(y_b) = z_1 $$ {#eq-count-data-3}
+$$ \operatorname{logit} P(y_b=1\mid z) = z_1 $$ {#eq-count-data-3}
 $$ p_y = \frac{e^{z_1}}{1+e^{z_1}} $$ {#eq-count-data-4}
 
 where $y_b \sim Bernoulli(p_y)$ is the realized 0/1 draw.  Combining these two processes:
@@ -34,15 +32,15 @@ so $y = y_c$ when $y_b=1$ and $y = 0$ when $y_b=0$.
 
 ### Zero-inflated Poisson models
 
-A zero-inflated Poisson needs specifying both the binary process and the count process correctly.  More often than not, we don't have a model for the binary process.  Many people simply use the same explanatory variables for both processes.  We simulate both situations.  Case 1:  suppose we observe $z$, and case 2: suppose we don't observe $z$.  In the graph below, they are labeled zip1 and zip2.
+We fit one model with $z$ and another with $x$ in the inflation equation. Given $z$, the probability of discarding the count is $1-p_y$. We can also observe zero when we retain a count of zero. In this first experiment we floor a lognormal variable to generate the count. A fitted zero-inflated Poisson model need not recover the discard probability.
 
 ### Poisson model
 
-A plain Poisson model returns a consistent estimator for the coefficients, with or without Poisson-distributed data.  We expect Poisson model's performance improve with sample size.  Note that the standard errors from a Poisson model needs adjustment, which we do not discuss in this post.
+Poisson quasi-maximum likelihood can consistently estimate a correctly specified exponential conditional mean under identification and regularity conditions. We use sandwich standard errors when the variance differs from the mean.
 
 ### NB model
 
-NB model is used widely to handle "overdispersion" problem.  That is, the variance far exceeds the mean, therefore the Poisson model is considered inappropriate.  NB model addresses that by allowing an extra parameter.  However, many people also use it to model "extra zero" situation, we'll see in our simulation it may not be better than a plain Poisson model. 
+The negative binomial model allows overdispersion. The variance alone does not identify the source of the zeros.
 
 ### Log-linear model
 
@@ -50,7 +48,7 @@ What about an OLS model with $log(y+1)$?
 
 ### Hurdle model
 
-A hurdle model models the zero's and other values separately; that is, the zero's are from a binomial process only, the other positive values are from a truncated count data process.  We assume here, in the simulation, we don't observe $z$.  Therefore, $x$ is determining both binary and count processes.  In the graph below, it's labeled hurdle.
+We model the probability of a positive observation and fit a zero-truncated distribution to the positive counts. Here we include $x$ in both equations.
 
 
 ```{r}
@@ -80,12 +78,12 @@ gen.sim <- function(df) {
   m5 <- glm.nb(y ~ x)
   m6 <- hurdle(y ~ x)
 
-  c(zip1       = coef(m1, "count")["x"] - 2,
-    poisson     = coef(m2)["x"] - 2,
-    log.linear  = coef(m3)["x"] - 2,
-    zip2        = coef(m4, "count")["x"] - 2,
-    nb          = coef(m5)["x"] - 2,
-    hurdle      = coef(m6, "count")["x"] - 2)
+  c(zip1 = unname(coef(m1, "count")["x"]),
+    poisson = unname(coef(m2)["x"]),
+    log.linear = unname(coef(m3)["x"]),
+    zip2 = unname(coef(m4, "count")["x"]),
+    nb = unname(coef(m5)["x"]),
+    hurdle = unname(coef(m6, "count")["x"]))
 }
 
 data.grid <- expand.grid(
@@ -107,35 +105,17 @@ write.csv(forshiny, "results.csv", row.names = FALSE)
 ```
 
         
-Count data models can be used even if data is not "counts"; for example, some non-negative non-integer numbers.  In fact, Poisson model is consistent even if data is not Poisson-distributed, if the model specification is correct on modeling the log of expected counts.  We simulate both scenarios:  Case 1, data is generated from a Poisson process.  Case 2, data is a floored lognormal -- $\lfloor \exp(2x+u) \rfloor$ with $u$ normal -- so it is non-negative and integer-valued without being a count from any count distribution, and we use count data models on it anyway.  (Earlier versions of this text called case 2 "Normal"; the variable being modelled is not normal, only the $u$ inside the exponential is.)  The above code is for case 2.
+The disabled code stores slopes for 100 replications at each combination of six sample sizes (100, 200, 500, 1100, 3000 and 8200) and five values of $\theta$. Keep the six workers and the same task allocation to reproduce its random streams. We have no current ranking from this grid.
 
-We simulate 100 times with $\theta$ ranging from -4 to 4, lower number means higher percentage of zeros; number of observations from $e^4$ to $e^9$ (roughly from 50 to 8000).
+With independent standard normals $x,u,z$, write $V=2x+u$ and $p=E[\Lambda(4z+\theta)]$. Half the latent counts are zero, so $P(y=0)=1-p/2$. For a Poisson fit with an intercept and standard normal $x$, the population slope solves
 
-We use six socket workers with reproducible random streams. Keep the worker count and the static task allocation in `parApply` fixed to reproduce the draws.
+$$ b=\frac{E[xy]}{E[y]}=\frac{2E[V\lfloor e^V\rfloor]}{5E[\lfloor e^V\rfloor]}\simeq 2.05509. $$
 
-For raw code, please visit [case1: poisson](https://github.com/xiangao/poisson) and [case2: normal](https://github.com/xiangao/poisson2). The code above updates the original `snowfall`-based version to use base R `parallel`.
-
-**Status of these simulation findings.** The grid above is retained for its code
-rather than as current evidence, and the ranking it once carried should not be
-read as verified. Two things undercut it. The metric for the log-linear row was
-wrong in the original run -- see the note below -- and the case-2 data-generating
-process is a floored lognormal whose log-linear index is not exactly $2x$, so
-subtracting 2 from each model's slope does not compare like with like. The chunk
-is marked `eval: false`, so nothing here regenerates it.
-
-What the run suggested, and what remains plausible on grounds independent of it:
-plain Poisson QMLE holds up well in large samples even with unmodelled excess
-zeros *when the conditional mean is correctly specified*; zero-inflated Poisson
-does better when the zero process is known; and log-linear regression on
-$\log(y+1)$ targets a different quantity altogether. For evidence rather than
-recollection, the worked example in the next section is the part of this chapter
-that actually runs.
-
-(Note: the `log.linear` bias line above previously read `exp(coef(m3)["x"]) - 2` instead of `coef(m3)["x"] - 2`, which — since the log-linear coefficient is already on the log scale — manufactured a spurious ≈5.4 apparent bias regardless of the model's actual performance. That has been corrected here to match the other rows. Log-linear regression on `log(y+1)` is still expected to be biased relative to Poisson-family models in a zero-inflated count setting, for real reasons (the log transform's nonlinearity near zero, and the fact that $E[\log(y+1)] \neq \log(E[y]+1)$), but the *magnitude* of "consistently the worst" above reflects the original (buggy) run and has not been re-verified against a corrected simulation.)
+The first equality follows from the two population scores and the normal moment generating function. The second uses $E[x\mid V]=2V/5$ and independence of the Bernoulli draw. We evaluate the ratio by summing normal tail probabilities and first moments above $\log k$ for positive integers $k$. Comparing every slope to 2 would mix estimation error with differences in targets.
 
 ## Quick worked example
 
-All five models on a single small dataset (n = 1000, ~40% zeros).
+We fit six specifications to 1,000 observations.
 
 The DGP is a zero-inflated Poisson built in two independent pieces. We draw
 $x \sim N(0,1)$ and $z \sim N(0,1)$, independent of each other. The count part
@@ -159,7 +139,7 @@ x  <- rnorm(n)
 z  <- rnorm(n)                          # zero-inflation driver
 mu <- exp(1.5 + 0.8 * x)               # count mean
 y_c <- rpois(n, lambda = mu)
-y_b <- rbinom(n, 1, plogis(1 + 2 * z)) # 1 = non-zero
+y_b <- rbinom(n, 1, plogis(1 + 2 * z)) # 1 keeps the draw, including a possible zero
 y   <- y_c * y_b                        # zero-inflated count
 
 cat("Zero fraction:", round(mean(y == 0), 2), "\n")
@@ -174,7 +154,7 @@ m_nb <- glm.nb(y ~ x)
 # 3. Zero-inflated Poisson (ZIP) — correct zero model
 m_zip <- zeroinfl(y ~ x | z)
 
-# 4. ZIP — wrong zero model (only x)
+# 4. ZIP conditional on x alone
 m_zip2 <- zeroinfl(y ~ x | x)
 
 # 5. Hurdle
@@ -188,53 +168,31 @@ coefs <- c(
   Poisson    = coef(m_pois)["x"],
   NB         = coef(m_nb)["x"],
   `ZIP (correct z)` = coef(m_zip, "count")["x"],
-  `ZIP (wrong)` = coef(m_zip2, "count")["x"],
+  `ZIP (x only)` = coef(m_zip2, "count")["x"],
   Hurdle     = coef(m_hurdle, "count")["x"],
   `Log-linear log(y+1)` = coef(m_loglin)["x"]
 )
 
+names(coefs) <- sub("\\.x$", "", names(coefs))
 knitr::kable(
-  data.frame(Model = names(coefs), `x coefficient` = round(coefs, 3),
-             Target = c(rep("Log count-mean slope", 5), "Slope of E[log(Y + 1) | x]"),
-             `Estimate minus 0.8` = c(round(coefs[1:5] - 0.8, 3), NA_real_),
-             check.names = FALSE),
-  caption = "Realized slopes. The 0.8 benchmark applies to the count slopes in this design."
+  data.frame(Model = names(coefs), `x coefficient` = round(unname(coefs), 3),
+             Target = c(rep("Log observed mean", 2), rep("Log latent count mean", 2),
+                        "Log intensity before truncation", "Linear projection of log(1 + Y)"),
+             `Estimate minus 0.8` = c(round(unname(coefs[1:5]) - 0.8, 3), NA_real_),
+             check.names = FALSE), row.names = FALSE,
+  caption = "The five count slopes share the benchmark 0.8 in this design."
 )
 ```
 
-The sample comes out 39% zeros with a non-zero mean of 6.79. The estimated
-slopes are 0.850 for Poisson, 0.824 for negative binomial, 0.803 for ZIP with
-the correct zero model, 0.802 for ZIP with the wrong one, 0.803 for the hurdle
-model, and 0.458 for log-linear OLS.
+Of 389 zeros, 350 arose because we discarded the count and 39 were retained zeros. The mean among positive outcomes is 6.79. Write $\mu=\exp(1.5+0.8x)$ and $p=E[\Lambda(1+2z)]\simeq0.64773$. Independence gives
 
-The first five models recover the true `x` slope of 0.8 reasonably well; the
-log-linear row is included to make the earlier claim checkable, and needs reading
-with care --- see the note after the table. This is
-the key point of *this* DGP: the zero-inflation process depends on `z`, which
-is generated **independently of `x`**, so omitting the zero model distorts the
-zero mass and the intercept, not the slope on `x`. The hurdle model and even
-the ZIP with a *misspecified* (x-only) zero model still recover the slope
-closely; the plain Poisson exceeds the benchmark *in this particular
-sample* (n = 1000), but that is finite-sample noise, not a systematic property
-of the model. Since the zero-inflation driver `z` is independent of `x`, the
-conditional mean here is correctly specified for Poisson QMLE — increasing `n`
-from 1,000 to 1,000,000 shrinks the observed Poisson `x`-coefficient error from about
-+0.04 to effectively 0, confirming consistency. The unmodeled excess zeros
-create overdispersion, but overdispersion under a correctly-specified
-conditional mean affects only the standard errors (which should be corrected
-with a robust/sandwich estimator), not the consistency of the slope.
+$$ E[y\mid x]=p\mu,\qquad \operatorname{Var}(y\mid x)=p\mu+p(1-p)\mu^2. $$
 
-About the log-linear row: its coefficient is **not** estimating the same thing as
-the others, which is the real reason to avoid it rather than any particular bias
-number. The count models target $\log E[y \mid x]$, whereas OLS on $\log(y+1)$
-targets $E[\log(y+1) \mid x]$, and $E[\log(y+1)] \neq \log(E[y]+1)$ by Jensen's
-inequality. The $+1$ offset makes the discrepancy worst exactly where the mass of
-zeros is. So comparing its coefficient to 0.8 is an apples-to-oranges comparison,
-and the honest statement is that log-linear answers a different question --- not
-that it answers this one badly by some measured amount. A misspecified zero process biases the count *slope* only when
-the zero process is correlated with the count covariates — which is not the case
-here. (Change `z` to depend on `x` and the omitted-zero-process slope bias
-appears.)
+The observed log mean has intercept $1.5+\log p\simeq1.06571$ and slope 0.8. The Poisson estimate is 0.850. Its model standard error is 0.015 and its HC0 standard error is 0.037. One draw cannot measure bias.
+
+Here the count is Poisson and $z$ is independent of $x$. After integrating over $z$, the ZIP inflation probability given $x$ is $1-E[p_y]=1-p\simeq0.35227$, where $p_y=\Lambda(1+2z)$ in this example. The second ZIP can represent this with a zero slope on $x$ in its inflation equation. If retention varies with $x$, its log probability enters the log observed mean. Zero correlation between $x$ and $z$ would be insufficient. For example, let $x$ be binary. Set $z=0$ at $x=0$ and draw $z=\pm1$ with equal probabilities at $x=1$. Then $E[z\mid x]=0$. With retention $\Lambda((1+z)\log 2)$, the two retention probabilities are $2/3$ and $13/20$. The observed log-mean slope changes by $\log(39/40)$.
+
+The hurdle count equation estimates the intensity before truncation. Among positives the mean is $\mu/(1-e^{-\mu})$. OLS estimates the linear projection of $\log(1+y)$ on an intercept and $x$. In this design its slope is $E[x\log(1+y)]\simeq 0.429$. We obtain this value by summing over the Poisson counts and integrating over $x$ with independent retention. The sample estimate is 0.458.
 
 ## Mixed count models with glmmTMB
 
@@ -257,9 +215,9 @@ m_glmmtmb <- glmmTMB(
 
 summary(m_glmmtmb)
 
-# Conditional vs marginal predictions
-predict(m_glmmtmb, type = "conditional")  # excluding zero-inflation
-predict(m_glmmtmb, type = "response")     # including zero-inflation
+# Both predictions use fitted random effects. Neither integrates over their distribution.
+predict(m_glmmtmb, type = "conditional")  # count component
+predict(m_glmmtmb, type = "response")     # count mean times retention probability
 ```
 
 `glmmTMB` supports: Poisson, NB1, NB2, zero-inflated variants of all of the
@@ -270,6 +228,4 @@ the structural zeros.
 
 ## Summary
 
-Count data with many zeros invite several models: Poisson, negative binomial, zero-inflated, hurdle and log-linear OLS on $\log(y+1)$. Poisson is a quasi-MLE and is consistent for the slope whenever the conditional mean is correctly specified. That holds even with excess zeros and overdispersion, which affect only the standard errors, so robust standard errors are needed. Zero-inflated and hurdle models help when the zero process is known. Log-linear OLS targets a different quantity altogether, by Jensen's inequality.
-
-In the worked example the zero process depends on a variable unrelated to $x$. Every count model recovers the true slope of 0.8 closely: Poisson 0.850, negative binomial 0.824, and the zero-inflated and hurdle models about 0.80, even with a misspecified zero model. Log-linear OLS gives 0.458, an answer to a different question. `glmmTMB` fits all of these with random effects for clustered counts.
+We choose the model by the quantity we want to estimate. Independent retention preserves the log-mean slope in the Poisson example. Flooring the lognormal count in the first experiment changes that slope even with independent retention.

@@ -298,7 +298,7 @@ window.Quarto = {
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./ols-ate.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">12</span>&nbsp; <span class="chapter-title">When is OLS coefficient the ATE</span></span></a>
+ <span class="menu-text"><span class="chapter-number">12</span>&nbsp; <span class="chapter-title">When is the OLS coefficient the ATE?</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
@@ -632,20 +632,21 @@ window.Quarto = {
 </header><p>This chapter follows R’s <code>WeightIt</code> package <span class="citation" data-cites="greifer-weightit">(<a href="references.html#ref-greifer-weightit" role="doc-biblioref">Greifer, n.d.</a>)</span>. The assumptions — SUTVA, ignorability, and overlap — are the same as in the <a href="./matching-part1.html">matching chapter</a>.</p>
 <section id="weighting-methods" class="level2" data-number="14.1"><h2 data-number="14.1" class="anchored" data-anchor-id="weighting-methods">
 <span class="header-section-number">14.1</span> Weighting methods</h2>
-<p>Weighting creates a pseudo-population in which <span class="math inline">\(X\)</span> is balanced across treatment and control. The most common approach is inverse probability of treatment weighting (IPTW), which uses the propensity score. Several alternatives are gaining traction.</p>
+<p>Weighting aims to represent a common covariate distribution in both arms. How closely we achieve that goal depends on the sample, overlap and the weighting method.</p>
 <section id="inverse-probability-of-treatment-weighting-iptw" class="level3" data-number="14.1.1"><h3 data-number="14.1.1" class="anchored" data-anchor-id="inverse-probability-of-treatment-weighting-iptw">
 <span class="header-section-number">14.1.1</span> Inverse probability of treatment weighting (IPTW)</h3>
-<p>IPTW is the most common weighting method. It uses the inverse of the propensity score as weights. For the <strong>ATE</strong>, weight each treated unit by <span class="math inline">\(1/p\)</span> and each control unit by <span class="math inline">\(1/(1-p)\)</span>, where <span class="math inline">\(p\)</span> is the propensity score. For the <strong>ATT</strong> — which is what the examples below request via <code>estimand = "ATT"</code> — the treated units all get weight <span class="math inline">\(1\)</span> and the controls get <span class="math inline">\(p/(1-p)\)</span>; you can see this in the weight summaries, where the treated range is exactly <span class="math inline">\(1\)</span> to <span class="math inline">\(1\)</span>. Either way the point is the same: create a pseudo population in which the distribution of <span class="math inline">\(X\)</span> is balanced between the groups.</p>
+<p>For the ATE, use <span class="math inline">\(1/p\)</span> on treated rows and <span class="math inline">\(1/(1-p)\)</span> on control rows. For the ATT, use one on treated rows and <span class="math inline">\(p/(1-p)\)</span> on control rows, up to normalization. With the true propensity and adequate overlap these weights target the overall or treated covariate distribution, respectively. The first two examples below target the ATT. The energy example targets the ATE.</p>
 </section><section id="covariate-balancing-propensity-score-cbps" class="level3" data-number="14.1.2"><h3 data-number="14.1.2" class="anchored" data-anchor-id="covariate-balancing-propensity-score-cbps">
 <span class="header-section-number">14.1.2</span> Covariate balancing propensity score (CBPS)</h3>
 <p>The same idea, but with a different way to estimate the propensity score. CBPS <span class="citation" data-cites="imai-ratkovic-2014">(<a href="references.html#ref-imai-ratkovic-2014" role="doc-biblioref">Imai and Ratkovic 2014</a>)</span> is a form of logistic regression where balance constraints are incorporated into a generalized method of moments estimation of the model coefficients.</p>
 </section><section id="entropy-balancing" class="level3" data-number="14.1.3"><h3 data-number="14.1.3" class="anchored" data-anchor-id="entropy-balancing">
 <span class="header-section-number">14.1.3</span> Entropy balancing</h3>
-<p>Entropy balancing involves the specification of an optimization problem, the solution to which is then used to compute the weights. The constraints of the primal optimization problem correspond to covariate balance on the means (for binary and multi-category treatments) or treatment-covariate covariances (for continuous treatments), positivity of the weights, and that the weights sum to a certain value. Entropy balancing is doubly robust (for the ATT) in the sense that it is consistent either when the true propensity score model is a logistic regression of the treatment on the covariates or when the true outcome model for the control units is a linear regression of the outcome on the covariates, and it attains a semi-parametric efficiency bound when both are true. Entropy balancing will always yield exact mean balance on the included terms (not necessarily on the distribution of the covariates).</p>
+<p>For a binary treatment and the ATT, we choose control weights that minimize relative entropy subject to the treated totals of the specified balance functions, including a constant. These constraints must be feasible. For example, strictly positive weights cannot balance a binary feature observed among controls but absent among treated units. With several treatment groups we can balance each group against a common target. For a continuous treatment we can impose zero weighted covariances with selected functions of the covariates.</p>
+<p>Under the causal assumptions above, entropy balancing for the ATT is doubly robust under regularity conditions. Consider iid observations with finitely many covariate strata, positive probability in both arms of each stratum, integrable outcomes and an exact solution. Consistency follows if either the true log odds of treatment or the untreated conditional mean belongs to the linear span of the balance functions. When both conditions hold and second moments are finite, the estimator attains the influence-function variance bound in the unrestricted finite observed-data model. Exact balance of the selected means still allows other features of the distributions to differ.</p>
 </section><section id="energy-balancing" class="level3" data-number="14.1.4"><h3 data-number="14.1.4" class="anchored" data-anchor-id="energy-balancing">
 <span class="header-section-number">14.1.4</span> Energy balancing</h3>
 <p>Energy balancing is a method of estimating weights using optimization without a propensity score.</p>
-<p>The primary benefit of energy balancing is that all features of the covariate distribution are balanced, not just means, as with other optimization-based methods like entropy balancing.</p>
+<p>Energy balancing minimizes a discrepancy between empirical distributions. Exact agreement on every function of the covariates is generally impossible. If one arm has a covariate value absent in the other, the indicator of that value cannot have the same weighted mean under positive weights.</p>
 </section><section id="superlearner" class="level3" data-number="14.1.5"><h3 data-number="14.1.5" class="anchored" data-anchor-id="superlearner">
 <span class="header-section-number">14.1.5</span> SuperLearner</h3>
 <p>SuperLearner works by fitting several machine learning models to the treatment and covariates and then taking a weighted combination of the generated predicted values to use as the propensity scores, which are then used to construct weights.</p>
@@ -700,7 +701,7 @@ Unweighted  429.       185
 Weighted     99.82     185</code></pre>
 </div>
 </div>
-<p>The treated weights are all exactly 1, as the ATT requires, and the control weights run from 0.009 to 3.743. The cost is in the effective sample size: 429 controls carry the information of 99.8 equally weighted ones, a loss of more than three quarters.</p>
+<p>The treated weights are one and the control weights range from 0.009 to 3.743. The control effective sample size, <span class="math inline">\((\sum w_i)^2/\sum w_i^2\)</span>, falls from 429 to 99.8. This describes concentration of weights. The precision of a treatment contrast also depends on the outcomes and the estimator.</p>
 <div class="cell">
 <details open="" class="code-fold"><summary>Code</summary><div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb5"><pre class="downlit sourceCode r code-with-copy"><code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html">library</a></span><span class="op">(</span><span class="va"><a href="https://ngreifer.github.io/cobalt/">cobalt</a></span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://ngreifer.github.io/cobalt/reference/bal.tab.html">bal.tab</a></span><span class="op">(</span><span class="va">w.out1</span>, stats <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html">c</a></span><span class="op">(</span><span class="st">"m"</span>, <span class="st">"v"</span><span class="op">)</span>, thresholds <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html">c</a></span><span class="op">(</span>m <span class="op">=</span> <span class="fl">.05</span><span class="op">)</span><span class="op">)</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
@@ -733,7 +734,7 @@ Unadjusted  429.       185
 Adjusted     99.82     185</code></pre>
 </div>
 </div>
-<p>Eight of the nine covariates now pass the strict 0.05 threshold, against none before weighting (the tenth row, <code>prop.score</code>, is the distance measure itself). <code>age</code> is the exception at 0.1188. Note also the variance ratios, which IPTW does not target: <code>age</code> sits at 0.458 and <code>re74</code> at 1.321, so the <em>means</em> are balanced while the <em>spreads</em> are not.</p>
+<p>Eight of the nine covariate contrasts pass the 0.05 threshold. The score itself is a separate diagnostic. The age difference is 0.1188. The variance ratios are 0.458 for age and 1.321 for <code>re74</code>.</p>
 </section><section id="entropy-balancing-1" class="level3" data-number="14.2.2"><h3 data-number="14.2.2" class="anchored" data-anchor-id="entropy-balancing-1">
 <span class="header-section-number">14.2.2</span> Entropy balancing</h3>
 <div class="cell">
@@ -797,8 +798,8 @@ Unadjusted  429.       185
 Adjusted     98.46     185</code></pre>
 </div>
 </div>
-<p>Every mean difference is now zero to three decimals — that is the constraint entropy balancing imposes directly, rather than hoping a propensity model delivers it — and all nine covariates pass. The effective sample size is 98.46, essentially the same as IPTW’s 99.82, so the exact balance came at no extra cost in precision here. The variance ratios are unchanged in character (<code>age</code> 0.410, <code>re74</code> 1.327): entropy balancing constrains means, not distributions.</p>
-<p>Suppose we are satisfied with the balance, we can use the weights to estimate the treatment effect. We can use the “marginaleffects” package to do that.</p>
+<p>All nine differences round to zero at three decimals. The effective control sample sizes are 98.46 for entropy balancing and 99.82 for IPTW. Their similarity alone does not determine precision. The variance ratios are 0.410 for age and 1.327 for <code>re74</code>.</p>
+<p>We fit separate weighted linear regressions in the two arms and average the predicted contrasts over trainees. Since the balanced features include every regressor in each arm, the estimate agrees with the difference of weighted means up to numerical error.</p>
 <div class="cell">
 <details open="" class="code-fold"><summary>Code</summary><div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb11"><pre class="downlit sourceCode r code-with-copy"><code class="sourceCode R"><span><span class="co"># Fit outcome model</span></span>
 <span><span class="va">fit</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://ngreifer.github.io/WeightIt/reference/glm_weightit.html">lm_weightit</a></span><span class="op">(</span><span class="va">re78</span> <span class="op">~</span> <span class="va">treat</span> <span class="op">*</span> <span class="op">(</span><span class="va">age</span> <span class="op">+</span> <span class="va">educ</span> <span class="op">+</span> <span class="va">race</span> <span class="op">+</span> <span class="va">married</span> <span class="op">+</span></span>
@@ -818,7 +819,7 @@ Type: probs
 Comparison: 1 - 0</code></pre>
 </div>
 </div>
-<p>The entropy-balanced ATT is $1,273 with a standard error of $770, <span class="math inline">\(p = 0.098\)</span>, and a 95% interval of <span class="math inline">\([-236, 2783]\)</span> that includes zero.</p>
+<p>The entropy-balanced ATT is $1,273 with a standard error of $770, <span class="math inline">\(p = 0.098\)</span>, and a 95% interval of <span class="math inline">\([-236, 2783]\)</span> that includes zero. The reported standard error holds the averaging rows fixed. Including variation in the empirical distribution of trainees gives an iid influence-function standard error of $790 for the population ATT.</p>
 </section><section id="energy-balancing-1" class="level3" data-number="14.2.3"><h3 data-number="14.2.3" class="anchored" data-anchor-id="energy-balancing-1">
 <span class="header-section-number">14.2.3</span> Energy balancing</h3>
 <div class="cell">
@@ -876,17 +877,18 @@ Type: probs
 Comparison: 1 - 0</code></pre>
 </div>
 </div>
-<p>Two things are worth noticing in that output rather than passing over it. First, the estimand changed: <code>w.out3</code> requests the <strong>ATE</strong>, while the entropy-balancing fit above targeted the <strong>ATT</strong>, so the two numbers (<span class="math inline">\(-73\)</span> against <span class="math inline">\(1273\)</span>) are not competing estimates of the same quantity. Second, look at the weight summary. Entropy balancing gives every treated unit a weight of exactly <span class="math inline">\(1\)</span>, as the ATT requires. Energy balancing spreads the treated weights from <span class="math inline">\(0\)</span> to <span class="math inline">\(14.0\)</span> — one treated unit is effectively discarded and another counts as fourteen — and the resulting standard error (<span class="math inline">\(1085\)</span>) is much larger than entropy balancing’s (<span class="math inline">\(770\)</span>). Balancing the whole covariate <em>distribution</em> rather than just its means is a genuine advantage, but it makes the weights more variable, and that shows up directly in the precision of the estimate.</p>
+<p>The energy fit estimates an ATE of <span class="math inline">\(-73\)</span>, while the entropy fit estimates an ATT of $1,273. The minimum printed as zero reflects rounding. With <code>WeightIt</code> 2.0.0, 29 treated observations and 32 controls have weights near the positive lower bound of <span class="math inline">\(10^{-8}\)</span>. The largest weights are 14.041 for trainees and 11.065 for controls. Effective sample sizes are 43.04 and 165.42. The reported energy standard error of $1,085 uses HC0 with the fitted weights held fixed. This comparison changes the weighting method, target and variance calculation.</p>
+<p>For a comparison at fixed target, changing only <code>estimand</code> to <code>"ATT"</code> in the energy fit and averaging the predicted contrasts over treated rows gives $582 with a standard error of $933. The estimated ATT from entropy balancing is $1,273 with a standard error of $770. Both intervals include zero.</p>
 </section></section><section id="comparing-matching-and-weighting" class="level2" data-number="14.3"><h2 data-number="14.3" class="anchored" data-anchor-id="comparing-matching-and-weighting">
 <span class="header-section-number">14.3</span> Comparing matching and weighting</h2>
-<p>Matching and weighting are popular in different fields. We used to say matching involves discarding data therefore changing the estimand, but now with full matching and other methods, matching can be done without losing data. We used to believe weighting can be unstable, as weights can be highly variable, but with CBPS, entropy balancing and energy balancing, weighting can perform much better.</p>
-<p>So, in practice, we can try different methods, either matching or weighting, and see which one gives us better balance. Then use “marginaleffects” to get the treatment effect.</p>
-<p>It is worth putting numbers on that, because on this data the choice changes the conclusion. Full matching in the <a href="./matching-part1.html">previous chapter</a> gave an ATT of $1,977 with a standard error of $704 and <span class="math inline">\(p = 0.005\)</span>. Entropy balancing above gives $1,273 with $770 and <span class="math inline">\(p = 0.098\)</span>. The estimates differ by $704. Their marginal intervals do not test that difference. Both estimates use the same people, so its sampling variance includes their covariance.</p>
-<p>Note which way that cuts. Entropy balancing achieves <em>exact</em> mean balance, while full matching leaves <code>educ</code> at <span class="math inline">\(-0.096\)</span>; the better-balanced method gives the smaller and less significant estimate. Better balance on means is not the same thing as a more credible answer, and reporting whichever method happened to cross the significance line would be the wrong response to this. The honest summary reports both and says the data do not settle it.</p>
+<p>We can keep every observation with either full matching or weighting. The target depends on how we weight the groups. We check support, remaining covariate differences and the concentration of the weights.</p>
+<p>We choose the design using covariates and treatment status before comparing outcomes.</p>
+<p>Full matching in the <a href="./matching-part1.html">previous chapter</a> gives an ATT of $1,976.65 with a standard error of $704.32. Entropy balancing gives $1,273.26 with a standard error of $770.15. The estimates differ by $703.39. Because both use the same people, the variance of their difference includes their covariance. Comparing the two marginal intervals does not test the difference.</p>
+<p>Entropy balancing reproduces the selected means to numerical precision. Full matching leaves a standardized education gap of <span class="math inline">\(-0.096\)</span>. Neither the smaller mean gaps nor a smaller p-value establishes which estimate is closer to the causal effect. We report both.</p>
 </section><section id="summary" class="level2" data-number="14.4"><h2 data-number="14.4" class="anchored" data-anchor-id="summary">
 <span class="header-section-number">14.4</span> Summary</h2>
-<p>Weighting builds a pseudo-population in which the covariates are balanced across treatment and control. IPTW weights by the inverse propensity score. CBPS estimates the score with balance constraints. Entropy balancing solves directly for weights that match covariate means exactly, and energy balancing matches the whole covariate distribution. SuperLearner estimates the score by an ensemble. The checks are balance and effective sample size.</p>
-<p>In the Lalonde data, IPTW balances nine of ten means but leaves the variance ratios off, and 429 controls carry the information of about 100. Entropy balancing matches every mean exactly with about the same effective sample size, and gives an ATT of $1,273 (770). Energy balancing targets the ATE, with highly variable weights and a much larger standard error. Full matching gave $1,977 (704). The estimated ATT difference is $704. A standard error for that difference requires their covariance because both fits use the same people. The estimates differ in magnitude, and only one interval excludes zero, so we report both and say the data do not settle it.</p>
+<p>We choose the target population, then compare covariate balance, weight concentration and uncertainty for that target. Entropy balancing constrains selected moments. Energy balancing targets a distributional discrepancy.</p>
+<p>In the LaLonde data, IPTW passes the threshold on eight of nine covariate contrasts. Entropy balancing matches all nine means to numerical precision. Its estimated ATT is $1,273 (770), compared with $1,977 (704) after full matching. We would need their covariance to test the difference.</p>
 <hr>
 <!-- see-also-footer --><p><em>Systematic treatment: <a href="https://xiangao.github.io/causal_econometrics_guide/matching.html">R</a> · <a href="https://xiangao.github.io/causal_econometrics_julia/matching.html">Julia</a>.</em></p>
 
@@ -1372,11 +1374,11 @@ Imai, Kosuke, and Marc Ratkovic. 2014. <span>“Covariate Balancing Propensity S
 <span id="cb17-8"><a href="#cb17-8" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb17-9"><a href="#cb17-9" aria-hidden="true" tabindex="-1"></a><span class="fu">## Weighting methods</span></span>
 <span id="cb17-10"><a href="#cb17-10" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb17-11"><a href="#cb17-11" aria-hidden="true" tabindex="-1"></a>Weighting creates a pseudo-population in which $X$ is balanced across treatment and control. The most common approach is inverse probability of treatment weighting (IPTW), which uses the propensity score. Several alternatives are gaining traction.</span>
+<span id="cb17-11"><a href="#cb17-11" aria-hidden="true" tabindex="-1"></a>Weighting aims to represent a common covariate distribution in both arms. How closely we achieve that goal depends on the sample, overlap and the weighting method.</span>
 <span id="cb17-12"><a href="#cb17-12" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb17-13"><a href="#cb17-13" aria-hidden="true" tabindex="-1"></a><span class="fu">### Inverse probability of treatment weighting (IPTW)</span></span>
 <span id="cb17-14"><a href="#cb17-14" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb17-15"><a href="#cb17-15" aria-hidden="true" tabindex="-1"></a>IPTW is the most common weighting method.  It uses the inverse of the propensity score as weights.  For the **ATE**, weight each treated unit by $1/p$ and each control unit by $1/(1-p)$, where $p$ is the propensity score.  For the **ATT** --- which is what the examples below request via <span class="in">`estimand = "ATT"`</span> --- the treated units all get weight $1$ and the controls get $p/(1-p)$; you can see this in the weight summaries, where the treated range is exactly $1$ to $1$.  Either way the point is the same: create a pseudo population in which the distribution of $X$ is balanced between the groups.</span>
+<span id="cb17-15"><a href="#cb17-15" aria-hidden="true" tabindex="-1"></a>For the ATE, use $1/p$ on treated rows and $1/(1-p)$ on control rows. For the ATT, use one on treated rows and $p/(1-p)$ on control rows, up to normalization. With the true propensity and adequate overlap these weights target the overall or treated covariate distribution, respectively. The first two examples below target the ATT. The energy example targets the ATE.</span>
 <span id="cb17-16"><a href="#cb17-16" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb17-17"><a href="#cb17-17" aria-hidden="true" tabindex="-1"></a><span class="fu">### Covariate balancing propensity score (CBPS)</span></span>
 <span id="cb17-18"><a href="#cb17-18" aria-hidden="true" tabindex="-1"></a></span>
@@ -1384,152 +1386,127 @@ Imai, Kosuke, and Marc Ratkovic. 2014. <span>“Covariate Balancing Propensity S
 <span id="cb17-20"><a href="#cb17-20" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb17-21"><a href="#cb17-21" aria-hidden="true" tabindex="-1"></a><span class="fu">### Entropy balancing</span></span>
 <span id="cb17-22"><a href="#cb17-22" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb17-23"><a href="#cb17-23" aria-hidden="true" tabindex="-1"></a>Entropy balancing involves the specification of an optimization problem, the solution to which is then used to compute the weights. The constraints of the primal optimization problem correspond to covariate balance on the means (for binary and multi-category treatments) or treatment-covariate covariances (for continuous treatments), positivity of the weights, and that the weights sum to a certain value.  Entropy balancing is doubly robust (for the ATT) in the sense that it is consistent either when the true propensity score model is a logistic regression of the treatment on the covariates or when the true outcome model for the control units is a linear regression of the outcome on the covariates, and it attains a semi-parametric efficiency bound when both are true. Entropy balancing will always yield exact mean balance on the included terms (not necessarily on the distribution of the covariates).</span>
+<span id="cb17-23"><a href="#cb17-23" aria-hidden="true" tabindex="-1"></a>For a binary treatment and the ATT, we choose control weights that minimize relative entropy subject to the treated totals of the specified balance functions, including a constant. These constraints must be feasible. For example, strictly positive weights cannot balance a binary feature observed among controls but absent among treated units. With several treatment groups we can balance each group against a common target. For a continuous treatment we can impose zero weighted covariances with selected functions of the covariates.</span>
 <span id="cb17-24"><a href="#cb17-24" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb17-25"><a href="#cb17-25" aria-hidden="true" tabindex="-1"></a><span class="fu">### Energy balancing</span></span>
+<span id="cb17-25"><a href="#cb17-25" aria-hidden="true" tabindex="-1"></a>Under the causal assumptions above, entropy balancing for the ATT is doubly robust under regularity conditions. Consider iid observations with finitely many covariate strata, positive probability in both arms of each stratum, integrable outcomes and an exact solution. Consistency follows if either the true log odds of treatment or the untreated conditional mean belongs to the linear span of the balance functions. When both conditions hold and second moments are finite, the estimator attains the influence-function variance bound in the unrestricted finite observed-data model. Exact balance of the selected means still allows other features of the distributions to differ.</span>
 <span id="cb17-26"><a href="#cb17-26" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb17-27"><a href="#cb17-27" aria-hidden="true" tabindex="-1"></a>Energy balancing is a method of estimating weights using optimization without a propensity score.</span>
+<span id="cb17-27"><a href="#cb17-27" aria-hidden="true" tabindex="-1"></a><span class="fu">### Energy balancing</span></span>
 <span id="cb17-28"><a href="#cb17-28" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb17-29"><a href="#cb17-29" aria-hidden="true" tabindex="-1"></a>The primary benefit of energy balancing is that all features of the covariate distribution are balanced, not just means, as with other optimization-based methods like entropy balancing.</span>
+<span id="cb17-29"><a href="#cb17-29" aria-hidden="true" tabindex="-1"></a>Energy balancing is a method of estimating weights using optimization without a propensity score.</span>
 <span id="cb17-30"><a href="#cb17-30" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb17-31"><a href="#cb17-31" aria-hidden="true" tabindex="-1"></a><span class="fu">### SuperLearner</span></span>
+<span id="cb17-31"><a href="#cb17-31" aria-hidden="true" tabindex="-1"></a>Energy balancing minimizes a discrepancy between empirical distributions. Exact agreement on every function of the covariates is generally impossible. If one arm has a covariate value absent in the other, the indicator of that value cannot have the same weighted mean under positive weights.</span>
 <span id="cb17-32"><a href="#cb17-32" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb17-33"><a href="#cb17-33" aria-hidden="true" tabindex="-1"></a>SuperLearner works by fitting several machine learning models to the treatment and covariates and then taking a weighted combination of the generated predicted values to use as the propensity scores, which are then used to construct weights.</span>
+<span id="cb17-33"><a href="#cb17-33" aria-hidden="true" tabindex="-1"></a><span class="fu">### SuperLearner</span></span>
 <span id="cb17-34"><a href="#cb17-34" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb17-35"><a href="#cb17-35" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb17-36"><a href="#cb17-36" aria-hidden="true" tabindex="-1"></a><span class="fu">## Example</span></span>
+<span id="cb17-35"><a href="#cb17-35" aria-hidden="true" tabindex="-1"></a>SuperLearner works by fitting several machine learning models to the treatment and covariates and then taking a weighted combination of the generated predicted values to use as the propensity scores, which are then used to construct weights.</span>
+<span id="cb17-36"><a href="#cb17-36" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb17-37"><a href="#cb17-37" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb17-38"><a href="#cb17-38" aria-hidden="true" tabindex="-1"></a>Here is an example with Lalonde data, we are interested in the effect of treatment on "re78" (real earnings 1978).</span>
+<span id="cb17-38"><a href="#cb17-38" aria-hidden="true" tabindex="-1"></a><span class="fu">## Example</span></span>
 <span id="cb17-39"><a href="#cb17-39" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb17-40"><a href="#cb17-40" aria-hidden="true" tabindex="-1"></a><span class="fu">### IPW</span></span>
-<span id="cb17-43"><a href="#cb17-43" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
-<span id="cb17-44"><a href="#cb17-44" aria-hidden="true" tabindex="-1"></a><span class="co">#| include: true</span></span>
-<span id="cb17-45"><a href="#cb17-45" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb17-46"><a href="#cb17-46" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(<span class="st">"WeightIt"</span>)</span>
-<span id="cb17-47"><a href="#cb17-47" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(cobalt)</span>
-<span id="cb17-48"><a href="#cb17-48" aria-hidden="true" tabindex="-1"></a><span class="fu">data</span>(lalonde)</span>
-<span id="cb17-49"><a href="#cb17-49" aria-hidden="true" tabindex="-1"></a>w.out1 <span class="ot">&lt;-</span> <span class="fu">weightit</span>(treat <span class="sc">~</span> age <span class="sc">+</span> educ <span class="sc">+</span> race <span class="sc">+</span> married <span class="sc">+</span> nodegree <span class="sc">+</span> re74 <span class="sc">+</span> re75,</span>
-<span id="cb17-50"><a href="#cb17-50" aria-hidden="true" tabindex="-1"></a>                  <span class="at">data =</span> lalonde, <span class="at">estimand =</span> <span class="st">"ATT"</span>, <span class="at">method =</span> <span class="st">"glm"</span>)</span>
-<span id="cb17-51"><a href="#cb17-51" aria-hidden="true" tabindex="-1"></a>w.out1 <span class="co">#print the output</span></span>
-<span id="cb17-52"><a href="#cb17-52" aria-hidden="true" tabindex="-1"></a><span class="fu">summary</span>(w.out1)</span>
-<span id="cb17-53"><a href="#cb17-53" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb17-54"><a href="#cb17-54" aria-hidden="true" tabindex="-1"></a>The treated weights are all exactly 1, as the ATT requires, and the control</span>
-<span id="cb17-55"><a href="#cb17-55" aria-hidden="true" tabindex="-1"></a>weights run from 0.009 to 3.743. The cost is in the effective sample size: 429</span>
-<span id="cb17-56"><a href="#cb17-56" aria-hidden="true" tabindex="-1"></a>controls carry the information of 99.8 equally weighted ones, a loss of more</span>
-<span id="cb17-57"><a href="#cb17-57" aria-hidden="true" tabindex="-1"></a>than three quarters.</span>
-<span id="cb17-58"><a href="#cb17-58" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb17-61"><a href="#cb17-61" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
-<span id="cb17-62"><a href="#cb17-62" aria-hidden="true" tabindex="-1"></a><span class="co">#| include: true</span></span>
-<span id="cb17-63"><a href="#cb17-63" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb17-64"><a href="#cb17-64" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(cobalt)</span>
-<span id="cb17-65"><a href="#cb17-65" aria-hidden="true" tabindex="-1"></a><span class="fu">bal.tab</span>(w.out1, <span class="at">stats =</span> <span class="fu">c</span>(<span class="st">"m"</span>, <span class="st">"v"</span>), <span class="at">thresholds =</span> <span class="fu">c</span>(<span class="at">m =</span> .<span class="dv">05</span>))</span>
-<span id="cb17-66"><a href="#cb17-66" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb17-67"><a href="#cb17-67" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb17-68"><a href="#cb17-68" aria-hidden="true" tabindex="-1"></a>Eight of the nine covariates now pass the strict 0.05 threshold, against none before</span>
-<span id="cb17-69"><a href="#cb17-69" aria-hidden="true" tabindex="-1"></a>weighting (the tenth row, <span class="in">`prop.score`</span>, is the distance measure itself). <span class="in">`age`</span> is the exception at 0.1188. Note also the variance ratios,</span>
-<span id="cb17-70"><a href="#cb17-70" aria-hidden="true" tabindex="-1"></a>which IPTW does not target: <span class="in">`age`</span> sits at 0.458 and <span class="in">`re74`</span> at 1.321, so the</span>
-<span id="cb17-71"><a href="#cb17-71" aria-hidden="true" tabindex="-1"></a>*means* are balanced while the *spreads* are not.</span>
-<span id="cb17-72"><a href="#cb17-72" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb17-73"><a href="#cb17-73" aria-hidden="true" tabindex="-1"></a><span class="fu">### Entropy balancing</span></span>
-<span id="cb17-74"><a href="#cb17-74" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb17-77"><a href="#cb17-77" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
-<span id="cb17-78"><a href="#cb17-78" aria-hidden="true" tabindex="-1"></a><span class="co">#| include: true</span></span>
-<span id="cb17-79"><a href="#cb17-79" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb17-80"><a href="#cb17-80" aria-hidden="true" tabindex="-1"></a>w.out2 <span class="ot">&lt;-</span> <span class="fu">weightit</span>(treat <span class="sc">~</span> age <span class="sc">+</span> educ <span class="sc">+</span> race <span class="sc">+</span> married <span class="sc">+</span> nodegree <span class="sc">+</span> re74 <span class="sc">+</span> re75,</span>
-<span id="cb17-81"><a href="#cb17-81" aria-hidden="true" tabindex="-1"></a>                  <span class="at">data =</span> lalonde, <span class="at">estimand =</span> <span class="st">"ATT"</span>, <span class="at">method =</span> <span class="st">"ebal"</span>)</span>
-<span id="cb17-82"><a href="#cb17-82" aria-hidden="true" tabindex="-1"></a><span class="fu">summary</span>(w.out2)</span>
-<span id="cb17-83"><a href="#cb17-83" aria-hidden="true" tabindex="-1"></a><span class="fu">bal.tab</span>(w.out2, <span class="at">stats =</span> <span class="fu">c</span>(<span class="st">"m"</span>, <span class="st">"v"</span>), <span class="at">thresholds =</span> <span class="fu">c</span>(<span class="at">m =</span> .<span class="dv">05</span>))</span>
-<span id="cb17-84"><a href="#cb17-84" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb17-85"><a href="#cb17-85" aria-hidden="true" tabindex="-1"></a>Every mean difference is now zero to three decimals — that is the constraint</span>
-<span id="cb17-86"><a href="#cb17-86" aria-hidden="true" tabindex="-1"></a>entropy balancing imposes directly, rather than hoping a propensity model</span>
-<span id="cb17-87"><a href="#cb17-87" aria-hidden="true" tabindex="-1"></a>delivers it — and all nine covariates pass. The effective sample size is 98.46, essentially</span>
-<span id="cb17-88"><a href="#cb17-88" aria-hidden="true" tabindex="-1"></a>the same as IPTW's 99.82, so the exact balance came at no extra cost in</span>
-<span id="cb17-89"><a href="#cb17-89" aria-hidden="true" tabindex="-1"></a>precision here. The variance ratios are unchanged in character (<span class="in">`age`</span> 0.410,</span>
-<span id="cb17-90"><a href="#cb17-90" aria-hidden="true" tabindex="-1"></a><span class="in">`re74`</span> 1.327): entropy balancing constrains means, not distributions.</span>
-<span id="cb17-91"><a href="#cb17-91" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb17-92"><a href="#cb17-92" aria-hidden="true" tabindex="-1"></a>Suppose we are satisfied with the balance, we can use the weights to estimate the treatment effect.  We can use the "marginaleffects" package to do that.</span>
-<span id="cb17-93"><a href="#cb17-93" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb17-96"><a href="#cb17-96" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
-<span id="cb17-97"><a href="#cb17-97" aria-hidden="true" tabindex="-1"></a><span class="co"># Fit outcome model</span></span>
-<span id="cb17-98"><a href="#cb17-98" aria-hidden="true" tabindex="-1"></a>fit <span class="ot">&lt;-</span> <span class="fu">lm_weightit</span>(re78 <span class="sc">~</span> treat <span class="sc">*</span> (age <span class="sc">+</span> educ <span class="sc">+</span> race <span class="sc">+</span> married <span class="sc">+</span></span>
-<span id="cb17-99"><a href="#cb17-99" aria-hidden="true" tabindex="-1"></a>                                     nodegree <span class="sc">+</span> re74 <span class="sc">+</span> re75),</span>
-<span id="cb17-100"><a href="#cb17-100" aria-hidden="true" tabindex="-1"></a>                   <span class="at">data =</span> lalonde, <span class="at">weightit =</span> w.out2)</span>
-<span id="cb17-101"><a href="#cb17-101" aria-hidden="true" tabindex="-1"></a><span class="co"># G-computation for the treatment effect</span></span>
-<span id="cb17-102"><a href="#cb17-102" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(<span class="st">"marginaleffects"</span>)</span>
-<span id="cb17-103"><a href="#cb17-103" aria-hidden="true" tabindex="-1"></a><span class="fu">avg_comparisons</span>(fit, <span class="at">variables =</span> <span class="st">"treat"</span>,</span>
-<span id="cb17-104"><a href="#cb17-104" aria-hidden="true" tabindex="-1"></a>                <span class="at">newdata =</span> <span class="fu">subset</span>(lalonde, treat <span class="sc">==</span> <span class="dv">1</span>))</span>
-<span id="cb17-105"><a href="#cb17-105" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb17-106"><a href="#cb17-106" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb17-107"><a href="#cb17-107" aria-hidden="true" tabindex="-1"></a>The entropy-balanced ATT is \$1,273 with a standard error of \$770,</span>
-<span id="cb17-108"><a href="#cb17-108" aria-hidden="true" tabindex="-1"></a>$p = 0.098$, and a 95% interval of $<span class="co">[</span><span class="ot">-236, 2783</span><span class="co">]</span>$ that includes zero.</span>
-<span id="cb17-109"><a href="#cb17-109" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb17-110"><a href="#cb17-110" aria-hidden="true" tabindex="-1"></a><span class="fu">### Energy balancing</span></span>
-<span id="cb17-111"><a href="#cb17-111" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb17-114"><a href="#cb17-114" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
-<span id="cb17-115"><a href="#cb17-115" aria-hidden="true" tabindex="-1"></a><span class="co">#| include: true</span></span>
+<span id="cb17-40"><a href="#cb17-40" aria-hidden="true" tabindex="-1"></a>Here is an example with Lalonde data, we are interested in the effect of treatment on "re78" (real earnings 1978).</span>
+<span id="cb17-41"><a href="#cb17-41" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb17-42"><a href="#cb17-42" aria-hidden="true" tabindex="-1"></a><span class="fu">### IPW</span></span>
+<span id="cb17-45"><a href="#cb17-45" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb17-46"><a href="#cb17-46" aria-hidden="true" tabindex="-1"></a><span class="co">#| include: true</span></span>
+<span id="cb17-47"><a href="#cb17-47" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb17-48"><a href="#cb17-48" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(<span class="st">"WeightIt"</span>)</span>
+<span id="cb17-49"><a href="#cb17-49" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(cobalt)</span>
+<span id="cb17-50"><a href="#cb17-50" aria-hidden="true" tabindex="-1"></a><span class="fu">data</span>(lalonde)</span>
+<span id="cb17-51"><a href="#cb17-51" aria-hidden="true" tabindex="-1"></a>w.out1 <span class="ot">&lt;-</span> <span class="fu">weightit</span>(treat <span class="sc">~</span> age <span class="sc">+</span> educ <span class="sc">+</span> race <span class="sc">+</span> married <span class="sc">+</span> nodegree <span class="sc">+</span> re74 <span class="sc">+</span> re75,</span>
+<span id="cb17-52"><a href="#cb17-52" aria-hidden="true" tabindex="-1"></a>                  <span class="at">data =</span> lalonde, <span class="at">estimand =</span> <span class="st">"ATT"</span>, <span class="at">method =</span> <span class="st">"glm"</span>)</span>
+<span id="cb17-53"><a href="#cb17-53" aria-hidden="true" tabindex="-1"></a>w.out1 <span class="co">#print the output</span></span>
+<span id="cb17-54"><a href="#cb17-54" aria-hidden="true" tabindex="-1"></a><span class="fu">summary</span>(w.out1)</span>
+<span id="cb17-55"><a href="#cb17-55" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb17-56"><a href="#cb17-56" aria-hidden="true" tabindex="-1"></a>The treated weights are one and the control weights range from 0.009 to 3.743. The control effective sample size, $(\sum w_i)^2/\sum w_i^2$, falls from 429 to 99.8. This describes concentration of weights. The precision of a treatment contrast also depends on the outcomes and the estimator.</span>
+<span id="cb17-57"><a href="#cb17-57" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb17-60"><a href="#cb17-60" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb17-61"><a href="#cb17-61" aria-hidden="true" tabindex="-1"></a><span class="co">#| include: true</span></span>
+<span id="cb17-62"><a href="#cb17-62" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb17-63"><a href="#cb17-63" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(cobalt)</span>
+<span id="cb17-64"><a href="#cb17-64" aria-hidden="true" tabindex="-1"></a><span class="fu">bal.tab</span>(w.out1, <span class="at">stats =</span> <span class="fu">c</span>(<span class="st">"m"</span>, <span class="st">"v"</span>), <span class="at">thresholds =</span> <span class="fu">c</span>(<span class="at">m =</span> .<span class="dv">05</span>))</span>
+<span id="cb17-65"><a href="#cb17-65" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb17-66"><a href="#cb17-66" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb17-67"><a href="#cb17-67" aria-hidden="true" tabindex="-1"></a>Eight of the nine covariate contrasts pass the 0.05 threshold. The score itself is a separate diagnostic. The age difference is 0.1188. The variance ratios are 0.458 for age and 1.321 for <span class="in">`re74`</span>.</span>
+<span id="cb17-68"><a href="#cb17-68" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb17-69"><a href="#cb17-69" aria-hidden="true" tabindex="-1"></a><span class="fu">### Entropy balancing</span></span>
+<span id="cb17-70"><a href="#cb17-70" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb17-73"><a href="#cb17-73" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb17-74"><a href="#cb17-74" aria-hidden="true" tabindex="-1"></a><span class="co">#| include: true</span></span>
+<span id="cb17-75"><a href="#cb17-75" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb17-76"><a href="#cb17-76" aria-hidden="true" tabindex="-1"></a>w.out2 <span class="ot">&lt;-</span> <span class="fu">weightit</span>(treat <span class="sc">~</span> age <span class="sc">+</span> educ <span class="sc">+</span> race <span class="sc">+</span> married <span class="sc">+</span> nodegree <span class="sc">+</span> re74 <span class="sc">+</span> re75,</span>
+<span id="cb17-77"><a href="#cb17-77" aria-hidden="true" tabindex="-1"></a>                  <span class="at">data =</span> lalonde, <span class="at">estimand =</span> <span class="st">"ATT"</span>, <span class="at">method =</span> <span class="st">"ebal"</span>)</span>
+<span id="cb17-78"><a href="#cb17-78" aria-hidden="true" tabindex="-1"></a><span class="fu">summary</span>(w.out2)</span>
+<span id="cb17-79"><a href="#cb17-79" aria-hidden="true" tabindex="-1"></a><span class="fu">bal.tab</span>(w.out2, <span class="at">stats =</span> <span class="fu">c</span>(<span class="st">"m"</span>, <span class="st">"v"</span>), <span class="at">thresholds =</span> <span class="fu">c</span>(<span class="at">m =</span> .<span class="dv">05</span>))</span>
+<span id="cb17-80"><a href="#cb17-80" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb17-81"><a href="#cb17-81" aria-hidden="true" tabindex="-1"></a>All nine differences round to zero at three decimals. The effective control sample sizes are 98.46 for entropy balancing and 99.82 for IPTW. Their similarity alone does not determine precision. The variance ratios are 0.410 for age and 1.327 for <span class="in">`re74`</span>.</span>
+<span id="cb17-82"><a href="#cb17-82" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb17-83"><a href="#cb17-83" aria-hidden="true" tabindex="-1"></a>We fit separate weighted linear regressions in the two arms and average the predicted contrasts over trainees. Since the balanced features include every regressor in each arm, the estimate agrees with the difference of weighted means up to numerical error.</span>
+<span id="cb17-84"><a href="#cb17-84" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb17-87"><a href="#cb17-87" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb17-88"><a href="#cb17-88" aria-hidden="true" tabindex="-1"></a><span class="co"># Fit outcome model</span></span>
+<span id="cb17-89"><a href="#cb17-89" aria-hidden="true" tabindex="-1"></a>fit <span class="ot">&lt;-</span> <span class="fu">lm_weightit</span>(re78 <span class="sc">~</span> treat <span class="sc">*</span> (age <span class="sc">+</span> educ <span class="sc">+</span> race <span class="sc">+</span> married <span class="sc">+</span></span>
+<span id="cb17-90"><a href="#cb17-90" aria-hidden="true" tabindex="-1"></a>                                     nodegree <span class="sc">+</span> re74 <span class="sc">+</span> re75),</span>
+<span id="cb17-91"><a href="#cb17-91" aria-hidden="true" tabindex="-1"></a>                   <span class="at">data =</span> lalonde, <span class="at">weightit =</span> w.out2)</span>
+<span id="cb17-92"><a href="#cb17-92" aria-hidden="true" tabindex="-1"></a><span class="co"># G-computation for the treatment effect</span></span>
+<span id="cb17-93"><a href="#cb17-93" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(<span class="st">"marginaleffects"</span>)</span>
+<span id="cb17-94"><a href="#cb17-94" aria-hidden="true" tabindex="-1"></a><span class="fu">avg_comparisons</span>(fit, <span class="at">variables =</span> <span class="st">"treat"</span>,</span>
+<span id="cb17-95"><a href="#cb17-95" aria-hidden="true" tabindex="-1"></a>                <span class="at">newdata =</span> <span class="fu">subset</span>(lalonde, treat <span class="sc">==</span> <span class="dv">1</span>))</span>
+<span id="cb17-96"><a href="#cb17-96" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb17-97"><a href="#cb17-97" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb17-98"><a href="#cb17-98" aria-hidden="true" tabindex="-1"></a>The entropy-balanced ATT is \$1,273 with a standard error of \$770,</span>
+<span id="cb17-99"><a href="#cb17-99" aria-hidden="true" tabindex="-1"></a>$p = 0.098$, and a 95% interval of $<span class="co">[</span><span class="ot">-236, 2783</span><span class="co">]</span>$ that includes zero. The reported standard error holds the averaging rows fixed. Including variation in the empirical distribution of trainees gives an iid influence-function standard error of \$790 for the population ATT.</span>
+<span id="cb17-100"><a href="#cb17-100" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb17-101"><a href="#cb17-101" aria-hidden="true" tabindex="-1"></a><span class="fu">### Energy balancing</span></span>
+<span id="cb17-102"><a href="#cb17-102" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb17-105"><a href="#cb17-105" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb17-106"><a href="#cb17-106" aria-hidden="true" tabindex="-1"></a><span class="co">#| include: true</span></span>
+<span id="cb17-107"><a href="#cb17-107" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb17-108"><a href="#cb17-108" aria-hidden="true" tabindex="-1"></a>w.out3 <span class="ot">&lt;-</span> <span class="fu">tryCatch</span>(</span>
+<span id="cb17-109"><a href="#cb17-109" aria-hidden="true" tabindex="-1"></a>  <span class="fu">weightit</span>(treat <span class="sc">~</span> age <span class="sc">+</span> educ <span class="sc">+</span> race <span class="sc">+</span> married <span class="sc">+</span></span>
+<span id="cb17-110"><a href="#cb17-110" aria-hidden="true" tabindex="-1"></a>                  nodegree <span class="sc">+</span> re74 <span class="sc">+</span> re75, <span class="at">data =</span> lalonde,</span>
+<span id="cb17-111"><a href="#cb17-111" aria-hidden="true" tabindex="-1"></a>                <span class="at">method =</span> <span class="st">"energy"</span>, <span class="at">estimand =</span> <span class="st">"ATE"</span>),</span>
+<span id="cb17-112"><a href="#cb17-112" aria-hidden="true" tabindex="-1"></a>  <span class="at">error =</span> <span class="cf">function</span>(e) { <span class="fu">message</span>(<span class="st">"Energy balancing failed: "</span>, e<span class="sc">$</span>message); <span class="cn">NULL</span> }</span>
+<span id="cb17-113"><a href="#cb17-113" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb17-114"><a href="#cb17-114" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (<span class="sc">!</span><span class="fu">is.null</span>(w.out3)) <span class="fu">summary</span>(w.out3)</span>
+<span id="cb17-115"><a href="#cb17-115" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
 <span id="cb17-116"><a href="#cb17-116" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb17-117"><a href="#cb17-117" aria-hidden="true" tabindex="-1"></a>w.out3 <span class="ot">&lt;-</span> <span class="fu">tryCatch</span>(</span>
-<span id="cb17-118"><a href="#cb17-118" aria-hidden="true" tabindex="-1"></a>  <span class="fu">weightit</span>(treat <span class="sc">~</span> age <span class="sc">+</span> educ <span class="sc">+</span> race <span class="sc">+</span> married <span class="sc">+</span></span>
-<span id="cb17-119"><a href="#cb17-119" aria-hidden="true" tabindex="-1"></a>                  nodegree <span class="sc">+</span> re74 <span class="sc">+</span> re75, <span class="at">data =</span> lalonde,</span>
-<span id="cb17-120"><a href="#cb17-120" aria-hidden="true" tabindex="-1"></a>                <span class="at">method =</span> <span class="st">"energy"</span>, <span class="at">estimand =</span> <span class="st">"ATE"</span>),</span>
-<span id="cb17-121"><a href="#cb17-121" aria-hidden="true" tabindex="-1"></a>  <span class="at">error =</span> <span class="cf">function</span>(e) { <span class="fu">message</span>(<span class="st">"Energy balancing failed: "</span>, e<span class="sc">$</span>message); <span class="cn">NULL</span> }</span>
-<span id="cb17-122"><a href="#cb17-122" aria-hidden="true" tabindex="-1"></a>)</span>
-<span id="cb17-123"><a href="#cb17-123" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (<span class="sc">!</span><span class="fu">is.null</span>(w.out3)) <span class="fu">summary</span>(w.out3)</span>
-<span id="cb17-124"><a href="#cb17-124" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb17-125"><a href="#cb17-125" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb17-128"><a href="#cb17-128" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
-<span id="cb17-129"><a href="#cb17-129" aria-hidden="true" tabindex="-1"></a><span class="co">#| include: true</span></span>
-<span id="cb17-130"><a href="#cb17-130" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb17-131"><a href="#cb17-131" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (<span class="sc">!</span><span class="fu">is.null</span>(w.out3)) {</span>
-<span id="cb17-132"><a href="#cb17-132" aria-hidden="true" tabindex="-1"></a>  fit <span class="ot">&lt;-</span> <span class="fu">lm_weightit</span>(re78 <span class="sc">~</span> treat <span class="sc">*</span> (age <span class="sc">+</span> educ <span class="sc">+</span> race <span class="sc">+</span> married <span class="sc">+</span></span>
-<span id="cb17-133"><a href="#cb17-133" aria-hidden="true" tabindex="-1"></a>                                       nodegree <span class="sc">+</span> re74 <span class="sc">+</span> re75),</span>
-<span id="cb17-134"><a href="#cb17-134" aria-hidden="true" tabindex="-1"></a>                     <span class="at">data =</span> lalonde, <span class="at">weightit =</span> w.out3)</span>
-<span id="cb17-135"><a href="#cb17-135" aria-hidden="true" tabindex="-1"></a>  <span class="co"># G-computation for the treatment effect</span></span>
-<span id="cb17-136"><a href="#cb17-136" aria-hidden="true" tabindex="-1"></a>  <span class="fu">avg_comparisons</span>(fit, <span class="at">variables =</span> <span class="st">"treat"</span>)</span>
-<span id="cb17-137"><a href="#cb17-137" aria-hidden="true" tabindex="-1"></a>}</span>
-<span id="cb17-138"><a href="#cb17-138" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb17-139"><a href="#cb17-139" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb17-140"><a href="#cb17-140" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb17-141"><a href="#cb17-141" aria-hidden="true" tabindex="-1"></a>Two things are worth noticing in that output rather than passing over it. First,</span>
-<span id="cb17-142"><a href="#cb17-142" aria-hidden="true" tabindex="-1"></a>the estimand changed: <span class="in">`w.out3`</span> requests the **ATE**, while the entropy-balancing</span>
-<span id="cb17-143"><a href="#cb17-143" aria-hidden="true" tabindex="-1"></a>fit above targeted the **ATT**, so the two numbers ($-73$ against $1273$) are not</span>
-<span id="cb17-144"><a href="#cb17-144" aria-hidden="true" tabindex="-1"></a>competing estimates of the same quantity. Second, look at the weight summary.</span>
-<span id="cb17-145"><a href="#cb17-145" aria-hidden="true" tabindex="-1"></a>Entropy balancing gives every treated unit a weight of exactly $1$, as the ATT</span>
-<span id="cb17-146"><a href="#cb17-146" aria-hidden="true" tabindex="-1"></a>requires. Energy balancing spreads the treated weights from $0$ to $14.0$ --- one</span>
-<span id="cb17-147"><a href="#cb17-147" aria-hidden="true" tabindex="-1"></a>treated unit is effectively discarded and another counts as fourteen --- and the</span>
-<span id="cb17-148"><a href="#cb17-148" aria-hidden="true" tabindex="-1"></a>resulting standard error ($1085$) is much larger than entropy balancing's ($770$).</span>
-<span id="cb17-149"><a href="#cb17-149" aria-hidden="true" tabindex="-1"></a>Balancing the whole covariate *distribution* rather than just its means is a</span>
-<span id="cb17-150"><a href="#cb17-150" aria-hidden="true" tabindex="-1"></a>genuine advantage, but it makes the weights more variable, and that shows up</span>
-<span id="cb17-151"><a href="#cb17-151" aria-hidden="true" tabindex="-1"></a>directly in the precision of the estimate.</span>
-<span id="cb17-152"><a href="#cb17-152" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb17-153"><a href="#cb17-153" aria-hidden="true" tabindex="-1"></a><span class="fu">## Comparing matching and weighting</span></span>
-<span id="cb17-154"><a href="#cb17-154" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb17-155"><a href="#cb17-155" aria-hidden="true" tabindex="-1"></a>Matching and weighting are popular in different fields.  We used to say matching involves discarding data therefore changing the estimand, but now with full matching and other methods, matching can be done without losing data.  We used to believe weighting can be unstable, as weights can be highly variable, but with CBPS, entropy balancing and energy balancing, weighting can perform much better.</span>
-<span id="cb17-156"><a href="#cb17-156" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb17-157"><a href="#cb17-157" aria-hidden="true" tabindex="-1"></a>So, in practice, we can try different methods, either matching or weighting, and see which one gives us better balance. Then use "marginaleffects" to get the treatment effect.</span>
-<span id="cb17-158"><a href="#cb17-158" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb17-159"><a href="#cb17-159" aria-hidden="true" tabindex="-1"></a>It is worth putting numbers on that, because on this data the choice changes the</span>
-<span id="cb17-160"><a href="#cb17-160" aria-hidden="true" tabindex="-1"></a>conclusion. Full matching in the <span class="co">[</span><span class="ot">previous chapter</span><span class="co">](matching-part1.qmd)</span> gave an</span>
-<span id="cb17-161"><a href="#cb17-161" aria-hidden="true" tabindex="-1"></a>ATT of \$1,977 with a standard error of \$704 and $p = 0.005$. Entropy balancing</span>
-<span id="cb17-162"><a href="#cb17-162" aria-hidden="true" tabindex="-1"></a>above gives \$1,273 with \$770 and $p = 0.098$. The estimates differ by \$704. Their marginal intervals do not test that difference. Both estimates use the same people, so its sampling variance includes their covariance.</span>
-<span id="cb17-163"><a href="#cb17-163" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb17-164"><a href="#cb17-164" aria-hidden="true" tabindex="-1"></a>Note which way that cuts. Entropy balancing achieves *exact* mean balance, while</span>
-<span id="cb17-165"><a href="#cb17-165" aria-hidden="true" tabindex="-1"></a>full matching leaves <span class="in">`educ`</span> at $-0.096$; the better-balanced method gives the</span>
-<span id="cb17-166"><a href="#cb17-166" aria-hidden="true" tabindex="-1"></a>smaller and less significant estimate. Better balance on means is not the same</span>
-<span id="cb17-167"><a href="#cb17-167" aria-hidden="true" tabindex="-1"></a>thing as a more credible answer, and reporting whichever method happened to</span>
-<span id="cb17-168"><a href="#cb17-168" aria-hidden="true" tabindex="-1"></a>cross the significance line would be the wrong response to this. The honest</span>
-<span id="cb17-169"><a href="#cb17-169" aria-hidden="true" tabindex="-1"></a>summary reports both and says the data do not settle it.</span>
-<span id="cb17-170"><a href="#cb17-170" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb17-171"><a href="#cb17-171" aria-hidden="true" tabindex="-1"></a><span class="fu">## Summary</span></span>
-<span id="cb17-172"><a href="#cb17-172" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb17-173"><a href="#cb17-173" aria-hidden="true" tabindex="-1"></a>Weighting builds a pseudo-population in which the covariates are balanced across treatment and control. IPTW weights by the inverse propensity score. CBPS estimates the score with balance constraints. Entropy balancing solves directly for weights that match covariate means exactly, and energy balancing matches the whole covariate distribution. SuperLearner estimates the score by an ensemble. The checks are balance and effective sample size.</span>
-<span id="cb17-174"><a href="#cb17-174" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb17-175"><a href="#cb17-175" aria-hidden="true" tabindex="-1"></a>In the Lalonde data, IPTW balances nine of ten means but leaves the variance ratios off, and 429 controls carry the information of about 100. Entropy balancing matches every mean exactly with about the same effective sample size, and gives an ATT of \$1,273 (770). Energy balancing targets the ATE, with highly variable weights and a much larger standard error. Full matching gave \$1,977 (704). The estimated ATT difference is \$704. A standard error for that difference requires their covariance because both fits use the same people. The estimates differ in magnitude, and only one interval excludes zero, so we report both and say the data do not settle it.</span>
-<span id="cb17-176"><a href="#cb17-176" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb17-177"><a href="#cb17-177" aria-hidden="true" tabindex="-1"></a>---</span>
-<span id="cb17-178"><a href="#cb17-178" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb17-179"><a href="#cb17-179" aria-hidden="true" tabindex="-1"></a><span class="co">&lt;!-- see-also-footer --&gt;</span></span>
-<span id="cb17-180"><a href="#cb17-180" aria-hidden="true" tabindex="-1"></a>*Systematic treatment: [R](https://xiangao.github.io/causal_econometrics_guide/matching.html) · [Julia](https://xiangao.github.io/causal_econometrics_julia/matching.html).*</span>
+<span id="cb17-119"><a href="#cb17-119" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb17-120"><a href="#cb17-120" aria-hidden="true" tabindex="-1"></a><span class="co">#| include: true</span></span>
+<span id="cb17-121"><a href="#cb17-121" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb17-122"><a href="#cb17-122" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (<span class="sc">!</span><span class="fu">is.null</span>(w.out3)) {</span>
+<span id="cb17-123"><a href="#cb17-123" aria-hidden="true" tabindex="-1"></a>  fit <span class="ot">&lt;-</span> <span class="fu">lm_weightit</span>(re78 <span class="sc">~</span> treat <span class="sc">*</span> (age <span class="sc">+</span> educ <span class="sc">+</span> race <span class="sc">+</span> married <span class="sc">+</span></span>
+<span id="cb17-124"><a href="#cb17-124" aria-hidden="true" tabindex="-1"></a>                                       nodegree <span class="sc">+</span> re74 <span class="sc">+</span> re75),</span>
+<span id="cb17-125"><a href="#cb17-125" aria-hidden="true" tabindex="-1"></a>                     <span class="at">data =</span> lalonde, <span class="at">weightit =</span> w.out3)</span>
+<span id="cb17-126"><a href="#cb17-126" aria-hidden="true" tabindex="-1"></a>  <span class="co"># G-computation for the treatment effect</span></span>
+<span id="cb17-127"><a href="#cb17-127" aria-hidden="true" tabindex="-1"></a>  <span class="fu">avg_comparisons</span>(fit, <span class="at">variables =</span> <span class="st">"treat"</span>)</span>
+<span id="cb17-128"><a href="#cb17-128" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb17-129"><a href="#cb17-129" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb17-130"><a href="#cb17-130" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb17-131"><a href="#cb17-131" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb17-132"><a href="#cb17-132" aria-hidden="true" tabindex="-1"></a>The energy fit estimates an ATE of $-73$, while the entropy fit estimates an ATT of \$1,273. The minimum printed as zero reflects rounding. With <span class="in">`WeightIt`</span> 2.0.0, 29 treated observations and 32 controls have weights near the positive lower bound of $10^{-8}$. The largest weights are 14.041 for trainees and 11.065 for controls. Effective sample sizes are 43.04 and 165.42. The reported energy standard error of \$1,085 uses HC0 with the fitted weights held fixed. This comparison changes the weighting method, target and variance calculation.</span>
+<span id="cb17-133"><a href="#cb17-133" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb17-134"><a href="#cb17-134" aria-hidden="true" tabindex="-1"></a>For a comparison at fixed target, changing only <span class="in">`estimand`</span> to <span class="in">`"ATT"`</span> in the energy fit and averaging the predicted contrasts over treated rows gives \$582 with a standard error of \$933. The estimated ATT from entropy balancing is \$1,273 with a standard error of \$770. Both intervals include zero.</span>
+<span id="cb17-135"><a href="#cb17-135" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb17-136"><a href="#cb17-136" aria-hidden="true" tabindex="-1"></a><span class="fu">## Comparing matching and weighting</span></span>
+<span id="cb17-137"><a href="#cb17-137" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb17-138"><a href="#cb17-138" aria-hidden="true" tabindex="-1"></a>We can keep every observation with either full matching or weighting. The target depends on how we weight the groups. We check support, remaining covariate differences and the concentration of the weights.</span>
+<span id="cb17-139"><a href="#cb17-139" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb17-140"><a href="#cb17-140" aria-hidden="true" tabindex="-1"></a>We choose the design using covariates and treatment status before comparing outcomes.</span>
+<span id="cb17-141"><a href="#cb17-141" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb17-142"><a href="#cb17-142" aria-hidden="true" tabindex="-1"></a>Full matching in the <span class="co">[</span><span class="ot">previous chapter</span><span class="co">](matching-part1.qmd)</span> gives an ATT of \$1,976.65 with a standard error of \$704.32. Entropy balancing gives \$1,273.26 with a standard error of \$770.15. The estimates differ by \$703.39. Because both use the same people, the variance of their difference includes their covariance. Comparing the two marginal intervals does not test the difference.</span>
+<span id="cb17-143"><a href="#cb17-143" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb17-144"><a href="#cb17-144" aria-hidden="true" tabindex="-1"></a>Entropy balancing reproduces the selected means to numerical precision. Full matching leaves a standardized education gap of $-0.096$. Neither the smaller mean gaps nor a smaller p-value establishes which estimate is closer to the causal effect. We report both.</span>
+<span id="cb17-145"><a href="#cb17-145" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb17-146"><a href="#cb17-146" aria-hidden="true" tabindex="-1"></a><span class="fu">## Summary</span></span>
+<span id="cb17-147"><a href="#cb17-147" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb17-148"><a href="#cb17-148" aria-hidden="true" tabindex="-1"></a>We choose the target population, then compare covariate balance, weight concentration and uncertainty for that target. Entropy balancing constrains selected moments. Energy balancing targets a distributional discrepancy.</span>
+<span id="cb17-149"><a href="#cb17-149" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb17-150"><a href="#cb17-150" aria-hidden="true" tabindex="-1"></a>In the LaLonde data, IPTW passes the threshold on eight of nine covariate contrasts. Entropy balancing matches all nine means to numerical precision. Its estimated ATT is \$1,273 (770), compared with \$1,977 (704) after full matching. We would need their covariance to test the difference.</span>
+<span id="cb17-151"><a href="#cb17-151" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb17-152"><a href="#cb17-152" aria-hidden="true" tabindex="-1"></a>---</span>
+<span id="cb17-153"><a href="#cb17-153" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb17-154"><a href="#cb17-154" aria-hidden="true" tabindex="-1"></a><span class="co">&lt;!-- see-also-footer --&gt;</span></span>
+<span id="cb17-155"><a href="#cb17-155" aria-hidden="true" tabindex="-1"></a>*Systematic treatment: [R](https://xiangao.github.io/causal_econometrics_guide/matching.html) · [Julia](https://xiangao.github.io/causal_econometrics_julia/matching.html).*</span>
 </code></pre></div><button title="Copy to Clipboard" class="code-copy-button" data-in-quarto-modal=""><i class="bi"></i></button></div>
 </div></div></div></div></div>
 </div> <!-- /content -->

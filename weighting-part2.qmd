@@ -8,11 +8,11 @@ This chapter follows R's `WeightIt` package [@greifer-weightit]. The assumptions
 
 ## Weighting methods
 
-Weighting creates a pseudo-population in which $X$ is balanced across treatment and control. The most common approach is inverse probability of treatment weighting (IPTW), which uses the propensity score. Several alternatives are gaining traction.
+Weighting aims to represent a common covariate distribution in both arms. How closely we achieve that goal depends on the sample, overlap and the weighting method.
 
 ### Inverse probability of treatment weighting (IPTW)
 
-IPTW is the most common weighting method.  It uses the inverse of the propensity score as weights.  For the **ATE**, weight each treated unit by $1/p$ and each control unit by $1/(1-p)$, where $p$ is the propensity score.  For the **ATT** --- which is what the examples below request via `estimand = "ATT"` --- the treated units all get weight $1$ and the controls get $p/(1-p)$; you can see this in the weight summaries, where the treated range is exactly $1$ to $1$.  Either way the point is the same: create a pseudo population in which the distribution of $X$ is balanced between the groups.
+For the ATE, use $1/p$ on treated rows and $1/(1-p)$ on control rows. For the ATT, use one on treated rows and $p/(1-p)$ on control rows, up to normalization. With the true propensity and adequate overlap these weights target the overall or treated covariate distribution, respectively. The first two examples below target the ATT. The energy example targets the ATE.
 
 ### Covariate balancing propensity score (CBPS)
 
@@ -20,13 +20,15 @@ The same idea, but with a different way to estimate the propensity score.  CBPS 
 
 ### Entropy balancing
 
-Entropy balancing involves the specification of an optimization problem, the solution to which is then used to compute the weights. The constraints of the primal optimization problem correspond to covariate balance on the means (for binary and multi-category treatments) or treatment-covariate covariances (for continuous treatments), positivity of the weights, and that the weights sum to a certain value.  Entropy balancing is doubly robust (for the ATT) in the sense that it is consistent either when the true propensity score model is a logistic regression of the treatment on the covariates or when the true outcome model for the control units is a linear regression of the outcome on the covariates, and it attains a semi-parametric efficiency bound when both are true. Entropy balancing will always yield exact mean balance on the included terms (not necessarily on the distribution of the covariates).
+For a binary treatment and the ATT, we choose control weights that minimize relative entropy subject to the treated totals of the specified balance functions, including a constant. These constraints must be feasible. For example, strictly positive weights cannot balance a binary feature observed among controls but absent among treated units. With several treatment groups we can balance each group against a common target. For a continuous treatment we can impose zero weighted covariances with selected functions of the covariates.
+
+Under the causal assumptions above, entropy balancing for the ATT is doubly robust under regularity conditions. Consider iid observations with finitely many covariate strata, positive probability in both arms of each stratum, integrable outcomes and an exact solution. Consistency follows if either the true log odds of treatment or the untreated conditional mean belongs to the linear span of the balance functions. When both conditions hold and second moments are finite, the estimator attains the influence-function variance bound in the unrestricted finite observed-data model. Exact balance of the selected means still allows other features of the distributions to differ.
 
 ### Energy balancing
 
 Energy balancing is a method of estimating weights using optimization without a propensity score.
 
-The primary benefit of energy balancing is that all features of the covariate distribution are balanced, not just means, as with other optimization-based methods like entropy balancing.
+Energy balancing minimizes a discrepancy between empirical distributions. Exact agreement on every function of the covariates is generally impossible. If one arm has a covariate value absent in the other, the indicator of that value cannot have the same weighted mean under positive weights.
 
 ### SuperLearner
 
@@ -49,10 +51,7 @@ w.out1 <- weightit(treat ~ age + educ + race + married + nodegree + re74 + re75,
 w.out1 #print the output
 summary(w.out1)
 ```
-The treated weights are all exactly 1, as the ATT requires, and the control
-weights run from 0.009 to 3.743. The cost is in the effective sample size: 429
-controls carry the information of 99.8 equally weighted ones, a loss of more
-than three quarters.
+The treated weights are one and the control weights range from 0.009 to 3.743. The control effective sample size, $(\sum w_i)^2/\sum w_i^2$, falls from 429 to 99.8. This describes concentration of weights. The precision of a treatment contrast also depends on the outcomes and the estimator.
 
 ```{r}
 #| include: true
@@ -61,10 +60,7 @@ library(cobalt)
 bal.tab(w.out1, stats = c("m", "v"), thresholds = c(m = .05))
 ```
 
-Eight of the nine covariates now pass the strict 0.05 threshold, against none before
-weighting (the tenth row, `prop.score`, is the distance measure itself). `age` is the exception at 0.1188. Note also the variance ratios,
-which IPTW does not target: `age` sits at 0.458 and `re74` at 1.321, so the
-*means* are balanced while the *spreads* are not.
+Eight of the nine covariate contrasts pass the 0.05 threshold. The score itself is a separate diagnostic. The age difference is 0.1188. The variance ratios are 0.458 for age and 1.321 for `re74`.
 
 ### Entropy balancing
 
@@ -76,14 +72,9 @@ w.out2 <- weightit(treat ~ age + educ + race + married + nodegree + re74 + re75,
 summary(w.out2)
 bal.tab(w.out2, stats = c("m", "v"), thresholds = c(m = .05))
 ```
-Every mean difference is now zero to three decimals — that is the constraint
-entropy balancing imposes directly, rather than hoping a propensity model
-delivers it — and all nine covariates pass. The effective sample size is 98.46, essentially
-the same as IPTW's 99.82, so the exact balance came at no extra cost in
-precision here. The variance ratios are unchanged in character (`age` 0.410,
-`re74` 1.327): entropy balancing constrains means, not distributions.
+All nine differences round to zero at three decimals. The effective control sample sizes are 98.46 for entropy balancing and 99.82 for IPTW. Their similarity alone does not determine precision. The variance ratios are 0.410 for age and 1.327 for `re74`.
 
-Suppose we are satisfied with the balance, we can use the weights to estimate the treatment effect.  We can use the "marginaleffects" package to do that.
+We fit separate weighted linear regressions in the two arms and average the predicted contrasts over trainees. Since the balanced features include every regressor in each arm, the estimate agrees with the difference of weighted means up to numerical error.
 
 ```{r}
 
@@ -98,7 +89,7 @@ avg_comparisons(fit, variables = "treat",
 ```
 
 The entropy-balanced ATT is \$1,273 with a standard error of \$770,
-$p = 0.098$, and a 95% interval of $[-236, 2783]$ that includes zero.
+$p = 0.098$, and a 95% interval of $[-236, 2783]$ that includes zero. The reported standard error holds the averaging rows fixed. Including variation in the empirical distribution of trainees gives an iid influence-function standard error of \$790 for the population ATT.
 
 ### Energy balancing
 
@@ -127,41 +118,25 @@ if (!is.null(w.out3)) {
 
 ```
 
-Two things are worth noticing in that output rather than passing over it. First,
-the estimand changed: `w.out3` requests the **ATE**, while the entropy-balancing
-fit above targeted the **ATT**, so the two numbers ($-73$ against $1273$) are not
-competing estimates of the same quantity. Second, look at the weight summary.
-Entropy balancing gives every treated unit a weight of exactly $1$, as the ATT
-requires. Energy balancing spreads the treated weights from $0$ to $14.0$ --- one
-treated unit is effectively discarded and another counts as fourteen --- and the
-resulting standard error ($1085$) is much larger than entropy balancing's ($770$).
-Balancing the whole covariate *distribution* rather than just its means is a
-genuine advantage, but it makes the weights more variable, and that shows up
-directly in the precision of the estimate.
+The energy fit estimates an ATE of $-73$, while the entropy fit estimates an ATT of \$1,273. The minimum printed as zero reflects rounding. With `WeightIt` 2.0.0, 29 treated observations and 32 controls have weights near the positive lower bound of $10^{-8}$. The largest weights are 14.041 for trainees and 11.065 for controls. Effective sample sizes are 43.04 and 165.42. The reported energy standard error of \$1,085 uses HC0 with the fitted weights held fixed. This comparison changes the weighting method, target and variance calculation.
+
+For a comparison at fixed target, changing only `estimand` to `"ATT"` in the energy fit and averaging the predicted contrasts over treated rows gives \$582 with a standard error of \$933. The estimated ATT from entropy balancing is \$1,273 with a standard error of \$770. Both intervals include zero.
 
 ## Comparing matching and weighting
 
-Matching and weighting are popular in different fields.  We used to say matching involves discarding data therefore changing the estimand, but now with full matching and other methods, matching can be done without losing data.  We used to believe weighting can be unstable, as weights can be highly variable, but with CBPS, entropy balancing and energy balancing, weighting can perform much better.
+We can keep every observation with either full matching or weighting. The target depends on how we weight the groups. We check support, remaining covariate differences and the concentration of the weights.
 
-So, in practice, we can try different methods, either matching or weighting, and see which one gives us better balance. Then use "marginaleffects" to get the treatment effect.
+We choose the design using covariates and treatment status before comparing outcomes.
 
-It is worth putting numbers on that, because on this data the choice changes the
-conclusion. Full matching in the [previous chapter](matching-part1.qmd) gave an
-ATT of \$1,977 with a standard error of \$704 and $p = 0.005$. Entropy balancing
-above gives \$1,273 with \$770 and $p = 0.098$. The estimates differ by \$704. Their marginal intervals do not test that difference. Both estimates use the same people, so its sampling variance includes their covariance.
+Full matching in the [previous chapter](matching-part1.qmd) gives an ATT of \$1,976.65 with a standard error of \$704.32. Entropy balancing gives \$1,273.26 with a standard error of \$770.15. The estimates differ by \$703.39. Because both use the same people, the variance of their difference includes their covariance. Comparing the two marginal intervals does not test the difference.
 
-Note which way that cuts. Entropy balancing achieves *exact* mean balance, while
-full matching leaves `educ` at $-0.096$; the better-balanced method gives the
-smaller and less significant estimate. Better balance on means is not the same
-thing as a more credible answer, and reporting whichever method happened to
-cross the significance line would be the wrong response to this. The honest
-summary reports both and says the data do not settle it.
+Entropy balancing reproduces the selected means to numerical precision. Full matching leaves a standardized education gap of $-0.096$. Neither the smaller mean gaps nor a smaller p-value establishes which estimate is closer to the causal effect. We report both.
 
 ## Summary
 
-Weighting builds a pseudo-population in which the covariates are balanced across treatment and control. IPTW weights by the inverse propensity score. CBPS estimates the score with balance constraints. Entropy balancing solves directly for weights that match covariate means exactly, and energy balancing matches the whole covariate distribution. SuperLearner estimates the score by an ensemble. The checks are balance and effective sample size.
+We choose the target population, then compare covariate balance, weight concentration and uncertainty for that target. Entropy balancing constrains selected moments. Energy balancing targets a distributional discrepancy.
 
-In the Lalonde data, IPTW balances nine of ten means but leaves the variance ratios off, and 429 controls carry the information of about 100. Entropy balancing matches every mean exactly with about the same effective sample size, and gives an ATT of \$1,273 (770). Energy balancing targets the ATE, with highly variable weights and a much larger standard error. Full matching gave \$1,977 (704). The estimated ATT difference is \$704. A standard error for that difference requires their covariance because both fits use the same people. The estimates differ in magnitude, and only one interval excludes zero, so we report both and say the data do not settle it.
+In the LaLonde data, IPTW passes the threshold on eight of nine covariate contrasts. Entropy balancing matches all nine means to numerical precision. Its estimated ATT is \$1,273 (770), compared with \$1,977 (704) after full matching. We would need their covariance to test the difference.
 
 ---
 

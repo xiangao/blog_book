@@ -298,7 +298,7 @@ window.Quarto = {
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./ols-ate.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">12</span>&nbsp; <span class="chapter-title">When is OLS coefficient the ATE</span></span></a>
+ <span class="menu-text"><span class="chapter-number">12</span>&nbsp; <span class="chapter-title">When is the OLS coefficient the ATE?</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
@@ -631,13 +631,12 @@ window.Quarto = {
   
 
 
-</header><p>This post is a demo for doing the same multi-level models with R and stata. R’s multilevel models are mostly done with lme4 and nlme. Stata’s multilevel models are mostly done with mixed and menl. The two packages are not exactly the same. <code>mixed</code> does in fact support several residual covariance structures via its <code><a href="https://rdrr.io/r/stats/residuals.html">residuals()</a></code> option (e.g.&nbsp;<code>residuals(exponential, t(year))</code>, as well as <code>ar</code>, <code>ma</code>, <code>toeplitz</code>, etc.) — so it’s not that <code>mixed</code> cannot handle a structured residual at all, but <code>menl</code>’s nonlinear-mixed-model framework gives more flexibility to combine that with custom nonlinear mean/random-effect specifications (like the CEM model below), which is why we reach for it here. Likewise, in R lme4’s “lmer” does not allow this specification. We have to use nlme. But it’s good to know how to do the same thing in both packages.</p>
-<p>For example, we want to do a consensus emergence model (CEM) as described in <span class="citation" data-cites="lang-2018">Lang, Bliese, and Voogt (<a href="references.html#ref-lang-2018" role="doc-biblioref">2018</a>)</span>. The CEM model is basically a growth model with the residual being a exponential function of the time variable. We want to do the same thing in both R and stata.</p>
+</header><p>We compare nested random intercepts, growth curves and a consensus emergence model <span class="citation" data-cites="lang-2018">(<a href="references.html#ref-lang-2018" role="doc-biblioref">Lang, Bliese, and Voogt 2018</a>)</span>. The last model lets residual standard deviation change exponentially with time. We use <code>menl</code> and <code>nlme</code> to specify this variance function. An exponential correlation function for pairs of residuals would address a different question.</p>
 <p>We start with simpler models.</p>
 <section id="stata-and-r-syntax-comparison-for-the-same-three-level-model" class="level2" data-number="37.1"><h2 data-number="37.1" class="anchored" data-anchor-id="stata-and-r-syntax-comparison-for-the-same-three-level-model">
 <span class="header-section-number">37.1</span> Stata and R syntax comparison for the same three level model</h2>
-<p>We run a three level model specified in stata with mixed and menl. In R with nlme and lme4. This is a random intercept model. Only intercept is varying for each unit at each level. In this data set supposedly state is nested within region. There are situations that levels are not nested, then we need to specify cross effect models. We do not discuss that here. One point to watch: <code>nlme</code>’s <code>lme</code> function expects the grouping factors in the <code>random</code> specification ordered from the <em>highest</em> level down. Here <code>state</code> is nested within <code>region</code>, so <code>region</code> must be listed before <code>state</code>; reversing the order leads <code>lme</code> to treat regions as nested within states, which is not the intended structure.</p>
-<p>There are different ways to specify this model in nlme. I show two ways here (including lme2 which is commented out).</p>
+<p>We use one random intercept for each region and one for each state within a region. In <code><a href="https://rdrr.io/pkg/nlme/man/lme.html">nlme::lme</a></code> we list the region first. Each state code here identifies one region, so the state indicator also identifies the region and state pair. If we reverse the order, the state and the region within that state identify the same group. We can then estimate only the sum of those two variances. We also lose the correlation between different states in a region.</p>
+<p>We show two ways to specify the nesting in <code>nlme</code>.</p>
 <section id="stata" class="level3" data-number="37.1.1"><h3 data-number="37.1.1" class="anchored" data-anchor-id="stata">
 <span class="header-section-number">37.1.1</span> Stata</h3>
 <div class="cell" data-collectcode="true">
@@ -683,10 +682,10 @@ Log likelihood =  200.86162                                Prob &gt; chi2   =   
   Random-effects parameters  |   Estimate   Std. err.     [95% conf. interval]
 -----------------------------+------------------------------------------------
 region: Identity             |
-                  var(_cons) |   .4376123   .2697616        .13073    1.464887
+                  var(_cons) |   .4376123   .2697616        .13073    1.464886
 -----------------------------+------------------------------------------------
 state: Identity              |
-                  var(_cons) |   .6080626   .1382733      .3893904    .9495357
+                  var(_cons) |   .6080626    .138273      .3893907     .949535
 -----------------------------+------------------------------------------------
                var(Residual) |   .0246633   .0012586      .0223159    .0272577
 ------------------------------------------------------------------------------
@@ -731,10 +730,10 @@ b1           |
   Random-effects parameters  |   Estimate   Std. err.     [95% conf. interval]
 -----------------------------+------------------------------------------------
 region: Identity             |
-                     var(U1) |   .4376119   .2686479      .1313834    1.457598
+                     var(U1) |   .4376119   .2686508      .1313817    1.457617
 -----------------------------+------------------------------------------------
 region&gt;state: Identity       |
-                    var(UU1) |   .6080625   .1381527      .3895418    .9491666
+                    var(UU1) |   .6080625   .1381525      .3895419    .9491662
 -----------------------------+------------------------------------------------
                var(Residual) |   .0246633   .0012586      .0223159    .0272577
 ------------------------------------------------------------------------------</code></pre>
@@ -742,10 +741,10 @@ region&gt;state: Identity       |
 </div>
 </section><section id="r" class="level3" data-number="37.1.2"><h3 data-number="37.1.2" class="anchored" data-anchor-id="r">
 <span class="header-section-number">37.1.2</span> R</h3>
-<p>The data are <code>productivity</code>: 816 observations of gross state product, with 48 states nested in 9 regions, 17 years each. The model is intercept-only with random intercepts at both levels.</p>
-<p>These two R packages return same results. Note that lmer reports variance, while lme reports standard deviation.</p>
-<p>And they do: <code>lmer</code> reports variances of 0.60775 for state-within-region and 0.50977 for region, with a residual of 0.02466; <code>lme</code> reports the corresponding standard deviations 0.77958, 0.71398 and 0.15705. Squaring the <code>lme</code> figures returns the <code>lmer</code> ones (<span class="math inline">\(0.77958^2 = 0.6077\)</span>), so the two agree exactly and differ only in what they choose to print. The fixed intercept is 10.665 either way.</p>
-<p>Note where the variance sits: between regions and between states, with almost none left within a state over time — the residual standard deviation of 0.157 is about a fifth of the state-level one. Most of the variation in this outcome is cross-sectional, not longitudinal.</p>
+<p>The <code>productivity</code> data contain 816 observations on log gross state product. Each of the 48 states belongs to one of nine regions. We observe each state for 17 years.</p>
+<p>The Stata fits above use maximum likelihood (ML). The two R fits below use restricted maximum likelihood (REML). Both R fits give a fixed intercept of 10.665. The estimated variances for regions, states and residuals are 0.50977, 0.60775 and 0.02466. Squaring the standard deviations in the <code>lme</code> random-effects table gives the <code>lmer</code> variances up to rounding.</p>
+<p>The ML estimate of the region variance is 0.43761. To compare on the same criterion, use <code>REML = FALSE</code> in <code>lmer</code> and <code>method = "ML"</code> in <code>lme</code>. Both then reproduce the Stata log likelihood of 200.862.</p>
+<p>Under REML two distinct observations on the same state share both random intercepts. Their fitted correlation is <span class="math inline">\((0.50977+0.60775)/(0.50977+0.60775+0.02466)\)</span>, about 0.978. Different states in one region share only the region effect, giving a correlation of about 0.446.</p>
 <div class="cell" data-collectcode="true">
 <details open="" class="code-fold"><summary>Code</summary><div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb3"><pre class="downlit sourceCode r code-with-copy"><code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html">library</a></span><span class="op">(</span><span class="va"><a href="https://tidyverse.tidyverse.org">tidyverse</a></span><span class="op">)</span></span>
 <span><span class="kw"><a href="https://rdrr.io/r/base/library.html">library</a></span><span class="op">(</span><span class="va"><a href="https://haven.tidyverse.org">haven</a></span><span class="op">)</span></span>
@@ -825,7 +824,7 @@ Number of Groups:
 </div>
 </section></section><section id="a-growth-model-in-r-and-stata" class="level2" data-number="37.2"><h2 data-number="37.2" class="anchored" data-anchor-id="a-growth-model-in-r-and-stata">
 <span class="header-section-number">37.2</span> A growth model in R and stata</h2>
-<p>We implement a growth model in R and Stata, with time centred at 1970 and a correlated random intercept and slope for region. All four fits agree: <code>mixed</code>, <code>menl</code>, <code>lmer</code> and <code>lme</code> reach the same log likelihood, 888.824. The random slope on time is small (its variance is 0.000056), but it is estimated.</p>
+<p>We set <span class="math inline">\(t=0\)</span> in 1970 and fit a common trend with a correlated region intercept and slope. We use ML throughout. All four fits reach a log likelihood of 888.824. The estimated variance of the region slope is 0.000056. Constraining the intercept and slope covariance to zero gives a log likelihood of 884.943.</p>
 <section id="stata-1" class="level3" data-number="37.2.1"><h3 data-number="37.2.1" class="anchored" data-anchor-id="stata-1">
 <span class="header-section-number">37.2.1</span> Stata</h3>
 <div class="cell" data-collectcode="true">
@@ -933,12 +932,12 @@ b2           |
   Random-effects parameters  |   Estimate   Std. err.     [95% conf. interval]
 -----------------------------+------------------------------------------------
 region: Unstructured         |
-                     var(U0) |     .49748   .2952832      .1554312    1.592257
+                     var(U0) |     .49748    .295296      .1554234    1.592337
                      var(U1) |    .000056   .0000274      .0000215    .0001459
-                  cov(U0,U1) |  -.0045713   .0025207     -.0095118    .0003693
+                  cov(U0,U1) |  -.0045713   .0025208      -.009512    .0003695
 -----------------------------+------------------------------------------------
 region&gt;state: Identity       |
-                    var(U11) |   .6121883   .1389459      .3923659     .955166
+                    var(U11) |   .6121883   .1389514       .392359    .9551827
 -----------------------------+------------------------------------------------
                var(Residual) |   .0039862   .0002046      .0036046    .0044081
 ------------------------------------------------------------------------------</code></pre>
@@ -1022,12 +1021,13 @@ Number of Groups:
                 9                48 </code></pre>
 </div>
 </div>
+<p>The printed standard errors differ slightly. For the trend, <code>mixed</code> reports 0.0025397 and <code>menl</code> reports 0.0025428. The ratio agrees up to rounding with <span class="math inline">\(\sqrt{816/814}\)</span>, the adjustment that <code>summary.lme</code> applies for two fixed coefficients under ML. Use <code>summary(lme_growth1, adjustSigma = FALSE)</code> to compare the unadjusted standard error.</p>
 </section></section><section id="cem-in-r-and-stata" class="level2" data-number="37.3"><h2 data-number="37.3" class="anchored" data-anchor-id="cem-in-r-and-stata">
 <span class="header-section-number">37.3</span> CEM in R and Stata</h2>
-<p>“CEM” is a growth model with the residual being a exponential function of the time variable.</p>
+<p>In the consensus emergence model the residual standard deviation is <span class="math inline">\(\sigma\exp(\gamma t)\)</span>. The residual variance is <span class="math inline">\(\sigma^2\exp(2\gamma t)\)</span>. The random intercept and slope contribute additional variation.</p>
 <section id="stata-2" class="level3" data-number="37.3.1"><h3 data-number="37.3.1" class="anchored" data-anchor-id="stata-2">
 <span class="header-section-number">37.3.1</span> Stata</h3>
-<p>With raw calendar years (1970–1986) in the variance function, <span class="math inline">\(\exp(\gamma \cdot \text{year})\)</span> is evaluated near year 2000 and the model does not converge. Centring time at 1970 fixes that.</p>
+<p>The raw-year optimization was unstable. We can express the same fitted model in calendar years by changing the fixed intercept, the random intercept and its covariance with the slope, and the residual scale. Centring time improves numerical conditioning. Imposing zero intercept and slope covariance again after centring can change the model.</p>
 <div class="cell" data-collectcode="true">
 <details open="" class="code-fold"><summary>Code</summary><div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb13"><pre class="sourceCode stata code-with-copy"><code class="sourceCode stata"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb13-2"><a href="#cb13-2" aria-hidden="true" tabindex="-1"></a><span class="kw">webuse</span> productivity, <span class="kw">clear</span></span>
@@ -1068,12 +1068,12 @@ b2           |
   Random-effects parameters  |   Estimate   Std. err.     [95% conf. interval]
 -----------------------------+------------------------------------------------
 region: Unstructured         |
-                     var(U0) |   .5064182   .3001106      .1585167    1.617869
+                     var(U0) |   .5064182   .3001166       .158513    1.617907
                      var(U1) |   .0000675   .0000329       .000026    .0001753
-                  cov(U0,U1) |  -.0047686   .0027319      -.010123    .0005858
+                  cov(U0,U1) |  -.0047686   .0027319     -.0101231    .0005858
 -----------------------------+------------------------------------------------
 region&gt;state: Identity       |
-                    var(U11) |   .6088354   .1384617      .3898694    .9507812
+                    var(U11) |   .6088354   .1384609      .3898703     .950779
 -----------------------------+------------------------------------------------
 Residual variance:           |
   Exponential t              |
@@ -1084,7 +1084,7 @@ Residual variance:           |
 </div>
 </section><section id="r-2" class="level3" data-number="37.3.2"><h3 data-number="37.3.2" class="anchored" data-anchor-id="r-2">
 <span class="header-section-number">37.3.2</span> R</h3>
-<p>With centred time, R and Stata agree.</p>
+<p>With centred time the R and Stata log likelihoods agree to three decimals. The estimates of the variance-function parameter agree to four decimals.</p>
 <div class="cell">
 <details open="" class="code-fold"><summary>Code</summary><div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb15"><pre class="downlit sourceCode r code-with-copy"><code class="sourceCode R"><span><span class="va">lme_growth1</span><span class="op">&lt;-</span><span class="fu"><a href="https://rdrr.io/pkg/nlme/man/lme.html">lme</a></span><span class="op">(</span><span class="va">gsp</span> <span class="op">~</span> <span class="va">t</span>, random <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html">list</a></span><span class="op">(</span>region<span class="op">=</span><span class="fu"><a href="https://rdrr.io/pkg/nlme/man/pdSymm.html">pdSymm</a></span><span class="op">(</span><span class="op">~</span><span class="va">t</span><span class="op">)</span>, state<span class="op">=</span><span class="fu"><a href="https://rdrr.io/pkg/nlme/man/pdIdent.html">pdIdent</a></span><span class="op">(</span><span class="op">~</span><span class="fl">1</span><span class="op">)</span><span class="op">)</span>,data<span class="op">=</span><span class="va">data</span>, method<span class="op">=</span><span class="st">"ML"</span><span class="op">)</span></span>
 <span><span class="va">lme_growth2</span><span class="op">&lt;-</span><span class="fu"><a href="https://rdrr.io/r/stats/update.html">update</a></span><span class="op">(</span><span class="va">lme_growth1</span>,weights<span class="op">=</span><span class="fu"><a href="https://rdrr.io/pkg/nlme/man/varExp.html">varExp</a></span><span class="op">(</span> form <span class="op">=</span> <span class="op">~</span> <span class="va">t</span><span class="op">)</span>, method<span class="op">=</span><span class="st">"ML"</span>, control <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/pkg/nlme/man/lmeControl.html">lmeControl</a></span><span class="op">(</span>opt <span class="op">=</span> <span class="st">"optim"</span><span class="op">)</span><span class="op">)</span></span>
@@ -1139,8 +1139,8 @@ Number of Groups:
 </div>
 </section></section><section id="summary" class="level2" data-number="37.4"><h2 data-number="37.4" class="anchored" data-anchor-id="summary">
 <span class="header-section-number">37.4</span> Summary</h2>
-<p>Stata’s <code>mixed</code> and <code>menl</code> and R’s <code>lme4</code> and <code>nlme</code> fit the same multilevel models with different syntax and different printed quantities. In the three-level random-intercept model for state productivity, <code>lmer</code> and <code>lme</code> agree exactly. One reports variances and the other standard deviations, and squaring the latter returns the former. Most of the variation lies between regions and between states, with little within a state over time.</p>
-<p>The growth model and the consensus emergence model, a growth model whose residual variance changes exponentially over time, give the same answers in R and Stata once two things match: time is centred at the first year, and the random intercept and slope are allowed to correlate in every package (<code>menl</code> and <code>mixed</code> default to independent random effects, <code>lmer</code> and <code>lme</code> to correlated ones). Then all four growth fits reach a log likelihood of 888.824, and both emergence fits reach 908.408 with the same variance-function parameter, 0.0557. With raw calendar years the emergence model did not converge, and the packages disagreed.</p>
+<p>For the random-intercept model we need to match ML or REML as well as the grouping structure. The two R variance estimates agree to the displayed precision after we square the reported standard deviations.</p>
+<p>With ML and a correlated region intercept and slope, all four growth fits reach a log likelihood of 888.824. Both emergence fits reach 908.408 with <span class="math inline">\(\gamma\approx0.0557\)</span>. From 1970 to 1986 this implies a residual standard deviation about 2.44 times as large and a residual variance about 5.94 times as large.</p>
 
 
 <!-- -->
@@ -1617,213 +1617,203 @@ Lang, Jonas W. B., Paul D. Bliese, and Alex de Voogt. 2018. <span>“Modeling Co
 <span id="cb19-4"><a href="#cb19-4" aria-hidden="true" tabindex="-1"></a><span class="co">---</span></span>
 <span id="cb19-5"><a href="#cb19-5" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb19-6"><a href="#cb19-6" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb19-7"><a href="#cb19-7" aria-hidden="true" tabindex="-1"></a>This post is a demo for doing the same multi-level models with R and stata.  R's multilevel models are mostly done with lme4 and nlme.  Stata's multilevel models are mostly done with mixed and menl.  The two packages are not exactly the same.  <span class="in">`mixed`</span> does in fact support several residual covariance structures via its <span class="in">`residuals()`</span> option (e.g. <span class="in">`residuals(exponential, t(year))`</span>, as well as <span class="in">`ar`</span>, <span class="in">`ma`</span>, <span class="in">`toeplitz`</span>, etc.) — so it's not that <span class="in">`mixed`</span> cannot handle a structured residual at all, but <span class="in">`menl`</span>'s nonlinear-mixed-model framework gives more flexibility to combine that with custom nonlinear mean/random-effect specifications (like the CEM model below), which is why we reach for it here.  Likewise, in R lme4's "lmer" does not allow this specification.  We have to use nlme.  But it's good to know how to do the same thing in both packages.</span>
+<span id="cb19-7"><a href="#cb19-7" aria-hidden="true" tabindex="-1"></a>We compare nested random intercepts, growth curves and a consensus emergence model <span class="co">[</span><span class="ot">@lang-2018</span><span class="co">]</span>. The last model lets residual standard deviation change exponentially with time. We use <span class="in">`menl`</span> and <span class="in">`nlme`</span> to specify this variance function. An exponential correlation function for pairs of residuals would address a different question.</span>
 <span id="cb19-8"><a href="#cb19-8" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb19-9"><a href="#cb19-9" aria-hidden="true" tabindex="-1"></a>For example, we want to do a consensus emergence model (CEM) as described in @lang-2018.  The CEM model is basically a growth model with the residual being a exponential function of the time variable.  We want to do the same thing in both R and stata.</span>
+<span id="cb19-9"><a href="#cb19-9" aria-hidden="true" tabindex="-1"></a>We start with simpler models.</span>
 <span id="cb19-10"><a href="#cb19-10" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb19-11"><a href="#cb19-11" aria-hidden="true" tabindex="-1"></a>We start with simpler models.</span>
-<span id="cb19-12"><a href="#cb19-12" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb19-15"><a href="#cb19-15" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
-<span id="cb19-16"><a href="#cb19-16" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: setup</span></span>
-<span id="cb19-17"><a href="#cb19-17" aria-hidden="true" tabindex="-1"></a><span class="co">#| include: false</span></span>
-<span id="cb19-18"><a href="#cb19-18" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb19-19"><a href="#cb19-19" aria-hidden="true" tabindex="-1"></a>knitr<span class="sc">::</span>opts_chunk<span class="sc">$</span><span class="fu">set</span>(<span class="at">echo =</span> <span class="cn">TRUE</span>)</span>
-<span id="cb19-20"><a href="#cb19-20" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb19-21"><a href="#cb19-21" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb19-24"><a href="#cb19-24" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
-<span id="cb19-25"><a href="#cb19-25" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: libs</span></span>
-<span id="cb19-26"><a href="#cb19-26" aria-hidden="true" tabindex="-1"></a><span class="co">#| include: false</span></span>
-<span id="cb19-27"><a href="#cb19-27" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb19-28"><a href="#cb19-28" aria-hidden="true" tabindex="-1"></a><span class="co"># Attach packages HERE, in an uncached chunk, rather than inside the</span></span>
-<span id="cb19-29"><a href="#cb19-29" aria-hidden="true" tabindex="-1"></a><span class="co"># `cache: true` chunk below. A cached chunk restores its *objects* on replay but</span></span>
-<span id="cb19-30"><a href="#cb19-30" aria-hidden="true" tabindex="-1"></a><span class="co"># does not re-run its `library()` calls, so the later uncached CEM chunk could not</span></span>
-<span id="cb19-31"><a href="#cb19-31" aria-hidden="true" tabindex="-1"></a><span class="co"># find nlme::lme and the whole CEM section rendered as</span></span>
-<span id="cb19-32"><a href="#cb19-32" aria-hidden="true" tabindex="-1"></a><span class="co"># "could not find function \"lme\"" errors.</span></span>
-<span id="cb19-33"><a href="#cb19-33" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(tidyverse)</span>
-<span id="cb19-34"><a href="#cb19-34" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(haven)</span>
-<span id="cb19-35"><a href="#cb19-35" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(dplyr)</span>
-<span id="cb19-36"><a href="#cb19-36" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(readxl)</span>
-<span id="cb19-37"><a href="#cb19-37" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(nlme)</span>
-<span id="cb19-38"><a href="#cb19-38" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(lme4)</span>
-<span id="cb19-39"><a href="#cb19-39" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb19-40"><a href="#cb19-40" aria-hidden="true" tabindex="-1"></a><span class="fu">## Stata and R syntax comparison for the same three level model</span></span>
+<span id="cb19-13"><a href="#cb19-13" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb19-14"><a href="#cb19-14" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: setup</span></span>
+<span id="cb19-15"><a href="#cb19-15" aria-hidden="true" tabindex="-1"></a><span class="co">#| include: false</span></span>
+<span id="cb19-16"><a href="#cb19-16" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb19-17"><a href="#cb19-17" aria-hidden="true" tabindex="-1"></a>knitr<span class="sc">::</span>opts_chunk<span class="sc">$</span><span class="fu">set</span>(<span class="at">echo =</span> <span class="cn">TRUE</span>)</span>
+<span id="cb19-18"><a href="#cb19-18" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb19-19"><a href="#cb19-19" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb19-22"><a href="#cb19-22" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb19-23"><a href="#cb19-23" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: libs</span></span>
+<span id="cb19-24"><a href="#cb19-24" aria-hidden="true" tabindex="-1"></a><span class="co">#| include: false</span></span>
+<span id="cb19-25"><a href="#cb19-25" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb19-26"><a href="#cb19-26" aria-hidden="true" tabindex="-1"></a><span class="co"># Attach packages HERE, in an uncached chunk, rather than inside the</span></span>
+<span id="cb19-27"><a href="#cb19-27" aria-hidden="true" tabindex="-1"></a><span class="co"># `cache: true` chunk below. A cached chunk restores its *objects* on replay but</span></span>
+<span id="cb19-28"><a href="#cb19-28" aria-hidden="true" tabindex="-1"></a><span class="co"># does not re-run its `library()` calls, so the later uncached CEM chunk could not</span></span>
+<span id="cb19-29"><a href="#cb19-29" aria-hidden="true" tabindex="-1"></a><span class="co"># find nlme::lme and the whole CEM section rendered as</span></span>
+<span id="cb19-30"><a href="#cb19-30" aria-hidden="true" tabindex="-1"></a><span class="co"># "could not find function \"lme\"" errors.</span></span>
+<span id="cb19-31"><a href="#cb19-31" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(tidyverse)</span>
+<span id="cb19-32"><a href="#cb19-32" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(haven)</span>
+<span id="cb19-33"><a href="#cb19-33" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(dplyr)</span>
+<span id="cb19-34"><a href="#cb19-34" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(readxl)</span>
+<span id="cb19-35"><a href="#cb19-35" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(nlme)</span>
+<span id="cb19-36"><a href="#cb19-36" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(lme4)</span>
+<span id="cb19-37"><a href="#cb19-37" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb19-38"><a href="#cb19-38" aria-hidden="true" tabindex="-1"></a><span class="fu">## Stata and R syntax comparison for the same three level model</span></span>
+<span id="cb19-39"><a href="#cb19-39" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb19-40"><a href="#cb19-40" aria-hidden="true" tabindex="-1"></a>We use one random intercept for each region and one for each state within a region. In <span class="in">`nlme::lme`</span> we list the region first. Each state code here identifies one region, so the state indicator also identifies the region and state pair. If we reverse the order, the state and the region within that state identify the same group. We can then estimate only the sum of those two variances. We also lose the correlation between different states in a region.</span>
 <span id="cb19-41"><a href="#cb19-41" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb19-42"><a href="#cb19-42" aria-hidden="true" tabindex="-1"></a>We run a three level model specified in stata with mixed and menl.   In R with nlme and lme4.  This is a random intercept model.  Only intercept is varying for each unit at each level.  In this data set supposedly state is nested within region.  There are situations that levels are not nested, then we need to specify cross effect models.  We do not discuss that here.  One point to watch: <span class="in">`nlme`</span>'s <span class="in">`lme`</span> function expects the grouping factors in the <span class="in">`random`</span> specification ordered from the *highest* level down. Here <span class="in">`state`</span> is nested within <span class="in">`region`</span>, so <span class="in">`region`</span> must be listed before <span class="in">`state`</span>; reversing the order leads <span class="in">`lme`</span> to treat regions as nested within states, which is not the intended structure.</span>
+<span id="cb19-42"><a href="#cb19-42" aria-hidden="true" tabindex="-1"></a>We show two ways to specify the nesting in <span class="in">`nlme`</span>.</span>
 <span id="cb19-43"><a href="#cb19-43" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb19-44"><a href="#cb19-44" aria-hidden="true" tabindex="-1"></a>There are different ways to specify this model in nlme.  I show two ways here (including lme2 which is commented out). </span>
+<span id="cb19-44"><a href="#cb19-44" aria-hidden="true" tabindex="-1"></a><span class="fu">### Stata</span></span>
 <span id="cb19-45"><a href="#cb19-45" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb19-46"><a href="#cb19-46" aria-hidden="true" tabindex="-1"></a><span class="fu">### Stata</span></span>
-<span id="cb19-47"><a href="#cb19-47" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb19-50"><a href="#cb19-50" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
-<span id="cb19-51"><a href="#cb19-51" aria-hidden="true" tabindex="-1"></a><span class="co">#| include: false</span></span>
-<span id="cb19-52"><a href="#cb19-52" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb19-53"><a href="#cb19-53" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(Statamarkdown)</span>
-<span id="cb19-54"><a href="#cb19-54" aria-hidden="true" tabindex="-1"></a>stataexe <span class="ot">&lt;-</span> <span class="fu">find_stata</span>()</span>
-<span id="cb19-55"><a href="#cb19-55" aria-hidden="true" tabindex="-1"></a><span class="co">#stataexe &lt;- "/usr/local/bin/stata"</span></span>
-<span id="cb19-56"><a href="#cb19-56" aria-hidden="true" tabindex="-1"></a>knitr<span class="sc">::</span>opts_chunk<span class="sc">$</span><span class="fu">set</span>(<span class="at">engine.path=</span><span class="fu">list</span>(<span class="at">stata=</span>stataexe))</span>
-<span id="cb19-57"><a href="#cb19-57" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb19-58"><a href="#cb19-58" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb19-61"><a href="#cb19-61" aria-hidden="true" tabindex="-1"></a><span class="in">```{stata}</span></span>
-<span id="cb19-62"><a href="#cb19-62" aria-hidden="true" tabindex="-1"></a><span class="in">*| label: stata1</span></span>
-<span id="cb19-63"><a href="#cb19-63" aria-hidden="true" tabindex="-1"></a><span class="in">*| echo: true</span></span>
-<span id="cb19-64"><a href="#cb19-64" aria-hidden="true" tabindex="-1"></a><span class="in">*| collectcode: true</span></span>
-<span id="cb19-65"><a href="#cb19-65" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb19-66"><a href="#cb19-66" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb19-67"><a href="#cb19-67" aria-hidden="true" tabindex="-1"></a><span class="in">* let's see how to use menl</span></span>
-<span id="cb19-68"><a href="#cb19-68" aria-hidden="true" tabindex="-1"></a><span class="in">webuse productivity</span></span>
-<span id="cb19-69"><a href="#cb19-69" aria-hidden="true" tabindex="-1"></a><span class="in">* to replicate mixed with menl</span></span>
-<span id="cb19-70"><a href="#cb19-70" aria-hidden="true" tabindex="-1"></a><span class="in">mixed gsp || region: || state:</span></span>
-<span id="cb19-71"><a href="#cb19-71" aria-hidden="true" tabindex="-1"></a><span class="in">menl gsp = {b1:},  define(b1: U1[region] UU1[region&gt;state])</span></span>
-<span id="cb19-72"><a href="#cb19-72" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb19-48"><a href="#cb19-48" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb19-49"><a href="#cb19-49" aria-hidden="true" tabindex="-1"></a><span class="co">#| include: false</span></span>
+<span id="cb19-50"><a href="#cb19-50" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb19-51"><a href="#cb19-51" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(Statamarkdown)</span>
+<span id="cb19-52"><a href="#cb19-52" aria-hidden="true" tabindex="-1"></a>stataexe <span class="ot">&lt;-</span> <span class="fu">find_stata</span>()</span>
+<span id="cb19-53"><a href="#cb19-53" aria-hidden="true" tabindex="-1"></a><span class="co">#stataexe &lt;- "/usr/local/bin/stata"</span></span>
+<span id="cb19-54"><a href="#cb19-54" aria-hidden="true" tabindex="-1"></a>knitr<span class="sc">::</span>opts_chunk<span class="sc">$</span><span class="fu">set</span>(<span class="at">engine.path=</span><span class="fu">list</span>(<span class="at">stata=</span>stataexe))</span>
+<span id="cb19-55"><a href="#cb19-55" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb19-56"><a href="#cb19-56" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb19-59"><a href="#cb19-59" aria-hidden="true" tabindex="-1"></a><span class="in">```{stata}</span></span>
+<span id="cb19-60"><a href="#cb19-60" aria-hidden="true" tabindex="-1"></a><span class="in">*| label: stata1</span></span>
+<span id="cb19-61"><a href="#cb19-61" aria-hidden="true" tabindex="-1"></a><span class="in">*| echo: true</span></span>
+<span id="cb19-62"><a href="#cb19-62" aria-hidden="true" tabindex="-1"></a><span class="in">*| collectcode: true</span></span>
+<span id="cb19-63"><a href="#cb19-63" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb19-64"><a href="#cb19-64" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb19-65"><a href="#cb19-65" aria-hidden="true" tabindex="-1"></a><span class="in">* let's see how to use menl</span></span>
+<span id="cb19-66"><a href="#cb19-66" aria-hidden="true" tabindex="-1"></a><span class="in">webuse productivity</span></span>
+<span id="cb19-67"><a href="#cb19-67" aria-hidden="true" tabindex="-1"></a><span class="in">* to replicate mixed with menl</span></span>
+<span id="cb19-68"><a href="#cb19-68" aria-hidden="true" tabindex="-1"></a><span class="in">mixed gsp || region: || state:</span></span>
+<span id="cb19-69"><a href="#cb19-69" aria-hidden="true" tabindex="-1"></a><span class="in">menl gsp = {b1:},  define(b1: U1[region] UU1[region&gt;state])</span></span>
+<span id="cb19-70"><a href="#cb19-70" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb19-71"><a href="#cb19-71" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb19-72"><a href="#cb19-72" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
 <span id="cb19-73"><a href="#cb19-73" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb19-74"><a href="#cb19-74" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb19-74"><a href="#cb19-74" aria-hidden="true" tabindex="-1"></a><span class="fu">### R</span></span>
 <span id="cb19-75"><a href="#cb19-75" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb19-76"><a href="#cb19-76" aria-hidden="true" tabindex="-1"></a><span class="fu">### R</span></span>
+<span id="cb19-76"><a href="#cb19-76" aria-hidden="true" tabindex="-1"></a>The <span class="in">`productivity`</span> data contain 816 observations on log gross state product. Each of the 48 states belongs to one of nine regions. We observe each state for 17 years.</span>
 <span id="cb19-77"><a href="#cb19-77" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb19-78"><a href="#cb19-78" aria-hidden="true" tabindex="-1"></a>The data are <span class="in">`productivity`</span>: 816 observations of gross state product, with 48</span>
-<span id="cb19-79"><a href="#cb19-79" aria-hidden="true" tabindex="-1"></a>states nested in 9 regions, 17 years each. The model is intercept-only with</span>
-<span id="cb19-80"><a href="#cb19-80" aria-hidden="true" tabindex="-1"></a>random intercepts at both levels.</span>
+<span id="cb19-78"><a href="#cb19-78" aria-hidden="true" tabindex="-1"></a>The Stata fits above use maximum likelihood (ML). The two R fits below use restricted maximum likelihood (REML). Both R fits give a fixed intercept of 10.665. The estimated variances for regions, states and residuals are 0.50977, 0.60775 and 0.02466. Squaring the standard deviations in the <span class="in">`lme`</span> random-effects table gives the <span class="in">`lmer`</span> variances up to rounding.</span>
+<span id="cb19-79"><a href="#cb19-79" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb19-80"><a href="#cb19-80" aria-hidden="true" tabindex="-1"></a>The ML estimate of the region variance is 0.43761. To compare on the same criterion, use <span class="in">`REML = FALSE`</span> in <span class="in">`lmer`</span> and <span class="in">`method = "ML"`</span> in <span class="in">`lme`</span>. Both then reproduce the Stata log likelihood of 200.862.</span>
 <span id="cb19-81"><a href="#cb19-81" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb19-82"><a href="#cb19-82" aria-hidden="true" tabindex="-1"></a>These two R packages return same results.  Note that lmer reports variance, while lme reports standard deviation.</span>
+<span id="cb19-82"><a href="#cb19-82" aria-hidden="true" tabindex="-1"></a>Under REML two distinct observations on the same state share both random intercepts. Their fitted correlation is $(0.50977+0.60775)/(0.50977+0.60775+0.02466)$, about 0.978. Different states in one region share only the region effect, giving a correlation of about 0.446.</span>
 <span id="cb19-83"><a href="#cb19-83" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb19-84"><a href="#cb19-84" aria-hidden="true" tabindex="-1"></a>And they do: <span class="in">`lmer`</span> reports variances of 0.60775 for state-within-region and</span>
-<span id="cb19-85"><a href="#cb19-85" aria-hidden="true" tabindex="-1"></a>0.50977 for region, with a residual of 0.02466; <span class="in">`lme`</span> reports the corresponding</span>
-<span id="cb19-86"><a href="#cb19-86" aria-hidden="true" tabindex="-1"></a>standard deviations 0.77958, 0.71398 and 0.15705. Squaring the <span class="in">`lme`</span> figures</span>
-<span id="cb19-87"><a href="#cb19-87" aria-hidden="true" tabindex="-1"></a>returns the <span class="in">`lmer`</span> ones ($0.77958^2 = 0.6077$), so the two agree exactly and</span>
-<span id="cb19-88"><a href="#cb19-88" aria-hidden="true" tabindex="-1"></a>differ only in what they choose to print. The fixed intercept is 10.665 either</span>
-<span id="cb19-89"><a href="#cb19-89" aria-hidden="true" tabindex="-1"></a>way.</span>
-<span id="cb19-90"><a href="#cb19-90" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb19-91"><a href="#cb19-91" aria-hidden="true" tabindex="-1"></a>Note where the variance sits: between regions and between states, with almost</span>
-<span id="cb19-92"><a href="#cb19-92" aria-hidden="true" tabindex="-1"></a>none left within a state over time — the residual standard deviation of 0.157 is</span>
-<span id="cb19-93"><a href="#cb19-93" aria-hidden="true" tabindex="-1"></a>about a fifth of the state-level one. Most of the variation in this outcome is</span>
-<span id="cb19-94"><a href="#cb19-94" aria-hidden="true" tabindex="-1"></a>cross-sectional, not longitudinal.</span>
-<span id="cb19-95"><a href="#cb19-95" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb19-98"><a href="#cb19-98" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
-<span id="cb19-99"><a href="#cb19-99" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: r1</span></span>
-<span id="cb19-100"><a href="#cb19-100" aria-hidden="true" tabindex="-1"></a><span class="co">#| echo: true</span></span>
-<span id="cb19-101"><a href="#cb19-101" aria-hidden="true" tabindex="-1"></a><span class="co">#| cache: true</span></span>
-<span id="cb19-102"><a href="#cb19-102" aria-hidden="true" tabindex="-1"></a><span class="co">#| collectcode: true</span></span>
-<span id="cb19-103"><a href="#cb19-103" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb19-104"><a href="#cb19-104" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb19-105"><a href="#cb19-105" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(tidyverse)</span>
-<span id="cb19-106"><a href="#cb19-106" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(haven)</span>
-<span id="cb19-107"><a href="#cb19-107" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(dplyr)</span>
-<span id="cb19-108"><a href="#cb19-108" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(readxl)</span>
-<span id="cb19-109"><a href="#cb19-109" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(nlme)</span>
-<span id="cb19-110"><a href="#cb19-110" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(lme4)</span>
-<span id="cb19-111"><a href="#cb19-111" aria-hidden="true" tabindex="-1"></a>data <span class="ot">&lt;-</span> <span class="fu">read_dta</span>(<span class="st">'https://www.stata-press.com/data/r18/productivity.dta'</span>)</span>
-<span id="cb19-112"><a href="#cb19-112" aria-hidden="true" tabindex="-1"></a><span class="co"># lme4 for three level model</span></span>
-<span id="cb19-113"><a href="#cb19-113" aria-hidden="true" tabindex="-1"></a><span class="co"># (1|region) + (1|state) specifies CROSSED random effects; it numerically</span></span>
-<span id="cb19-114"><a href="#cb19-114" aria-hidden="true" tabindex="-1"></a><span class="co"># coincides with the intended nested structure here only because each</span></span>
-<span id="cb19-115"><a href="#cb19-115" aria-hidden="true" tabindex="-1"></a><span class="co"># state's label happens to be unique across the whole dataset (never reused</span></span>
-<span id="cb19-116"><a href="#cb19-116" aria-hidden="true" tabindex="-1"></a><span class="co"># across regions) -- verified: identical logLik to the explicitly nested</span></span>
-<span id="cb19-117"><a href="#cb19-117" aria-hidden="true" tabindex="-1"></a><span class="co"># (1|region/state) below. The nested form is the conceptually correct one</span></span>
-<span id="cb19-118"><a href="#cb19-118" aria-hidden="true" tabindex="-1"></a><span class="co"># and is robust even if state labels were ever reused across regions.</span></span>
-<span id="cb19-119"><a href="#cb19-119" aria-hidden="true" tabindex="-1"></a>lmer1 <span class="ot">&lt;-</span> <span class="fu">lmer</span>(gsp <span class="sc">~</span> <span class="dv">1</span> <span class="sc">+</span> (<span class="dv">1</span><span class="sc">|</span>region<span class="sc">/</span>state), <span class="at">data=</span>data)</span>
-<span id="cb19-120"><a href="#cb19-120" aria-hidden="true" tabindex="-1"></a><span class="fu">summary</span>(lmer1)</span>
-<span id="cb19-121"><a href="#cb19-121" aria-hidden="true" tabindex="-1"></a>lme1 <span class="ot">&lt;-</span> <span class="fu">lme</span>(gsp <span class="sc">~</span> <span class="dv">1</span>, <span class="at">random=</span> <span class="fu">list</span>( <span class="at">region=</span><span class="sc">~</span><span class="dv">1</span>, <span class="at">state=</span><span class="sc">~</span><span class="dv">1</span>), <span class="at">data=</span>data)</span>
-<span id="cb19-122"><a href="#cb19-122" aria-hidden="true" tabindex="-1"></a><span class="co">#or</span></span>
-<span id="cb19-123"><a href="#cb19-123" aria-hidden="true" tabindex="-1"></a><span class="co">#lme1 &lt;- lme(gsp ~ 1, random= list(region = pdSymm(~1), state=pdSymm(~1)), data=data)</span></span>
-<span id="cb19-124"><a href="#cb19-124" aria-hidden="true" tabindex="-1"></a><span class="co">#but</span></span>
-<span id="cb19-125"><a href="#cb19-125" aria-hidden="true" tabindex="-1"></a><span class="co">#lme1 &lt;- lme(gsp ~ 1, random= list( state=~1, region=~1), data=data)</span></span>
-<span id="cb19-126"><a href="#cb19-126" aria-hidden="true" tabindex="-1"></a><span class="co">#would be a different result!</span></span>
-<span id="cb19-127"><a href="#cb19-127" aria-hidden="true" tabindex="-1"></a><span class="co">#The other way to specify:</span></span>
-<span id="cb19-128"><a href="#cb19-128" aria-hidden="true" tabindex="-1"></a><span class="co">#lme2 &lt;- lme(gsp ~ 1, random= ~ 1 | region/state, data=data)</span></span>
-<span id="cb19-129"><a href="#cb19-129" aria-hidden="true" tabindex="-1"></a><span class="fu">summary</span>(lme1)</span>
-<span id="cb19-130"><a href="#cb19-130" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb19-131"><a href="#cb19-131" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb19-86"><a href="#cb19-86" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb19-87"><a href="#cb19-87" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: r1</span></span>
+<span id="cb19-88"><a href="#cb19-88" aria-hidden="true" tabindex="-1"></a><span class="co">#| echo: true</span></span>
+<span id="cb19-89"><a href="#cb19-89" aria-hidden="true" tabindex="-1"></a><span class="co">#| cache: true</span></span>
+<span id="cb19-90"><a href="#cb19-90" aria-hidden="true" tabindex="-1"></a><span class="co">#| collectcode: true</span></span>
+<span id="cb19-91"><a href="#cb19-91" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb19-92"><a href="#cb19-92" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb19-93"><a href="#cb19-93" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(tidyverse)</span>
+<span id="cb19-94"><a href="#cb19-94" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(haven)</span>
+<span id="cb19-95"><a href="#cb19-95" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(dplyr)</span>
+<span id="cb19-96"><a href="#cb19-96" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(readxl)</span>
+<span id="cb19-97"><a href="#cb19-97" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(nlme)</span>
+<span id="cb19-98"><a href="#cb19-98" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(lme4)</span>
+<span id="cb19-99"><a href="#cb19-99" aria-hidden="true" tabindex="-1"></a>data <span class="ot">&lt;-</span> <span class="fu">read_dta</span>(<span class="st">'https://www.stata-press.com/data/r18/productivity.dta'</span>)</span>
+<span id="cb19-100"><a href="#cb19-100" aria-hidden="true" tabindex="-1"></a><span class="co"># lme4 for three level model</span></span>
+<span id="cb19-101"><a href="#cb19-101" aria-hidden="true" tabindex="-1"></a><span class="co"># (1|region) + (1|state) specifies CROSSED random effects; it numerically</span></span>
+<span id="cb19-102"><a href="#cb19-102" aria-hidden="true" tabindex="-1"></a><span class="co"># coincides with the intended nested structure here only because each</span></span>
+<span id="cb19-103"><a href="#cb19-103" aria-hidden="true" tabindex="-1"></a><span class="co"># state's label happens to be unique across the whole dataset (never reused</span></span>
+<span id="cb19-104"><a href="#cb19-104" aria-hidden="true" tabindex="-1"></a><span class="co"># across regions) -- verified: identical logLik to the explicitly nested</span></span>
+<span id="cb19-105"><a href="#cb19-105" aria-hidden="true" tabindex="-1"></a><span class="co"># (1|region/state) below. The nested form is the conceptually correct one</span></span>
+<span id="cb19-106"><a href="#cb19-106" aria-hidden="true" tabindex="-1"></a><span class="co"># and is robust even if state labels were ever reused across regions.</span></span>
+<span id="cb19-107"><a href="#cb19-107" aria-hidden="true" tabindex="-1"></a>lmer1 <span class="ot">&lt;-</span> <span class="fu">lmer</span>(gsp <span class="sc">~</span> <span class="dv">1</span> <span class="sc">+</span> (<span class="dv">1</span><span class="sc">|</span>region<span class="sc">/</span>state), <span class="at">data=</span>data)</span>
+<span id="cb19-108"><a href="#cb19-108" aria-hidden="true" tabindex="-1"></a><span class="fu">summary</span>(lmer1)</span>
+<span id="cb19-109"><a href="#cb19-109" aria-hidden="true" tabindex="-1"></a>lme1 <span class="ot">&lt;-</span> <span class="fu">lme</span>(gsp <span class="sc">~</span> <span class="dv">1</span>, <span class="at">random=</span> <span class="fu">list</span>( <span class="at">region=</span><span class="sc">~</span><span class="dv">1</span>, <span class="at">state=</span><span class="sc">~</span><span class="dv">1</span>), <span class="at">data=</span>data)</span>
+<span id="cb19-110"><a href="#cb19-110" aria-hidden="true" tabindex="-1"></a><span class="co">#or</span></span>
+<span id="cb19-111"><a href="#cb19-111" aria-hidden="true" tabindex="-1"></a><span class="co">#lme1 &lt;- lme(gsp ~ 1, random= list(region = pdSymm(~1), state=pdSymm(~1)), data=data)</span></span>
+<span id="cb19-112"><a href="#cb19-112" aria-hidden="true" tabindex="-1"></a><span class="co">#but</span></span>
+<span id="cb19-113"><a href="#cb19-113" aria-hidden="true" tabindex="-1"></a><span class="co">#lme1 &lt;- lme(gsp ~ 1, random= list( state=~1, region=~1), data=data)</span></span>
+<span id="cb19-114"><a href="#cb19-114" aria-hidden="true" tabindex="-1"></a><span class="co">#would be a different result!</span></span>
+<span id="cb19-115"><a href="#cb19-115" aria-hidden="true" tabindex="-1"></a><span class="co">#The other way to specify:</span></span>
+<span id="cb19-116"><a href="#cb19-116" aria-hidden="true" tabindex="-1"></a><span class="co">#lme2 &lt;- lme(gsp ~ 1, random= ~ 1 | region/state, data=data)</span></span>
+<span id="cb19-117"><a href="#cb19-117" aria-hidden="true" tabindex="-1"></a><span class="fu">summary</span>(lme1)</span>
+<span id="cb19-118"><a href="#cb19-118" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb19-119"><a href="#cb19-119" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb19-120"><a href="#cb19-120" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb19-121"><a href="#cb19-121" aria-hidden="true" tabindex="-1"></a><span class="fu">## A growth model in R and stata</span></span>
+<span id="cb19-122"><a href="#cb19-122" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb19-123"><a href="#cb19-123" aria-hidden="true" tabindex="-1"></a>We set $t=0$ in 1970 and fit a common trend with a correlated region intercept and slope. We use ML throughout. All four fits reach a log likelihood of 888.824. The estimated variance of the region slope is 0.000056. Constraining the intercept and slope covariance to zero gives a log likelihood of 884.943.</span>
+<span id="cb19-124"><a href="#cb19-124" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb19-125"><a href="#cb19-125" aria-hidden="true" tabindex="-1"></a><span class="fu">### Stata</span></span>
+<span id="cb19-128"><a href="#cb19-128" aria-hidden="true" tabindex="-1"></a><span class="in">```{stata}</span></span>
+<span id="cb19-129"><a href="#cb19-129" aria-hidden="true" tabindex="-1"></a><span class="in">*| label: stata2</span></span>
+<span id="cb19-130"><a href="#cb19-130" aria-hidden="true" tabindex="-1"></a><span class="in">*| echo: true</span></span>
+<span id="cb19-131"><a href="#cb19-131" aria-hidden="true" tabindex="-1"></a><span class="in">*| collectcode: true</span></span>
 <span id="cb19-132"><a href="#cb19-132" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb19-133"><a href="#cb19-133" aria-hidden="true" tabindex="-1"></a><span class="fu">## A growth model in R and stata</span></span>
-<span id="cb19-134"><a href="#cb19-134" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb19-135"><a href="#cb19-135" aria-hidden="true" tabindex="-1"></a>We implement a growth model in R and Stata, with time centred at 1970 and a correlated random intercept and slope for region. All four fits agree: <span class="in">`mixed`</span>, <span class="in">`menl`</span>, <span class="in">`lmer`</span> and <span class="in">`lme`</span> reach the same log likelihood, 888.824. The random slope on time is small (its variance is 0.000056), but it is estimated.  </span>
-<span id="cb19-136"><a href="#cb19-136" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb19-137"><a href="#cb19-137" aria-hidden="true" tabindex="-1"></a><span class="fu">### Stata</span></span>
-<span id="cb19-140"><a href="#cb19-140" aria-hidden="true" tabindex="-1"></a><span class="in">```{stata}</span></span>
-<span id="cb19-141"><a href="#cb19-141" aria-hidden="true" tabindex="-1"></a><span class="in">*| label: stata2</span></span>
-<span id="cb19-142"><a href="#cb19-142" aria-hidden="true" tabindex="-1"></a><span class="in">*| echo: true</span></span>
-<span id="cb19-143"><a href="#cb19-143" aria-hidden="true" tabindex="-1"></a><span class="in">*| collectcode: true</span></span>
-<span id="cb19-144"><a href="#cb19-144" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb19-145"><a href="#cb19-145" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb19-146"><a href="#cb19-146" aria-hidden="true" tabindex="-1"></a><span class="in">* same growth model with mixed and menl</span></span>
-<span id="cb19-147"><a href="#cb19-147" aria-hidden="true" tabindex="-1"></a><span class="in">* Stata's "mixed ... || region: year" defaults to an INDEPENDENT covariance</span></span>
-<span id="cb19-148"><a href="#cb19-148" aria-hidden="true" tabindex="-1"></a><span class="in">* structure for region's random intercept and slope (var(year), var(_cons),</span></span>
-<span id="cb19-149"><a href="#cb19-149" aria-hidden="true" tabindex="-1"></a><span class="in">* cov=0 by construction) -- verified via `estat recovariance`. R's lmer</span></span>
-<span id="cb19-150"><a href="#cb19-150" aria-hidden="true" tabindex="-1"></a><span class="in">* "(year|region)" and lme's "region=~year" both default to an UNSTRUCTURED</span></span>
-<span id="cb19-151"><a href="#cb19-151" aria-hidden="true" tabindex="-1"></a><span class="in">* (correlated) covariance. Add covariance(unstructured) to match R, in both</span></span>
-<span id="cb19-152"><a href="#cb19-152" aria-hidden="true" tabindex="-1"></a><span class="in">* mixed and menl (menl's random effects are also independent by default).</span></span>
-<span id="cb19-153"><a href="#cb19-153" aria-hidden="true" tabindex="-1"></a><span class="in">* Time is centred at the first year, t = year - 1970, so the random intercept</span></span>
-<span id="cb19-154"><a href="#cb19-154" aria-hidden="true" tabindex="-1"></a><span class="in">* is the region's level in 1970 rather than an extrapolation to year 0.</span></span>
-<span id="cb19-155"><a href="#cb19-155" aria-hidden="true" tabindex="-1"></a><span class="in">webuse productivity, clear</span></span>
-<span id="cb19-156"><a href="#cb19-156" aria-hidden="true" tabindex="-1"></a><span class="in">gen t = year - 1970</span></span>
-<span id="cb19-157"><a href="#cb19-157" aria-hidden="true" tabindex="-1"></a><span class="in">mixed gsp t || region: t, covariance(unstructured) || state:</span></span>
-<span id="cb19-158"><a href="#cb19-158" aria-hidden="true" tabindex="-1"></a><span class="in">menl gsp =  {b2:} + {U1[region]}*t, define(b2: t U0[region]  U11[region&gt;state]) covariance(U0 U1, unstructured)</span></span>
+<span id="cb19-133"><a href="#cb19-133" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb19-134"><a href="#cb19-134" aria-hidden="true" tabindex="-1"></a><span class="in">* same growth model with mixed and menl</span></span>
+<span id="cb19-135"><a href="#cb19-135" aria-hidden="true" tabindex="-1"></a><span class="in">* Stata's "mixed ... || region: year" defaults to an INDEPENDENT covariance</span></span>
+<span id="cb19-136"><a href="#cb19-136" aria-hidden="true" tabindex="-1"></a><span class="in">* structure for region's random intercept and slope (var(year), var(_cons),</span></span>
+<span id="cb19-137"><a href="#cb19-137" aria-hidden="true" tabindex="-1"></a><span class="in">* cov=0 by construction) -- verified via `estat recovariance`. R's lmer</span></span>
+<span id="cb19-138"><a href="#cb19-138" aria-hidden="true" tabindex="-1"></a><span class="in">* "(year|region)" and lme's "region=~year" both default to an UNSTRUCTURED</span></span>
+<span id="cb19-139"><a href="#cb19-139" aria-hidden="true" tabindex="-1"></a><span class="in">* (correlated) covariance. Add covariance(unstructured) to match R, in both</span></span>
+<span id="cb19-140"><a href="#cb19-140" aria-hidden="true" tabindex="-1"></a><span class="in">* mixed and menl (menl's random effects are also independent by default).</span></span>
+<span id="cb19-141"><a href="#cb19-141" aria-hidden="true" tabindex="-1"></a><span class="in">* Time is centred at the first year, t = year - 1970, so the random intercept</span></span>
+<span id="cb19-142"><a href="#cb19-142" aria-hidden="true" tabindex="-1"></a><span class="in">* is the region's level in 1970 rather than an extrapolation to year 0.</span></span>
+<span id="cb19-143"><a href="#cb19-143" aria-hidden="true" tabindex="-1"></a><span class="in">webuse productivity, clear</span></span>
+<span id="cb19-144"><a href="#cb19-144" aria-hidden="true" tabindex="-1"></a><span class="in">gen t = year - 1970</span></span>
+<span id="cb19-145"><a href="#cb19-145" aria-hidden="true" tabindex="-1"></a><span class="in">mixed gsp t || region: t, covariance(unstructured) || state:</span></span>
+<span id="cb19-146"><a href="#cb19-146" aria-hidden="true" tabindex="-1"></a><span class="in">menl gsp =  {b2:} + {U1[region]}*t, define(b2: t U0[region]  U11[region&gt;state]) covariance(U0 U1, unstructured)</span></span>
+<span id="cb19-147"><a href="#cb19-147" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb19-148"><a href="#cb19-148" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb19-149"><a href="#cb19-149" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb19-150"><a href="#cb19-150" aria-hidden="true" tabindex="-1"></a><span class="fu">### R</span></span>
+<span id="cb19-151"><a href="#cb19-151" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb19-154"><a href="#cb19-154" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb19-155"><a href="#cb19-155" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: r2</span></span>
+<span id="cb19-156"><a href="#cb19-156" aria-hidden="true" tabindex="-1"></a><span class="co">#| echo: true</span></span>
+<span id="cb19-157"><a href="#cb19-157" aria-hidden="true" tabindex="-1"></a><span class="co">#| cache: true</span></span>
+<span id="cb19-158"><a href="#cb19-158" aria-hidden="true" tabindex="-1"></a><span class="co">#| collectcode: true</span></span>
 <span id="cb19-159"><a href="#cb19-159" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb19-160"><a href="#cb19-160" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb19-161"><a href="#cb19-161" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb19-162"><a href="#cb19-162" aria-hidden="true" tabindex="-1"></a><span class="fu">### R</span></span>
-<span id="cb19-163"><a href="#cb19-163" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb19-166"><a href="#cb19-166" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
-<span id="cb19-167"><a href="#cb19-167" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: r2</span></span>
-<span id="cb19-168"><a href="#cb19-168" aria-hidden="true" tabindex="-1"></a><span class="co">#| echo: true</span></span>
-<span id="cb19-169"><a href="#cb19-169" aria-hidden="true" tabindex="-1"></a><span class="co">#| cache: true</span></span>
-<span id="cb19-170"><a href="#cb19-170" aria-hidden="true" tabindex="-1"></a><span class="co">#| collectcode: true</span></span>
+<span id="cb19-160"><a href="#cb19-160" aria-hidden="true" tabindex="-1"></a><span class="co"># lme4 for three level model, growth model</span></span>
+<span id="cb19-161"><a href="#cb19-161" aria-hidden="true" tabindex="-1"></a>data<span class="sc">$</span>t <span class="ot">&lt;-</span> data<span class="sc">$</span>year <span class="sc">-</span> <span class="dv">1970</span>   <span class="co"># centre time at the first year, as in Stata</span></span>
+<span id="cb19-162"><a href="#cb19-162" aria-hidden="true" tabindex="-1"></a><span class="co"># state codes are unique across regions, so (1|state) is the nested state effect</span></span>
+<span id="cb19-163"><a href="#cb19-163" aria-hidden="true" tabindex="-1"></a>lmer_growth1 <span class="ot">&lt;-</span> <span class="fu">lmer</span>(gsp <span class="sc">~</span> <span class="dv">1</span> <span class="sc">+</span> t <span class="sc">+</span> (t<span class="sc">|</span>region) <span class="sc">+</span>  (<span class="dv">1</span><span class="sc">|</span>state), <span class="at">data=</span>data,  <span class="at">REML=</span><span class="cn">FALSE</span>,</span>
+<span id="cb19-164"><a href="#cb19-164" aria-hidden="true" tabindex="-1"></a>                     <span class="at">control =</span> <span class="fu">lmerControl</span>(<span class="at">optimizer =</span> <span class="st">"bobyqa"</span>))</span>
+<span id="cb19-165"><a href="#cb19-165" aria-hidden="true" tabindex="-1"></a><span class="fu">summary</span>(lmer_growth1)</span>
+<span id="cb19-166"><a href="#cb19-166" aria-hidden="true" tabindex="-1"></a><span class="co"># nlme for three level model, growth model</span></span>
+<span id="cb19-167"><a href="#cb19-167" aria-hidden="true" tabindex="-1"></a><span class="co">#lme_growth1&lt;-lme(gsp ~ year, random = list(region=pdSymm(~year), state=pdIdent(~1)),data=data, method="ML")</span></span>
+<span id="cb19-168"><a href="#cb19-168" aria-hidden="true" tabindex="-1"></a>lme_growth1<span class="ot">&lt;-</span><span class="fu">lme</span>(gsp <span class="sc">~</span> t, <span class="at">random =</span> <span class="fu">list</span>(<span class="at">region=</span><span class="sc">~</span>t, <span class="at">state=</span><span class="sc">~</span><span class="dv">1</span>),<span class="at">data=</span>data, <span class="at">method=</span><span class="st">"ML"</span>)</span>
+<span id="cb19-169"><a href="#cb19-169" aria-hidden="true" tabindex="-1"></a><span class="fu">summary</span>(lme_growth1)</span>
+<span id="cb19-170"><a href="#cb19-170" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
 <span id="cb19-171"><a href="#cb19-171" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb19-172"><a href="#cb19-172" aria-hidden="true" tabindex="-1"></a><span class="co"># lme4 for three level model, growth model</span></span>
-<span id="cb19-173"><a href="#cb19-173" aria-hidden="true" tabindex="-1"></a>data<span class="sc">$</span>t <span class="ot">&lt;-</span> data<span class="sc">$</span>year <span class="sc">-</span> <span class="dv">1970</span>   <span class="co"># centre time at the first year, as in Stata</span></span>
-<span id="cb19-174"><a href="#cb19-174" aria-hidden="true" tabindex="-1"></a><span class="co"># state codes are unique across regions, so (1|state) is the nested state effect</span></span>
-<span id="cb19-175"><a href="#cb19-175" aria-hidden="true" tabindex="-1"></a>lmer_growth1 <span class="ot">&lt;-</span> <span class="fu">lmer</span>(gsp <span class="sc">~</span> <span class="dv">1</span> <span class="sc">+</span> t <span class="sc">+</span> (t<span class="sc">|</span>region) <span class="sc">+</span>  (<span class="dv">1</span><span class="sc">|</span>state), <span class="at">data=</span>data,  <span class="at">REML=</span><span class="cn">FALSE</span>,</span>
-<span id="cb19-176"><a href="#cb19-176" aria-hidden="true" tabindex="-1"></a>                     <span class="at">control =</span> <span class="fu">lmerControl</span>(<span class="at">optimizer =</span> <span class="st">"bobyqa"</span>))</span>
-<span id="cb19-177"><a href="#cb19-177" aria-hidden="true" tabindex="-1"></a><span class="fu">summary</span>(lmer_growth1)</span>
-<span id="cb19-178"><a href="#cb19-178" aria-hidden="true" tabindex="-1"></a><span class="co"># nlme for three level model, growth model</span></span>
-<span id="cb19-179"><a href="#cb19-179" aria-hidden="true" tabindex="-1"></a><span class="co">#lme_growth1&lt;-lme(gsp ~ year, random = list(region=pdSymm(~year), state=pdIdent(~1)),data=data, method="ML")</span></span>
-<span id="cb19-180"><a href="#cb19-180" aria-hidden="true" tabindex="-1"></a>lme_growth1<span class="ot">&lt;-</span><span class="fu">lme</span>(gsp <span class="sc">~</span> t, <span class="at">random =</span> <span class="fu">list</span>(<span class="at">region=</span><span class="sc">~</span>t, <span class="at">state=</span><span class="sc">~</span><span class="dv">1</span>),<span class="at">data=</span>data, <span class="at">method=</span><span class="st">"ML"</span>)</span>
-<span id="cb19-181"><a href="#cb19-181" aria-hidden="true" tabindex="-1"></a><span class="fu">summary</span>(lme_growth1)</span>
-<span id="cb19-182"><a href="#cb19-182" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb19-183"><a href="#cb19-183" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb19-184"><a href="#cb19-184" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb19-185"><a href="#cb19-185" aria-hidden="true" tabindex="-1"></a><span class="fu">## CEM in R and Stata</span></span>
-<span id="cb19-186"><a href="#cb19-186" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb19-187"><a href="#cb19-187" aria-hidden="true" tabindex="-1"></a>"CEM" is a growth model with the residual being a exponential function of the time variable.  </span>
-<span id="cb19-188"><a href="#cb19-188" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb19-189"><a href="#cb19-189" aria-hidden="true" tabindex="-1"></a><span class="fu">### Stata</span></span>
+<span id="cb19-172"><a href="#cb19-172" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb19-173"><a href="#cb19-173" aria-hidden="true" tabindex="-1"></a>The printed standard errors differ slightly. For the trend, <span class="in">`mixed`</span> reports 0.0025397 and <span class="in">`menl`</span> reports 0.0025428. The ratio agrees up to rounding with $\sqrt{816/814}$, the adjustment that <span class="in">`summary.lme`</span> applies for two fixed coefficients under ML. Use <span class="in">`summary(lme_growth1, adjustSigma = FALSE)`</span> to compare the unadjusted standard error.</span>
+<span id="cb19-174"><a href="#cb19-174" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb19-175"><a href="#cb19-175" aria-hidden="true" tabindex="-1"></a><span class="fu">## CEM in R and Stata</span></span>
+<span id="cb19-176"><a href="#cb19-176" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb19-177"><a href="#cb19-177" aria-hidden="true" tabindex="-1"></a>In the consensus emergence model the residual standard deviation is $\sigma\exp(\gamma t)$. The residual variance is $\sigma^2\exp(2\gamma t)$. The random intercept and slope contribute additional variation.</span>
+<span id="cb19-178"><a href="#cb19-178" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb19-179"><a href="#cb19-179" aria-hidden="true" tabindex="-1"></a><span class="fu">### Stata</span></span>
+<span id="cb19-180"><a href="#cb19-180" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb19-181"><a href="#cb19-181" aria-hidden="true" tabindex="-1"></a>The raw-year optimization was unstable. We can express the same fitted model in calendar years by changing the fixed intercept, the random intercept and its covariance with the slope, and the residual scale. Centring time improves numerical conditioning. Imposing zero intercept and slope covariance again after centring can change the model.</span>
+<span id="cb19-182"><a href="#cb19-182" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb19-185"><a href="#cb19-185" aria-hidden="true" tabindex="-1"></a><span class="in">```{stata}</span></span>
+<span id="cb19-186"><a href="#cb19-186" aria-hidden="true" tabindex="-1"></a><span class="in">*| label: stata3</span></span>
+<span id="cb19-187"><a href="#cb19-187" aria-hidden="true" tabindex="-1"></a><span class="in">*| echo: true</span></span>
+<span id="cb19-188"><a href="#cb19-188" aria-hidden="true" tabindex="-1"></a><span class="in">*| collectcode: true</span></span>
+<span id="cb19-189"><a href="#cb19-189" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb19-190"><a href="#cb19-190" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb19-191"><a href="#cb19-191" aria-hidden="true" tabindex="-1"></a>With raw calendar years (1970–1986) in the variance function, $\exp(\gamma \cdot \text{year})$ is evaluated near year 2000 and the model does not converge. Centring time at 1970 fixes that.</span>
-<span id="cb19-192"><a href="#cb19-192" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb19-195"><a href="#cb19-195" aria-hidden="true" tabindex="-1"></a><span class="in">```{stata}</span></span>
-<span id="cb19-196"><a href="#cb19-196" aria-hidden="true" tabindex="-1"></a><span class="in">*| label: stata3</span></span>
-<span id="cb19-197"><a href="#cb19-197" aria-hidden="true" tabindex="-1"></a><span class="in">*| echo: true</span></span>
-<span id="cb19-198"><a href="#cb19-198" aria-hidden="true" tabindex="-1"></a><span class="in">*| collectcode: true</span></span>
+<span id="cb19-191"><a href="#cb19-191" aria-hidden="true" tabindex="-1"></a><span class="in">webuse productivity, clear</span></span>
+<span id="cb19-192"><a href="#cb19-192" aria-hidden="true" tabindex="-1"></a><span class="in">gen t = year - 1970</span></span>
+<span id="cb19-193"><a href="#cb19-193" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb19-194"><a href="#cb19-194" aria-hidden="true" tabindex="-1"></a><span class="in">* residual variance sigma2 * exp(2 * gamma * t), with t centred at 1970</span></span>
+<span id="cb19-195"><a href="#cb19-195" aria-hidden="true" tabindex="-1"></a><span class="in">menl gsp =  {b2:} + {U1[region]}*t, define(b2: t U0[region]  U11[region&gt;state]) covariance(U0 U1, unstructured) resvariance(exponential t) nolog</span></span>
+<span id="cb19-196"><a href="#cb19-196" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb19-197"><a href="#cb19-197" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb19-198"><a href="#cb19-198" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
 <span id="cb19-199"><a href="#cb19-199" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb19-200"><a href="#cb19-200" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb19-201"><a href="#cb19-201" aria-hidden="true" tabindex="-1"></a><span class="in">webuse productivity, clear</span></span>
-<span id="cb19-202"><a href="#cb19-202" aria-hidden="true" tabindex="-1"></a><span class="in">gen t = year - 1970</span></span>
+<span id="cb19-200"><a href="#cb19-200" aria-hidden="true" tabindex="-1"></a><span class="fu">### R</span></span>
+<span id="cb19-201"><a href="#cb19-201" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb19-202"><a href="#cb19-202" aria-hidden="true" tabindex="-1"></a>With centred time the R and Stata log likelihoods agree to three decimals. The estimates of the variance-function parameter agree to four decimals.</span>
 <span id="cb19-203"><a href="#cb19-203" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb19-204"><a href="#cb19-204" aria-hidden="true" tabindex="-1"></a><span class="in">* residual variance sigma2 * exp(2 * gamma * t), with t centred at 1970</span></span>
-<span id="cb19-205"><a href="#cb19-205" aria-hidden="true" tabindex="-1"></a><span class="in">menl gsp =  {b2:} + {U1[region]}*t, define(b2: t U0[region]  U11[region&gt;state]) covariance(U0 U1, unstructured) resvariance(exponential t) nolog</span></span>
-<span id="cb19-206"><a href="#cb19-206" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb19-207"><a href="#cb19-207" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb19-208"><a href="#cb19-208" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb19-209"><a href="#cb19-209" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb19-210"><a href="#cb19-210" aria-hidden="true" tabindex="-1"></a><span class="fu">### R</span></span>
-<span id="cb19-211"><a href="#cb19-211" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb19-212"><a href="#cb19-212" aria-hidden="true" tabindex="-1"></a>With centred time, R and Stata agree.</span>
-<span id="cb19-213"><a href="#cb19-213" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb19-216"><a href="#cb19-216" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
-<span id="cb19-217"><a href="#cb19-217" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: cem1</span></span>
+<span id="cb19-206"><a href="#cb19-206" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb19-207"><a href="#cb19-207" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: cem1</span></span>
+<span id="cb19-208"><a href="#cb19-208" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb19-209"><a href="#cb19-209" aria-hidden="true" tabindex="-1"></a>lme_growth1<span class="ot">&lt;-</span><span class="fu">lme</span>(gsp <span class="sc">~</span> t, <span class="at">random =</span> <span class="fu">list</span>(<span class="at">region=</span><span class="fu">pdSymm</span>(<span class="sc">~</span>t), <span class="at">state=</span><span class="fu">pdIdent</span>(<span class="sc">~</span><span class="dv">1</span>)),<span class="at">data=</span>data, <span class="at">method=</span><span class="st">"ML"</span>)</span>
+<span id="cb19-210"><a href="#cb19-210" aria-hidden="true" tabindex="-1"></a>lme_growth2<span class="ot">&lt;-</span><span class="fu">update</span>(lme_growth1,<span class="at">weights=</span><span class="fu">varExp</span>( <span class="at">form =</span> <span class="sc">~</span> t), <span class="at">method=</span><span class="st">"ML"</span>, <span class="at">control =</span> <span class="fu">lmeControl</span>(<span class="at">opt =</span> <span class="st">"optim"</span>))</span>
+<span id="cb19-211"><a href="#cb19-211" aria-hidden="true" tabindex="-1"></a><span class="fu">summary</span>(lme_growth2)</span>
+<span id="cb19-212"><a href="#cb19-212" aria-hidden="true" tabindex="-1"></a>delta1<span class="ot">&lt;-</span>lme_growth2<span class="sc">$</span>modelStruct<span class="sc">$</span>varStruct</span>
+<span id="cb19-213"><a href="#cb19-213" aria-hidden="true" tabindex="-1"></a>delta1</span>
+<span id="cb19-214"><a href="#cb19-214" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb19-215"><a href="#cb19-215" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb19-216"><a href="#cb19-216" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb19-217"><a href="#cb19-217" aria-hidden="true" tabindex="-1"></a><span class="fu">## Summary</span></span>
 <span id="cb19-218"><a href="#cb19-218" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb19-219"><a href="#cb19-219" aria-hidden="true" tabindex="-1"></a>lme_growth1<span class="ot">&lt;-</span><span class="fu">lme</span>(gsp <span class="sc">~</span> t, <span class="at">random =</span> <span class="fu">list</span>(<span class="at">region=</span><span class="fu">pdSymm</span>(<span class="sc">~</span>t), <span class="at">state=</span><span class="fu">pdIdent</span>(<span class="sc">~</span><span class="dv">1</span>)),<span class="at">data=</span>data, <span class="at">method=</span><span class="st">"ML"</span>)</span>
-<span id="cb19-220"><a href="#cb19-220" aria-hidden="true" tabindex="-1"></a>lme_growth2<span class="ot">&lt;-</span><span class="fu">update</span>(lme_growth1,<span class="at">weights=</span><span class="fu">varExp</span>( <span class="at">form =</span> <span class="sc">~</span> t), <span class="at">method=</span><span class="st">"ML"</span>, <span class="at">control =</span> <span class="fu">lmeControl</span>(<span class="at">opt =</span> <span class="st">"optim"</span>))</span>
-<span id="cb19-221"><a href="#cb19-221" aria-hidden="true" tabindex="-1"></a><span class="fu">summary</span>(lme_growth2)</span>
-<span id="cb19-222"><a href="#cb19-222" aria-hidden="true" tabindex="-1"></a>delta1<span class="ot">&lt;-</span>lme_growth2<span class="sc">$</span>modelStruct<span class="sc">$</span>varStruct</span>
-<span id="cb19-223"><a href="#cb19-223" aria-hidden="true" tabindex="-1"></a>delta1</span>
-<span id="cb19-224"><a href="#cb19-224" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb19-225"><a href="#cb19-225" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb19-226"><a href="#cb19-226" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb19-227"><a href="#cb19-227" aria-hidden="true" tabindex="-1"></a><span class="fu">## Summary</span></span>
-<span id="cb19-228"><a href="#cb19-228" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb19-229"><a href="#cb19-229" aria-hidden="true" tabindex="-1"></a>Stata's <span class="in">`mixed`</span> and <span class="in">`menl`</span> and R's <span class="in">`lme4`</span> and <span class="in">`nlme`</span> fit the same multilevel models with different syntax and different printed quantities. In the three-level random-intercept model for state productivity, <span class="in">`lmer`</span> and <span class="in">`lme`</span> agree exactly. One reports variances and the other standard deviations, and squaring the latter returns the former. Most of the variation lies between regions and between states, with little within a state over time.</span>
-<span id="cb19-230"><a href="#cb19-230" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb19-231"><a href="#cb19-231" aria-hidden="true" tabindex="-1"></a>The growth model and the consensus emergence model, a growth model whose residual variance changes exponentially over time, give the same answers in R and Stata once two things match: time is centred at the first year, and the random intercept and slope are allowed to correlate in every package (<span class="in">`menl`</span> and <span class="in">`mixed`</span> default to independent random effects, <span class="in">`lmer`</span> and <span class="in">`lme`</span> to correlated ones). Then all four growth fits reach a log likelihood of 888.824, and both emergence fits reach 908.408 with the same variance-function parameter, 0.0557. With raw calendar years the emergence model did not converge, and the packages disagreed.</span>
+<span id="cb19-219"><a href="#cb19-219" aria-hidden="true" tabindex="-1"></a>For the random-intercept model we need to match ML or REML as well as the grouping structure. The two R variance estimates agree to the displayed precision after we square the reported standard deviations.</span>
+<span id="cb19-220"><a href="#cb19-220" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb19-221"><a href="#cb19-221" aria-hidden="true" tabindex="-1"></a>With ML and a correlated region intercept and slope, all four growth fits reach a log likelihood of 888.824. Both emergence fits reach 908.408 with $\gamma\approx0.0557$. From 1970 to 1986 this implies a residual standard deviation about 2.44 times as large and a residual variance about 5.94 times as large.</span>
 </code></pre></div><button title="Copy to Clipboard" class="code-copy-button" data-in-quarto-modal=""><i class="bi"></i></button></div>
 </div></div></div></div></div>
 </div> <!-- /content -->

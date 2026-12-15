@@ -298,7 +298,7 @@ window.Quarto = {
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./ols-ate.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">12</span>&nbsp; <span class="chapter-title">When is OLS coefficient the ATE</span></span></a>
+ <span class="menu-text"><span class="chapter-number">12</span>&nbsp; <span class="chapter-title">When is the OLS coefficient the ATE?</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
@@ -590,7 +590,7 @@ window.Quarto = {
   <li><a href="#what-changes-across-estimators" id="toc-what-changes-across-estimators" class="nav-link" data-scroll-target="#what-changes-across-estimators"><span class="header-section-number">19.3</span> What changes across estimators</a></li>
   <li><a href="#the-figure" id="toc-the-figure" class="nav-link" data-scroll-target="#the-figure"><span class="header-section-number">19.4</span> The figure</a></li>
   <li><a href="#what-the-comparison-teaches" id="toc-what-the-comparison-teaches" class="nav-link" data-scroll-target="#what-the-comparison-teaches"><span class="header-section-number">19.5</span> What the comparison teaches</a></li>
-  <li><a href="#setup-code" id="toc-setup-code" class="nav-link" data-scroll-target="#setup-code"><span class="header-section-number">19.6</span> Setup code</a></li>
+  <li><a href="#software" id="toc-software" class="nav-link" data-scroll-target="#software"><span class="header-section-number">19.6</span> Software</a></li>
   </ul>
 <div class="toc-actions"><ul><li><a href="https://github.com/xiangao/blog_book/edit/main/tasc-time-aware-synthetic-control.qmd" class="toc-action"><i class="bi bi-github"></i>Edit this page</a></li><li><a href="https://github.com/xiangao/blog_book/issues/new" class="toc-action"><i class="bi empty"></i>Report an issue</a></li></ul></div></nav>
     </div>
@@ -629,26 +629,42 @@ window.Quarto = {
 </section>
 <section id="four-estimators-one-panel" class="level2" data-number="19.2">
 <h2 data-number="19.2" class="anchored" data-anchor-id="four-estimators-one-panel"><span class="header-section-number">19.2</span> Four estimators, one panel</h2>
-<p>The panel is the California Proposition 99 data: annual per-capita cigarette sales in packs for 39 states from 1970 to 2000, arranged as a <span class="math inline">\(39 \times 31\)</span> matrix with California in the treated row, 38 donor states, and 19 pre-treatment years before the 1989 tax increase. Every estimator below sees exactly the same matrix; all that differs is how each weights the donors and the pre-periods.</p>
-<div id="31f440d7" class="cell" data-execution_count="1">
+<p>The panel is the California Proposition 99 data: annual per-capita cigarette sales in packs for 39 states from 1970 to 2000, arranged as a <span class="math inline">\(39 \times 31\)</span> matrix with California in the treated row, 38 donor states, and 19 pre-treatment years before the 1989 tax increase. All four methods use these observations. The first three combine observed donor outcomes, while TASC estimates a latent state.</p>
+<div id="9648c3f3" class="cell" data-execution_count="1">
 <details open="" class="code-fold">
 <summary>Code</summary>
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb1"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="im">using</span> <span class="bu">CSV</span>, <span class="bu">DataFrames</span>, <span class="bu">Statistics</span></span>
 <span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="im">using</span> <span class="bu">SynthDiD</span></span>
 <span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="im">using</span> <span class="bu">TASC</span></span>
 <span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a>df    <span class="op">=</span> CSV.<span class="fu">read</span>(<span class="st">"california_prop99.csv"</span>, DataFrame)</span>
-<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a><span class="co"># ... pivot to N×T matrix Y, N0 = 38 donors, T0 = 19 pre-treatment years</span></span>
-<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a><span class="co"># (full setup code below)</span></span>
-<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a>tau_did  <span class="op">=</span> <span class="fu">did_estimate</span>(Y, N0, T0)</span>
-<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a>tau_sdid <span class="op">=</span> <span class="fu">synthdid_estimate</span>(Y, N0, T0)</span>
-<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a>tau_sc   <span class="op">=</span> <span class="fu">sc_estimate</span>(Y, N0, T0)</span>
-<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a><span class="co"># TASC: treated unit must be row 1</span></span>
-<span id="cb1-14"><a href="#cb1-14" aria-hidden="true" tabindex="-1"></a>Y_tasc <span class="op">=</span> <span class="fu">vcat</span>(Y[(N0<span class="op">+</span><span class="fl">1</span>)<span class="op">:</span><span class="kw">end</span>, <span class="op">:</span>], Y[<span class="fl">1</span><span class="op">:</span>N0, <span class="op">:</span>])</span>
-<span id="cb1-15"><a href="#cb1-15" aria-hidden="true" tabindex="-1"></a>model  <span class="op">=</span> <span class="fu">fit_tasc</span>(Y_tasc; d<span class="op">=</span><span class="fl">2</span>, T0<span class="op">=</span>T0, n_em<span class="op">=</span><span class="fl">200</span>, tol<span class="op">=</span><span class="fl">1e-3</span>)</span>
-<span id="cb1-16"><a href="#cb1-16" aria-hidden="true" tabindex="-1"></a>pred   <span class="op">=</span> <span class="fu">predict_counterfactual</span>(model, Y_tasc)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a>df     <span class="op">=</span> CSV.<span class="fu">read</span>(<span class="st">"california_prop99.csv"</span>, DataFrame)</span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a>states <span class="op">=</span> <span class="fu">sort</span>(<span class="fu">unique</span>(df.State))</span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a>years  <span class="op">=</span> <span class="fu">sort</span>(<span class="fu">unique</span>(df.Year))</span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a>N, T   <span class="op">=</span> <span class="fu">length</span>(states), <span class="fu">length</span>(years)</span>
+<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a>Y_wide      <span class="op">=</span> <span class="fu">zeros</span>(N, T)</span>
+<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a>treated_vec <span class="op">=</span> <span class="fu">zeros</span>(<span class="dt">Bool</span>, N)</span>
+<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> row <span class="kw">in</span> <span class="fu">eachrow</span>(df)</span>
+<span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a>    i <span class="op">=</span> <span class="fu">findfirst</span>(<span class="op">==</span>(row.State), states)</span>
+<span id="cb1-14"><a href="#cb1-14" aria-hidden="true" tabindex="-1"></a>    t <span class="op">=</span> <span class="fu">findfirst</span>(<span class="op">==</span>(row.Year), years)</span>
+<span id="cb1-15"><a href="#cb1-15" aria-hidden="true" tabindex="-1"></a>    Y_wide[i, t] <span class="op">=</span> row.PacksPerCapita</span>
+<span id="cb1-16"><a href="#cb1-16" aria-hidden="true" tabindex="-1"></a>    treated_vec[i] <span class="op">|=</span> (row.treated <span class="op">==</span> <span class="fl">1</span>)</span>
+<span id="cb1-17"><a href="#cb1-17" aria-hidden="true" tabindex="-1"></a><span class="cf">end</span></span>
+<span id="cb1-18"><a href="#cb1-18" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-19"><a href="#cb1-19" aria-hidden="true" tabindex="-1"></a>ctrl_idx <span class="op">=</span> <span class="fu">findall</span>(.!treated_vec)</span>
+<span id="cb1-20"><a href="#cb1-20" aria-hidden="true" tabindex="-1"></a>trt_idx  <span class="op">=</span> <span class="fu">findall</span>(treated_vec)</span>
+<span id="cb1-21"><a href="#cb1-21" aria-hidden="true" tabindex="-1"></a>Y  <span class="op">=</span> Y_wide[<span class="fu">vcat</span>(ctrl_idx, trt_idx), <span class="op">:</span>]   <span class="co"># donors first</span></span>
+<span id="cb1-22"><a href="#cb1-22" aria-hidden="true" tabindex="-1"></a>N0 <span class="op">=</span> <span class="fu">length</span>(ctrl_idx)                      <span class="co"># 38</span></span>
+<span id="cb1-23"><a href="#cb1-23" aria-hidden="true" tabindex="-1"></a>T0 <span class="op">=</span> <span class="fu">findfirst</span>(<span class="op">==</span>(<span class="fl">1989</span>), years) <span class="op">-</span> <span class="fl">1</span>        <span class="co"># 19</span></span>
+<span id="cb1-24"><a href="#cb1-24" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-25"><a href="#cb1-25" aria-hidden="true" tabindex="-1"></a>tau_did  <span class="op">=</span> <span class="fu">did_estimate</span>(Y, N0, T0)</span>
+<span id="cb1-26"><a href="#cb1-26" aria-hidden="true" tabindex="-1"></a>tau_sdid <span class="op">=</span> <span class="fu">synthdid_estimate</span>(Y, N0, T0)</span>
+<span id="cb1-27"><a href="#cb1-27" aria-hidden="true" tabindex="-1"></a>tau_sc   <span class="op">=</span> <span class="fu">sc_estimate</span>(Y, N0, T0)</span>
+<span id="cb1-28"><a href="#cb1-28" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-29"><a href="#cb1-29" aria-hidden="true" tabindex="-1"></a><span class="co"># TASC: treated unit must be row 1</span></span>
+<span id="cb1-30"><a href="#cb1-30" aria-hidden="true" tabindex="-1"></a>Y_tasc <span class="op">=</span> <span class="fu">vcat</span>(Y[(N0<span class="op">+</span><span class="fl">1</span>)<span class="op">:</span><span class="kw">end</span>, <span class="op">:</span>], Y[<span class="fl">1</span><span class="op">:</span>N0, <span class="op">:</span>])</span>
+<span id="cb1-31"><a href="#cb1-31" aria-hidden="true" tabindex="-1"></a>model  <span class="op">=</span> <span class="fu">fit_tasc</span>(Y_tasc; d<span class="op">=</span><span class="fl">2</span>, T0<span class="op">=</span>T0, n_em<span class="op">=</span><span class="fl">200</span>, tol<span class="op">=</span><span class="fl">1e-3</span>)</span>
+<span id="cb1-32"><a href="#cb1-32" aria-hidden="true" tabindex="-1"></a>pred   <span class="op">=</span> <span class="fu">predict_counterfactual</span>(model, Y_tasc)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 </div>
 <table class="caption-top table">
@@ -683,9 +699,10 @@ window.Quarto = {
 </section>
 <section id="what-changes-across-estimators" class="level2" data-number="19.3">
 <h2 data-number="19.3" class="anchored" data-anchor-id="what-changes-across-estimators"><span class="header-section-number">19.3</span> What changes across estimators</h2>
-<p><strong>DiD (-27.35)</strong> assigns equal weight to every control state and every pre-treatment year. California is compared to the average of all 38 donor states. Before treatment their raw mean was 130.57 packs per capita. California averaged 116.21. A level gap alone is not a problem for DiD, which differences it away. What matters is whether the gap stays constant; if California’s pre-period path diverges from the donor average, equal weights do not fit and the large DiD estimate is partly that misfit.</p>
-<p><strong>Synthetic control (-19.62)</strong> replaces equal weights with donor weights chosen to match California’s 1970-1988 cigarette sales. Once the pre-period fit is better, the post-treatment gap shrinks. The move from about -27 to about -20 is mostly the price of using a better control group.</p>
-<p><strong>Synthetic DiD (-15.60)</strong> adds time weights. The estimator can put more weight on the pre-treatment years that are more useful for the post-1988 counterfactual. Here that moves the estimate a bit closer to zero.</p>
+<p><strong>DiD (-27.35)</strong> assigns equal weight to every control state and every pre-treatment year. California is compared to the average of all 38 donor states. Before treatment their raw mean was 130.57 packs per capita. California averaged 116.21. DiD subtracts the average pre-treatment gap of <span class="math inline">\(-14.36\)</span> from the post-treatment gap of <span class="math inline">\(-41.71\)</span>. A causal interpretation requires the untreated gap to be stable on average across those periods. The pre-treatment path can inform that assumption.</p>
+<p><strong>Synthetic control (−19.62)</strong> fits donor weights to the pre-treatment levels. We use the resulting post-treatment gap directly. The pre-treatment root mean squared gap falls from 7.16 packs for the adjusted DiD path to 1.66 for synthetic control. A smaller pre-treatment error alone cannot tell us the direction of the change in the post-treatment gap.</p>
+<p><strong>Synthetic DiD (−15.60)</strong> changes the donor fit and subtracts a weighted pre-treatment gap. Its raw post-treatment gap is <span class="math inline">\(-40.96\)</span>. The fitted adjustment is <span class="math inline">\(-25.35\)</span>. Holding these donor weights fixed and using uniform pre-treatment weights instead gives <span class="math inline">\(-16.12\)</span>. In this order the change in time weights accounts for about half a pack. If we change time weights first, keeping the donors equally weighted, we get <span class="math inline">\(-19.77\)</span>. The contribution attributed to each step depends on the order.</p>
+<p>In <code>SynthDiD.jl</code> 0.1.1 both donor optimizations reach the 10,000-step limit after sparsification. A separate active-set calculation with the same penalties gives <span class="math inline">\(-19.51\)</span> for synthetic control and <span class="math inline">\(-15.61\)</span> for synthetic DiD. We retain the original package estimates in the table.</p>
 <p><strong>TASC (-17.11)</strong> does something different. Instead of choosing only weights, it fits a state-space model to the pre-treatment panel:</p>
 <p><span id="eq-tasc-time-aware-synthetic-control-1"><span class="math display">\[
 x_t = A\,x_{t-1} + q_t,\quad q_t \sim \mathcal{N}(0,Q)
@@ -693,34 +710,36 @@ x_t = A\,x_{t-1} + q_t,\quad q_t \sim \mathcal{N}(0,Q)
 <p><span id="eq-tasc-time-aware-synthetic-control-2"><span class="math display">\[
 y_t = H\,x_t + r_t,\quad r_t \sim \mathcal{N}(0,R)
 \tag{19.2}\]</span></span></p>
-<p>The matrix <span class="math inline">\(A\)</span> describes how the latent factors move over time. After treatment, the filter continues using the donor panel, and the treated unit’s row of <span class="math inline">\(H\)</span> maps the latent state to California’s counterfactual. The TASC estimate (-17.11) lands between SC and SDiD in this example.</p>
+<p>The transition matrix <span class="math inline">\(A\)</span> governs how the latent factors evolve. After treatment the filter updates the state using only donor observations. A backward smoothing pass uses later donor data to revise earlier states. California’s row of <span class="math inline">\(H\)</span> maps the smoothed states to its fitted untreated path. At the 200-iteration parameter values, using filtered states alone would give <span class="math inline">\(-14.49\)</span> packs. Smoothing gives <span class="math inline">\(-17.11\)</span>.</p>
 </section>
 <section id="the-figure" class="level2" data-number="19.4">
 <h2 data-number="19.4" class="anchored" data-anchor-id="the-figure"><span class="header-section-number">19.4</span> The figure</h2>
-<div id="eba87404" class="cell" data-execution_count="2">
+<div id="86d3078e" class="cell" data-execution_count="2">
 <details open="" class="code-fold">
 <summary>Code</summary>
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb2"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Counterfactual path for each method. omega_* / intercept_* are the donor</span></span>
-<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="co"># weights and (for DiD/SDiD) intercepts extracted from the fitted objects</span></span>
-<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="co"># above (e.g. tau_sdid.weights.omega for SynthDiD.jl) — this snippet is</span></span>
-<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a><span class="co"># schematic and omits that extraction step for brevity; it is not meant to</span></span>
-<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a><span class="co"># run as-is (hence eval: false).</span></span>
-<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a>cfact_did  <span class="op">=</span> omega_did<span class="op">'</span>  <span class="op">*</span> Y[<span class="fl">1</span><span class="op">:</span>N0, <span class="op">:</span>] <span class="op">.+</span> intercept_did   <span class="co"># parallel trends</span></span>
-<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a>cfact_sdid <span class="op">=</span> omega_sdid<span class="op">'</span> <span class="op">*</span> Y[<span class="fl">1</span><span class="op">:</span>N0, <span class="op">:</span>] <span class="op">.+</span> intercept_sdid</span>
-<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a>cfact_sc   <span class="op">=</span> omega_sc<span class="op">'</span>   <span class="op">*</span> Y[<span class="fl">1</span><span class="op">:</span>N0, <span class="op">:</span>]                     <span class="co"># no intercept</span></span>
-<span id="cb2-9"><a href="#cb2-9" aria-hidden="true" tabindex="-1"></a>cfact_tasc <span class="op">=</span> <span class="fu">vec</span>(pred.target)</span>
-<span id="cb2-10"><a href="#cb2-10" aria-hidden="true" tabindex="-1"></a>tasc_se    <span class="op">=</span> <span class="fu">sqrt</span>.(<span class="fu">max</span>.(<span class="fu">vec</span>(pred.variance), <span class="fl">0.0</span>))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb2"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Continue with the fitted objects above.</span></span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="kw">function</span> <span class="fu">donor_path</span>(fit, Y, N0, T0)</span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>    x <span class="op">=</span> <span class="fu">vec</span>(fit.weights.omega<span class="op">'</span> <span class="op">*</span> Y[<span class="fl">1</span><span class="op">:</span>N0, <span class="op">:</span>])</span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a>    gap <span class="op">=</span> Y[N0<span class="op">+</span><span class="fl">1</span>, <span class="fl">1</span><span class="op">:</span>T0] <span class="op">.-</span> x[<span class="fl">1</span><span class="op">:</span>T0]</span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a>    x <span class="op">.+</span> <span class="fu">sum</span>(fit.weights.lambda <span class="op">.*</span> gap)</span>
+<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a><span class="kw">end</span></span>
+<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a>cfact_did  <span class="op">=</span> <span class="fu">donor_path</span>(tau_did, Y, N0, T0)</span>
+<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a>cfact_sdid <span class="op">=</span> <span class="fu">donor_path</span>(tau_sdid, Y, N0, T0)</span>
+<span id="cb2-9"><a href="#cb2-9" aria-hidden="true" tabindex="-1"></a>cfact_sc   <span class="op">=</span> <span class="fu">donor_path</span>(tau_sc, Y, N0, T0)  <span class="co"># zero time weights</span></span>
+<span id="cb2-10"><a href="#cb2-10" aria-hidden="true" tabindex="-1"></a>cfact_tasc <span class="op">=</span> <span class="fu">vec</span>(pred.target)</span>
+<span id="cb2-11"><a href="#cb2-11" aria-hidden="true" tabindex="-1"></a>tasc_se    <span class="op">=</span> <span class="fu">sqrt</span>.(<span class="fu">max</span>.(<span class="fu">vec</span>(pred.variance), <span class="fl">0.0</span>))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 </div>
 <div class="quarto-figure quarto-figure-center">
 <figure class="figure">
 <p><img src="tasc-prop99.svg" class="img-fluid figure-img"></p>
-<figcaption>Four counterfactual paths for California. Dashed lines (DiD, SDiD) use pre-period intercepts to enforce parallel trends; solid lines (SC, TASC) fit levels directly. The shaded band is the TASC 95% band for the latent untreated signal, <span class="math inline">\(\hat Y_{1t}(0) \pm 1.96\,\hat\sigma_t\)</span>, with the model parameters fixed at their EM estimates from the 200-iteration fit, which reached its iteration limit. It leaves out observation noise and parameter uncertainty.</figcaption>
+<figcaption>Four counterfactual paths for California. Dashed lines (DiD, SDiD) use pre-period gaps to adjust levels. SC fits levels directly. TASC uses the smoothed state. The shaded band is the pointwise TASC 95% band for the latent untreated signal, <span class="math inline">\(\hat Y_{1t}(0) \pm 1.96\,\hat\sigma_t\)</span>, with the model parameters fixed at their EM estimates from the 200-iteration fit, which reached its iteration limit. It leaves out observation noise and parameter uncertainty.</figcaption>
 </figure>
 </div>
 <p>Two things are visible in the figure that the table cannot show.</p>
 <p>The plotted DiD line includes a level adjustment and averages 116.21 packs before treatment, the same as California. Its year-to-year path differs from California’s. For synthetic DiD the adjustment uses the fitted time weights. The post-treatment gap to that line averages −15.60 packs.</p>
-<p>Second, the TASC band is narrow before treatment and wider after 1989. That is what I would expect. Before treatment, the smoother can use information from both directions in time. After treatment, the filter has to move forward without California’s observed outcomes, so the uncertainty accumulates through <span class="math inline">\(P_{t+1} = AP_tA^\top + Q\)</span>.</p>
+<p>The mean conditional standard deviation of the latent signal rises from 0.575 before treatment to 0.654 afterward. The prediction variance <span class="math inline">\(AP_tA^\top + Q\)</span> precedes the donor update and smoothing step. For 1989, the signal standard deviation falls from 1.628 before the update to 0.754 after the donor update and 0.631 after smoothing. Adding one pack to every donor in 2000 changes earlier post-treatment predictions by up to 0.117 packs. Altering only California’s post-treatment outcomes leaves the fitted untreated path unchanged.</p>
+<p>The pointwise bands do not give a band for the 12-year mean. With the fitted parameters fixed, the standard deviation of the mean untreated signal is 0.293 packs when we include the covariance between dates. Adding independent California observation noise raises it to 0.533 packs.</p>
 </section>
 <section id="what-the-comparison-teaches" class="level2" data-number="19.5">
 <h2 data-number="19.5" class="anchored" data-anchor-id="what-the-comparison-teaches"><span class="header-section-number">19.5</span> What the comparison teaches</h2>
@@ -738,11 +757,11 @@ y_t = H\,x_t + r_t,\quad r_t \sim \mathcal{N}(0,R)
 <tbody>
 <tr class="odd">
 <td>DiD vs SC</td>
-<td>Unit weights — equal vs optimised donor match</td>
+<td>Donor weights and removal of the pre-period level adjustment</td>
 </tr>
 <tr class="even">
 <td>SC vs SDiD</td>
-<td>Mainly time weights, but SDiD also adds an intercept and regularizes the unit weights</td>
+<td>A regularized donor fit with an intercept and a weighted pre-period adjustment</td>
 </tr>
 <tr class="odd">
 <td>SC vs TASC</td>
@@ -755,34 +774,10 @@ y_t = H\,x_t + r_t,\quad r_t \sim \mathcal{N}(0,R)
 </tbody>
 </table>
 <p>Which estimator I would use depends on the setting. DiD is transparent, but the pre-period fit here is poor. SC improves the donor match. SDiD also weights time periods. TASC is useful when the outcome series has persistent dynamics and we want uncertainty for the counterfactual path, not just one average number.</p>
-<p>For this panel, the three methods that try to match the pre-period give estimates between about -15.6 and -19.6. DiD is the outlier. I would read this as a problem with equal weights, not as evidence that the effect of Proposition 99 depends on the estimator.</p>
+<p>The estimates range from <span class="math inline">\(-27.35\)</span> to <span class="math inline">\(-15.60\)</span> packs per capita. The decomposition explains the arithmetic of the disagreement. Deciding which untreated path is most plausible requires assumptions about how California would have evolved after 1988.</p>
 </section>
-<section id="setup-code" class="level2" data-number="19.6">
-<h2 data-number="19.6" class="anchored" data-anchor-id="setup-code"><span class="header-section-number">19.6</span> Setup code</h2>
-<div id="184392e1" class="cell" data-execution_count="3">
-<details open="" class="code-fold">
-<summary>Code</summary>
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb3"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a>df     <span class="op">=</span> CSV.<span class="fu">read</span>(<span class="st">"california_prop99.csv"</span>, DataFrame)</span>
-<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a>states <span class="op">=</span> <span class="fu">sort</span>(<span class="fu">unique</span>(df.State))</span>
-<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a>years  <span class="op">=</span> <span class="fu">sort</span>(<span class="fu">unique</span>(df.Year))</span>
-<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a>N, T   <span class="op">=</span> <span class="fu">length</span>(states), <span class="fu">length</span>(years)</span>
-<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a>Y_wide      <span class="op">=</span> <span class="fu">zeros</span>(N, T)</span>
-<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a>treated_vec <span class="op">=</span> <span class="fu">zeros</span>(<span class="dt">Bool</span>, N)</span>
-<span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> row <span class="kw">in</span> <span class="fu">eachrow</span>(df)</span>
-<span id="cb3-9"><a href="#cb3-9" aria-hidden="true" tabindex="-1"></a>    i <span class="op">=</span> <span class="fu">findfirst</span>(<span class="op">==</span>(row.State), states)</span>
-<span id="cb3-10"><a href="#cb3-10" aria-hidden="true" tabindex="-1"></a>    t <span class="op">=</span> <span class="fu">findfirst</span>(<span class="op">==</span>(row.Year), years)</span>
-<span id="cb3-11"><a href="#cb3-11" aria-hidden="true" tabindex="-1"></a>    Y_wide[i, t] <span class="op">=</span> row.PacksPerCapita</span>
-<span id="cb3-12"><a href="#cb3-12" aria-hidden="true" tabindex="-1"></a>    treated_vec[i] <span class="op">|=</span> (row.treated <span class="op">==</span> <span class="fl">1</span>)</span>
-<span id="cb3-13"><a href="#cb3-13" aria-hidden="true" tabindex="-1"></a><span class="cf">end</span></span>
-<span id="cb3-14"><a href="#cb3-14" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-15"><a href="#cb3-15" aria-hidden="true" tabindex="-1"></a>ctrl_idx <span class="op">=</span> <span class="fu">findall</span>(.!treated_vec)</span>
-<span id="cb3-16"><a href="#cb3-16" aria-hidden="true" tabindex="-1"></a>trt_idx  <span class="op">=</span> <span class="fu">findall</span>(treated_vec)</span>
-<span id="cb3-17"><a href="#cb3-17" aria-hidden="true" tabindex="-1"></a>Y  <span class="op">=</span> Y_wide[<span class="fu">vcat</span>(ctrl_idx, trt_idx), <span class="op">:</span>]   <span class="co"># donors first</span></span>
-<span id="cb3-18"><a href="#cb3-18" aria-hidden="true" tabindex="-1"></a>N0 <span class="op">=</span> <span class="fu">length</span>(ctrl_idx)                      <span class="co"># 38</span></span>
-<span id="cb3-19"><a href="#cb3-19" aria-hidden="true" tabindex="-1"></a>T0 <span class="op">=</span> <span class="fu">findfirst</span>(<span class="op">==</span>(<span class="fl">1989</span>), years) <span class="op">-</span> <span class="fl">1</span>        <span class="co"># 19</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
-</details>
-</div>
+<section id="software" class="level2" data-number="19.6">
+<h2 data-number="19.6" class="anchored" data-anchor-id="software"><span class="header-section-number">19.6</span> Software</h2>
 <p>The <code>SynthDiD.jl</code> package provides <code>did_estimate</code>, <code>synthdid_estimate</code>, and <code>sc_estimate</code>. The <code>TASC.jl</code> package provides <code>fit_tasc</code> and <code>predict_counterfactual</code>. Both packages are available on GitHub.</p>
 <hr>
 <!-- see-also-footer -->
@@ -1257,191 +1252,169 @@ y_t = H\,x_t + r_t,\quad r_t \sim \mathcal{N}(0,R)
       </a>
   </div>
 </nav><div class="modal fade" id="quarto-embedded-source-code-modal" tabindex="-1" aria-labelledby="quarto-embedded-source-code-modal-label" aria-hidden="true"><div class="modal-dialog modal-dialog-scrollable"><div class="modal-content"><div class="modal-header"><h5 class="modal-title" id="quarto-embedded-source-code-modal-label">Source Code</h5><button class="btn-close" data-bs-dismiss="modal"></button></div><div class="modal-body"><div class="">
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb4" data-shortcodes="false"><pre class="sourceCode markdown code-with-copy"><code class="sourceCode markdown"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="co">---</span></span>
-<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a><span class="an">title:</span><span class="co"> "Same Data, Different Estimators: A Synthetic Control Comparison"</span></span>
-<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a><span class="an">date:</span><span class="co"> "2026-05-15"</span></span>
-<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a><span class="co">---</span></span>
-<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a><span class="fu">## One panel, four estimators</span></span>
-<span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-8"><a href="#cb4-8" aria-hidden="true" tabindex="-1"></a>Here I use the Proposition 99 data to compare four panel estimators on the same</span>
-<span id="cb4-9"><a href="#cb4-9" aria-hidden="true" tabindex="-1"></a>outcome matrix: DiD, synthetic DiD, synthetic control, and TASC.</span>
-<span id="cb4-10"><a href="#cb4-10" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-11"><a href="#cb4-11" aria-hidden="true" tabindex="-1"></a>This is the standard California smoking example. There are 39 states, annual</span>
-<span id="cb4-12"><a href="#cb4-12" aria-hidden="true" tabindex="-1"></a>cigarette sales per capita from 1970 to 2000, and California is treated after</span>
-<span id="cb4-13"><a href="#cb4-13" aria-hidden="true" tabindex="-1"></a>the 1988 anti-smoking law. The useful thing about this example is that the</span>
-<span id="cb4-14"><a href="#cb4-14" aria-hidden="true" tabindex="-1"></a>estimators do not give exactly the same answer.</span>
-<span id="cb4-15"><a href="#cb4-15" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-16"><a href="#cb4-16" aria-hidden="true" tabindex="-1"></a><span class="fu">## Four estimators, one panel</span></span>
-<span id="cb4-17"><a href="#cb4-17" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-18"><a href="#cb4-18" aria-hidden="true" tabindex="-1"></a>The panel is the California Proposition 99 data: annual per-capita cigarette</span>
-<span id="cb4-19"><a href="#cb4-19" aria-hidden="true" tabindex="-1"></a>sales in packs for 39 states from 1970 to 2000, arranged as a $39 \times 31$</span>
-<span id="cb4-20"><a href="#cb4-20" aria-hidden="true" tabindex="-1"></a>matrix with California in the treated row, 38 donor states, and 19 pre-treatment</span>
-<span id="cb4-21"><a href="#cb4-21" aria-hidden="true" tabindex="-1"></a>years before the 1989 tax increase. Every estimator below sees exactly the same</span>
-<span id="cb4-22"><a href="#cb4-22" aria-hidden="true" tabindex="-1"></a>matrix; all that differs is how each weights the donors and the pre-periods.</span>
-<span id="cb4-23"><a href="#cb4-23" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-26"><a href="#cb4-26" aria-hidden="true" tabindex="-1"></a><span class="in">```{julia}</span></span>
-<span id="cb4-27"><a href="#cb4-27" aria-hidden="true" tabindex="-1"></a><span class="co">#| eval: false</span></span>
-<span id="cb4-28"><a href="#cb4-28" aria-hidden="true" tabindex="-1"></a><span class="co">#| echo: true</span></span>
-<span id="cb4-29"><a href="#cb4-29" aria-hidden="true" tabindex="-1"></a><span class="im">using</span> <span class="bu">CSV</span>, <span class="bu">DataFrames</span>, <span class="bu">Statistics</span></span>
-<span id="cb4-30"><a href="#cb4-30" aria-hidden="true" tabindex="-1"></a><span class="im">using</span> <span class="bu">SynthDiD</span></span>
-<span id="cb4-31"><a href="#cb4-31" aria-hidden="true" tabindex="-1"></a><span class="im">using</span> <span class="bu">TASC</span></span>
-<span id="cb4-32"><a href="#cb4-32" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-33"><a href="#cb4-33" aria-hidden="true" tabindex="-1"></a>df    <span class="op">=</span> CSV.<span class="fu">read</span>(<span class="st">"california_prop99.csv"</span>, DataFrame)</span>
-<span id="cb4-34"><a href="#cb4-34" aria-hidden="true" tabindex="-1"></a><span class="co"># ... pivot to N×T matrix Y, N0 = 38 donors, T0 = 19 pre-treatment years</span></span>
-<span id="cb4-35"><a href="#cb4-35" aria-hidden="true" tabindex="-1"></a><span class="co"># (full setup code below)</span></span>
-<span id="cb4-36"><a href="#cb4-36" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-37"><a href="#cb4-37" aria-hidden="true" tabindex="-1"></a>tau_did  <span class="op">=</span> <span class="fu">did_estimate</span>(Y, N0, T0)</span>
-<span id="cb4-38"><a href="#cb4-38" aria-hidden="true" tabindex="-1"></a>tau_sdid <span class="op">=</span> <span class="fu">synthdid_estimate</span>(Y, N0, T0)</span>
-<span id="cb4-39"><a href="#cb4-39" aria-hidden="true" tabindex="-1"></a>tau_sc   <span class="op">=</span> <span class="fu">sc_estimate</span>(Y, N0, T0)</span>
-<span id="cb4-40"><a href="#cb4-40" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-41"><a href="#cb4-41" aria-hidden="true" tabindex="-1"></a><span class="co"># TASC: treated unit must be row 1</span></span>
-<span id="cb4-42"><a href="#cb4-42" aria-hidden="true" tabindex="-1"></a>Y_tasc <span class="op">=</span> <span class="fu">vcat</span>(Y[(N0<span class="op">+</span><span class="fl">1</span>)<span class="op">:</span><span class="kw">end</span>, <span class="op">:</span>], Y[<span class="fl">1</span><span class="op">:</span>N0, <span class="op">:</span>])</span>
-<span id="cb4-43"><a href="#cb4-43" aria-hidden="true" tabindex="-1"></a>model  <span class="op">=</span> <span class="fu">fit_tasc</span>(Y_tasc; d<span class="op">=</span><span class="fl">2</span>, T0<span class="op">=</span>T0, n_em<span class="op">=</span><span class="fl">200</span>, tol<span class="op">=</span><span class="fl">1e-3</span>)</span>
-<span id="cb4-44"><a href="#cb4-44" aria-hidden="true" tabindex="-1"></a>pred   <span class="op">=</span> <span class="fu">predict_counterfactual</span>(model, Y_tasc)</span>
-<span id="cb4-45"><a href="#cb4-45" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb4-46"><a href="#cb4-46" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-47"><a href="#cb4-47" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> Estimator <span class="pp">|</span> ATT (packs per capita) <span class="pp">|</span></span>
-<span id="cb4-48"><a href="#cb4-48" aria-hidden="true" tabindex="-1"></a><span class="pp">|---|---:|</span></span>
-<span id="cb4-49"><a href="#cb4-49" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> Difference-in-differences <span class="pp">|</span> −27.35 <span class="pp">|</span></span>
-<span id="cb4-50"><a href="#cb4-50" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> Synthetic control <span class="pp">|</span> −19.62 <span class="pp">|</span></span>
-<span id="cb4-51"><a href="#cb4-51" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> Synthetic DiD <span class="pp">|</span> −15.60 <span class="pp">|</span></span>
-<span id="cb4-52"><a href="#cb4-52" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> TASC <span class="pp">|</span> −17.11 <span class="pp">|</span></span>
-<span id="cb4-53"><a href="#cb4-53" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-54"><a href="#cb4-54" aria-hidden="true" tabindex="-1"></a>TASC reached its 200-iteration limit. At the same tolerance of 0.001, the estimate was −17.12 at both 2,000 and 10,000 iterations. Both fits reached their limits.</span>
-<span id="cb4-55"><a href="#cb4-55" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-56"><a href="#cb4-56" aria-hidden="true" tabindex="-1"></a>(These are the values computed live in the companion Julia book's</span>
-<span id="cb4-57"><a href="#cb4-57" aria-hidden="true" tabindex="-1"></a><span class="co">[</span><span class="ot">same analysis</span><span class="co">](https://xiangao.github.io/causal_econometrics_julia/synthetic-control-did-tasc.html)</span>;</span>
-<span id="cb4-58"><a href="#cb4-58" aria-hidden="true" tabindex="-1"></a>the code in this chapter is <span class="in">`eval: false`</span>, so that chapter is the authoritative</span>
-<span id="cb4-59"><a href="#cb4-59" aria-hidden="true" tabindex="-1"></a>source for the numbers. The DiD and SC figures also match the published</span>
-<span id="cb4-60"><a href="#cb4-60" aria-hidden="true" tabindex="-1"></a><span class="in">`synthdid`</span> benchmarks for this panel.)</span>
-<span id="cb4-61"><a href="#cb4-61" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-62"><a href="#cb4-62" aria-hidden="true" tabindex="-1"></a>The smallest and largest estimates differ by nearly twelve packs per capita. That</span>
-<span id="cb4-63"><a href="#cb4-63" aria-hidden="true" tabindex="-1"></a>is not a rounding issue. It comes from the way each estimator constructs the</span>
-<span id="cb4-64"><a href="#cb4-64" aria-hidden="true" tabindex="-1"></a>counterfactual.</span>
-<span id="cb4-65"><a href="#cb4-65" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-66"><a href="#cb4-66" aria-hidden="true" tabindex="-1"></a><span class="fu">## What changes across estimators</span></span>
-<span id="cb4-67"><a href="#cb4-67" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-68"><a href="#cb4-68" aria-hidden="true" tabindex="-1"></a>**DiD (-27.35)** assigns equal weight to every control state and every</span>
-<span id="cb4-69"><a href="#cb4-69" aria-hidden="true" tabindex="-1"></a>pre-treatment year. California is compared to the average of all 38 donor</span>
-<span id="cb4-70"><a href="#cb4-70" aria-hidden="true" tabindex="-1"></a>states. Before treatment their raw mean was 130.57 packs per capita. California averaged 116.21.</span>
-<span id="cb4-71"><a href="#cb4-71" aria-hidden="true" tabindex="-1"></a>A level gap alone is not a problem for DiD, which differences it away. What</span>
-<span id="cb4-72"><a href="#cb4-72" aria-hidden="true" tabindex="-1"></a>matters is whether the gap stays constant; if California's pre-period path</span>
-<span id="cb4-73"><a href="#cb4-73" aria-hidden="true" tabindex="-1"></a>diverges from the donor average, equal weights do not fit and the large DiD</span>
-<span id="cb4-74"><a href="#cb4-74" aria-hidden="true" tabindex="-1"></a>estimate is partly that misfit.</span>
-<span id="cb4-75"><a href="#cb4-75" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-76"><a href="#cb4-76" aria-hidden="true" tabindex="-1"></a>**Synthetic control (-19.62)** replaces equal weights with donor weights chosen</span>
-<span id="cb4-77"><a href="#cb4-77" aria-hidden="true" tabindex="-1"></a>to match California's 1970-1988 cigarette sales. Once the pre-period fit is</span>
-<span id="cb4-78"><a href="#cb4-78" aria-hidden="true" tabindex="-1"></a>better, the post-treatment gap shrinks. The move from about -27 to about -20 is</span>
-<span id="cb4-79"><a href="#cb4-79" aria-hidden="true" tabindex="-1"></a>mostly the price of using a better control group.</span>
-<span id="cb4-80"><a href="#cb4-80" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-81"><a href="#cb4-81" aria-hidden="true" tabindex="-1"></a>**Synthetic DiD (-15.60)** adds time weights. The estimator can put more weight</span>
-<span id="cb4-82"><a href="#cb4-82" aria-hidden="true" tabindex="-1"></a>on the pre-treatment years that are more useful for the post-1988</span>
-<span id="cb4-83"><a href="#cb4-83" aria-hidden="true" tabindex="-1"></a>counterfactual. Here that moves the estimate a bit closer to zero.</span>
-<span id="cb4-84"><a href="#cb4-84" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-85"><a href="#cb4-85" aria-hidden="true" tabindex="-1"></a>**TASC (-17.11)** does something different. Instead of choosing only weights, it</span>
-<span id="cb4-86"><a href="#cb4-86" aria-hidden="true" tabindex="-1"></a>fits a state-space model to the pre-treatment panel:</span>
-<span id="cb4-87"><a href="#cb4-87" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-88"><a href="#cb4-88" aria-hidden="true" tabindex="-1"></a>$$</span>
-<span id="cb4-89"><a href="#cb4-89" aria-hidden="true" tabindex="-1"></a>x_t = A\,x_{t-1} + q_t,\quad q_t \sim \mathcal{N}(0,Q)</span>
-<span id="cb4-90"><a href="#cb4-90" aria-hidden="true" tabindex="-1"></a>$$ {#eq-tasc-time-aware-synthetic-control-1}</span>
-<span id="cb4-91"><a href="#cb4-91" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-92"><a href="#cb4-92" aria-hidden="true" tabindex="-1"></a>$$</span>
-<span id="cb4-93"><a href="#cb4-93" aria-hidden="true" tabindex="-1"></a>y_t = H\,x_t + r_t,\quad r_t \sim \mathcal{N}(0,R)</span>
-<span id="cb4-94"><a href="#cb4-94" aria-hidden="true" tabindex="-1"></a>$$ {#eq-tasc-time-aware-synthetic-control-2}</span>
-<span id="cb4-95"><a href="#cb4-95" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-96"><a href="#cb4-96" aria-hidden="true" tabindex="-1"></a>The matrix $A$ describes how the latent factors move over time. After</span>
-<span id="cb4-97"><a href="#cb4-97" aria-hidden="true" tabindex="-1"></a>treatment, the filter continues using the donor panel, and the treated unit's</span>
-<span id="cb4-98"><a href="#cb4-98" aria-hidden="true" tabindex="-1"></a>row of $H$ maps the latent state to California's counterfactual. The TASC</span>
-<span id="cb4-99"><a href="#cb4-99" aria-hidden="true" tabindex="-1"></a>estimate (-17.11) lands between SC and SDiD in this example.</span>
-<span id="cb4-100"><a href="#cb4-100" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-101"><a href="#cb4-101" aria-hidden="true" tabindex="-1"></a><span class="fu">## The figure</span></span>
-<span id="cb4-102"><a href="#cb4-102" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-105"><a href="#cb4-105" aria-hidden="true" tabindex="-1"></a><span class="in">```{julia}</span></span>
-<span id="cb4-106"><a href="#cb4-106" aria-hidden="true" tabindex="-1"></a><span class="co">#| eval: false</span></span>
-<span id="cb4-107"><a href="#cb4-107" aria-hidden="true" tabindex="-1"></a><span class="co">#| echo: true</span></span>
-<span id="cb4-108"><a href="#cb4-108" aria-hidden="true" tabindex="-1"></a><span class="co"># Counterfactual path for each method. omega_* / intercept_* are the donor</span></span>
-<span id="cb4-109"><a href="#cb4-109" aria-hidden="true" tabindex="-1"></a><span class="co"># weights and (for DiD/SDiD) intercepts extracted from the fitted objects</span></span>
-<span id="cb4-110"><a href="#cb4-110" aria-hidden="true" tabindex="-1"></a><span class="co"># above (e.g. tau_sdid.weights.omega for SynthDiD.jl) — this snippet is</span></span>
-<span id="cb4-111"><a href="#cb4-111" aria-hidden="true" tabindex="-1"></a><span class="co"># schematic and omits that extraction step for brevity; it is not meant to</span></span>
-<span id="cb4-112"><a href="#cb4-112" aria-hidden="true" tabindex="-1"></a><span class="co"># run as-is (hence eval: false).</span></span>
-<span id="cb4-113"><a href="#cb4-113" aria-hidden="true" tabindex="-1"></a>cfact_did  <span class="op">=</span> omega_did<span class="op">'</span>  <span class="op">*</span> Y[<span class="fl">1</span><span class="op">:</span>N0, <span class="op">:</span>] <span class="op">.+</span> intercept_did   <span class="co"># parallel trends</span></span>
-<span id="cb4-114"><a href="#cb4-114" aria-hidden="true" tabindex="-1"></a>cfact_sdid <span class="op">=</span> omega_sdid<span class="op">'</span> <span class="op">*</span> Y[<span class="fl">1</span><span class="op">:</span>N0, <span class="op">:</span>] <span class="op">.+</span> intercept_sdid</span>
-<span id="cb4-115"><a href="#cb4-115" aria-hidden="true" tabindex="-1"></a>cfact_sc   <span class="op">=</span> omega_sc<span class="op">'</span>   <span class="op">*</span> Y[<span class="fl">1</span><span class="op">:</span>N0, <span class="op">:</span>]                     <span class="co"># no intercept</span></span>
-<span id="cb4-116"><a href="#cb4-116" aria-hidden="true" tabindex="-1"></a>cfact_tasc <span class="op">=</span> <span class="fu">vec</span>(pred.target)</span>
-<span id="cb4-117"><a href="#cb4-117" aria-hidden="true" tabindex="-1"></a>tasc_se    <span class="op">=</span> <span class="fu">sqrt</span>.(<span class="fu">max</span>.(<span class="fu">vec</span>(pred.variance), <span class="fl">0.0</span>))</span>
-<span id="cb4-118"><a href="#cb4-118" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb4-119"><a href="#cb4-119" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-120"><a href="#cb4-120" aria-hidden="true" tabindex="-1"></a>![Four counterfactual paths for California. Dashed lines (DiD, SDiD) use pre-period</span>
-<span id="cb4-121"><a href="#cb4-121" aria-hidden="true" tabindex="-1"></a>intercepts to enforce parallel trends; solid lines (SC, TASC) fit levels directly.</span>
-<span id="cb4-122"><a href="#cb4-122" aria-hidden="true" tabindex="-1"></a>The shaded band is the TASC 95% band for the latent untreated signal,</span>
-<span id="cb4-123"><a href="#cb4-123" aria-hidden="true" tabindex="-1"></a>$\hat Y_{1t}(0) \pm 1.96\,\hat\sigma_t$, with the model parameters fixed at their EM</span>
-<span id="cb4-124"><a href="#cb4-124" aria-hidden="true" tabindex="-1"></a>estimates from the 200-iteration fit, which reached its iteration limit. It leaves out observation noise and parameter uncertainty.](tasc-prop99.svg)</span>
-<span id="cb4-125"><a href="#cb4-125" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-126"><a href="#cb4-126" aria-hidden="true" tabindex="-1"></a>Two things are visible in the figure that the table cannot show.</span>
-<span id="cb4-127"><a href="#cb4-127" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-128"><a href="#cb4-128" aria-hidden="true" tabindex="-1"></a>The plotted DiD line includes a level adjustment and averages 116.21 packs before treatment, the same as California. Its year-to-year path differs from California’s. For synthetic DiD the adjustment uses the fitted time weights. The post-treatment gap to that line averages −15.60 packs.</span>
-<span id="cb4-129"><a href="#cb4-129" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-130"><a href="#cb4-130" aria-hidden="true" tabindex="-1"></a>Second, the TASC band is narrow before treatment and wider after 1989. That is</span>
-<span id="cb4-131"><a href="#cb4-131" aria-hidden="true" tabindex="-1"></a>what I would expect. Before treatment, the smoother can use information from</span>
-<span id="cb4-132"><a href="#cb4-132" aria-hidden="true" tabindex="-1"></a>both directions in time. After treatment, the filter has to move forward</span>
-<span id="cb4-133"><a href="#cb4-133" aria-hidden="true" tabindex="-1"></a>without California's observed outcomes, so the uncertainty accumulates through</span>
-<span id="cb4-134"><a href="#cb4-134" aria-hidden="true" tabindex="-1"></a>$P_{t+1} = AP_tA^\top + Q$.</span>
-<span id="cb4-135"><a href="#cb4-135" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-136"><a href="#cb4-136" aria-hidden="true" tabindex="-1"></a><span class="fu">## What the comparison teaches</span></span>
-<span id="cb4-137"><a href="#cb4-137" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-138"><a href="#cb4-138" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> Comparison <span class="pp">|</span> What mainly differs <span class="pp">|</span></span>
-<span id="cb4-139"><a href="#cb4-139" aria-hidden="true" tabindex="-1"></a><span class="pp">|---|---|</span></span>
-<span id="cb4-140"><a href="#cb4-140" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> DiD vs SC <span class="pp">|</span> Unit weights — equal vs optimised donor match <span class="pp">|</span></span>
-<span id="cb4-141"><a href="#cb4-141" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> SC vs SDiD <span class="pp">|</span> Mainly time weights, but SDiD also adds an intercept and regularizes the unit weights <span class="pp">|</span></span>
-<span id="cb4-142"><a href="#cb4-142" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> SC vs TASC <span class="pp">|</span> Model — weight fitting vs latent state-space <span class="pp">|</span></span>
-<span id="cb4-143"><a href="#cb4-143" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> SC/SDiD vs TASC <span class="pp">|</span> Uncertainty — point estimate vs a model-based latent-signal band <span class="pp">|</span></span>
-<span id="cb4-144"><a href="#cb4-144" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-145"><a href="#cb4-145" aria-hidden="true" tabindex="-1"></a>Which estimator I would use depends on the setting. DiD is transparent, but</span>
-<span id="cb4-146"><a href="#cb4-146" aria-hidden="true" tabindex="-1"></a>the pre-period fit here is poor. SC improves the donor match. SDiD also weights</span>
-<span id="cb4-147"><a href="#cb4-147" aria-hidden="true" tabindex="-1"></a>time periods. TASC is useful when the outcome series has persistent dynamics</span>
-<span id="cb4-148"><a href="#cb4-148" aria-hidden="true" tabindex="-1"></a>and we want uncertainty for the counterfactual path, not just one average</span>
-<span id="cb4-149"><a href="#cb4-149" aria-hidden="true" tabindex="-1"></a>number.</span>
-<span id="cb4-150"><a href="#cb4-150" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-151"><a href="#cb4-151" aria-hidden="true" tabindex="-1"></a>For this panel, the three methods that try to match the pre-period give</span>
-<span id="cb4-152"><a href="#cb4-152" aria-hidden="true" tabindex="-1"></a>estimates between about -15.6 and -19.6. DiD is the outlier. I would read this as a</span>
-<span id="cb4-153"><a href="#cb4-153" aria-hidden="true" tabindex="-1"></a>problem with equal weights, not as evidence that the effect of Proposition 99</span>
-<span id="cb4-154"><a href="#cb4-154" aria-hidden="true" tabindex="-1"></a>depends on the estimator.</span>
-<span id="cb4-155"><a href="#cb4-155" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-156"><a href="#cb4-156" aria-hidden="true" tabindex="-1"></a><span class="fu">## Setup code</span></span>
-<span id="cb4-157"><a href="#cb4-157" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-160"><a href="#cb4-160" aria-hidden="true" tabindex="-1"></a><span class="in">```{julia}</span></span>
-<span id="cb4-161"><a href="#cb4-161" aria-hidden="true" tabindex="-1"></a><span class="co">#| eval: false</span></span>
-<span id="cb4-162"><a href="#cb4-162" aria-hidden="true" tabindex="-1"></a><span class="co">#| echo: true</span></span>
-<span id="cb4-163"><a href="#cb4-163" aria-hidden="true" tabindex="-1"></a>df     <span class="op">=</span> CSV.<span class="fu">read</span>(<span class="st">"california_prop99.csv"</span>, DataFrame)</span>
-<span id="cb4-164"><a href="#cb4-164" aria-hidden="true" tabindex="-1"></a>states <span class="op">=</span> <span class="fu">sort</span>(<span class="fu">unique</span>(df.State))</span>
-<span id="cb4-165"><a href="#cb4-165" aria-hidden="true" tabindex="-1"></a>years  <span class="op">=</span> <span class="fu">sort</span>(<span class="fu">unique</span>(df.Year))</span>
-<span id="cb4-166"><a href="#cb4-166" aria-hidden="true" tabindex="-1"></a>N, T   <span class="op">=</span> <span class="fu">length</span>(states), <span class="fu">length</span>(years)</span>
-<span id="cb4-167"><a href="#cb4-167" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-168"><a href="#cb4-168" aria-hidden="true" tabindex="-1"></a>Y_wide      <span class="op">=</span> <span class="fu">zeros</span>(N, T)</span>
-<span id="cb4-169"><a href="#cb4-169" aria-hidden="true" tabindex="-1"></a>treated_vec <span class="op">=</span> <span class="fu">zeros</span>(<span class="dt">Bool</span>, N)</span>
-<span id="cb4-170"><a href="#cb4-170" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> row <span class="kw">in</span> <span class="fu">eachrow</span>(df)</span>
-<span id="cb4-171"><a href="#cb4-171" aria-hidden="true" tabindex="-1"></a>    i <span class="op">=</span> <span class="fu">findfirst</span>(<span class="op">==</span>(row.State), states)</span>
-<span id="cb4-172"><a href="#cb4-172" aria-hidden="true" tabindex="-1"></a>    t <span class="op">=</span> <span class="fu">findfirst</span>(<span class="op">==</span>(row.Year), years)</span>
-<span id="cb4-173"><a href="#cb4-173" aria-hidden="true" tabindex="-1"></a>    Y_wide[i, t] <span class="op">=</span> row.PacksPerCapita</span>
-<span id="cb4-174"><a href="#cb4-174" aria-hidden="true" tabindex="-1"></a>    treated_vec[i] <span class="op">|=</span> (row.treated <span class="op">==</span> <span class="fl">1</span>)</span>
-<span id="cb4-175"><a href="#cb4-175" aria-hidden="true" tabindex="-1"></a><span class="cf">end</span></span>
-<span id="cb4-176"><a href="#cb4-176" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-177"><a href="#cb4-177" aria-hidden="true" tabindex="-1"></a>ctrl_idx <span class="op">=</span> <span class="fu">findall</span>(.!treated_vec)</span>
-<span id="cb4-178"><a href="#cb4-178" aria-hidden="true" tabindex="-1"></a>trt_idx  <span class="op">=</span> <span class="fu">findall</span>(treated_vec)</span>
-<span id="cb4-179"><a href="#cb4-179" aria-hidden="true" tabindex="-1"></a>Y  <span class="op">=</span> Y_wide[<span class="fu">vcat</span>(ctrl_idx, trt_idx), <span class="op">:</span>]   <span class="co"># donors first</span></span>
-<span id="cb4-180"><a href="#cb4-180" aria-hidden="true" tabindex="-1"></a>N0 <span class="op">=</span> <span class="fu">length</span>(ctrl_idx)                      <span class="co"># 38</span></span>
-<span id="cb4-181"><a href="#cb4-181" aria-hidden="true" tabindex="-1"></a>T0 <span class="op">=</span> <span class="fu">findfirst</span>(<span class="op">==</span>(<span class="fl">1989</span>), years) <span class="op">-</span> <span class="fl">1</span>        <span class="co"># 19</span></span>
-<span id="cb4-182"><a href="#cb4-182" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb4-183"><a href="#cb4-183" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-184"><a href="#cb4-184" aria-hidden="true" tabindex="-1"></a>The <span class="in">`SynthDiD.jl`</span> package provides <span class="in">`did_estimate`</span>, <span class="in">`synthdid_estimate`</span>, and</span>
-<span id="cb4-185"><a href="#cb4-185" aria-hidden="true" tabindex="-1"></a><span class="in">`sc_estimate`</span>. The <span class="in">`TASC.jl`</span> package provides <span class="in">`fit_tasc`</span> and</span>
-<span id="cb4-186"><a href="#cb4-186" aria-hidden="true" tabindex="-1"></a><span class="in">`predict_counterfactual`</span>. Both packages are available on GitHub.</span>
-<span id="cb4-187"><a href="#cb4-187" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-188"><a href="#cb4-188" aria-hidden="true" tabindex="-1"></a>---</span>
-<span id="cb4-189"><a href="#cb4-189" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-190"><a href="#cb4-190" aria-hidden="true" tabindex="-1"></a><span class="co">&lt;!-- see-also-footer --&gt;</span></span>
-<span id="cb4-191"><a href="#cb4-191" aria-hidden="true" tabindex="-1"></a>*Systematic treatment: [Julia](https://xiangao.github.io/causal_econometrics_julia/synthetic-control-did-tasc.html).*</span>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb3" data-shortcodes="false"><pre class="sourceCode markdown code-with-copy"><code class="sourceCode markdown"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="co">---</span></span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="an">title:</span><span class="co"> "Same Data, Different Estimators: A Synthetic Control Comparison"</span></span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a><span class="an">date:</span><span class="co"> "2026-05-15"</span></span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a><span class="co">---</span></span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a><span class="fu">## One panel, four estimators</span></span>
+<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a>Here I use the Proposition 99 data to compare four panel estimators on the same</span>
+<span id="cb3-9"><a href="#cb3-9" aria-hidden="true" tabindex="-1"></a>outcome matrix: DiD, synthetic DiD, synthetic control, and TASC.</span>
+<span id="cb3-10"><a href="#cb3-10" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-11"><a href="#cb3-11" aria-hidden="true" tabindex="-1"></a>This is the standard California smoking example. There are 39 states, annual</span>
+<span id="cb3-12"><a href="#cb3-12" aria-hidden="true" tabindex="-1"></a>cigarette sales per capita from 1970 to 2000, and California is treated after</span>
+<span id="cb3-13"><a href="#cb3-13" aria-hidden="true" tabindex="-1"></a>the 1988 anti-smoking law. The useful thing about this example is that the</span>
+<span id="cb3-14"><a href="#cb3-14" aria-hidden="true" tabindex="-1"></a>estimators do not give exactly the same answer.</span>
+<span id="cb3-15"><a href="#cb3-15" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-16"><a href="#cb3-16" aria-hidden="true" tabindex="-1"></a><span class="fu">## Four estimators, one panel</span></span>
+<span id="cb3-17"><a href="#cb3-17" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-18"><a href="#cb3-18" aria-hidden="true" tabindex="-1"></a>The panel is the California Proposition 99 data: annual per-capita cigarette</span>
+<span id="cb3-19"><a href="#cb3-19" aria-hidden="true" tabindex="-1"></a>sales in packs for 39 states from 1970 to 2000, arranged as a $39 \times 31$</span>
+<span id="cb3-20"><a href="#cb3-20" aria-hidden="true" tabindex="-1"></a>matrix with California in the treated row, 38 donor states, and 19 pre-treatment</span>
+<span id="cb3-21"><a href="#cb3-21" aria-hidden="true" tabindex="-1"></a>years before the 1989 tax increase. All four methods use these observations. The first three combine observed donor outcomes, while TASC estimates a latent state.</span>
+<span id="cb3-22"><a href="#cb3-22" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-25"><a href="#cb3-25" aria-hidden="true" tabindex="-1"></a><span class="in">```{julia}</span></span>
+<span id="cb3-26"><a href="#cb3-26" aria-hidden="true" tabindex="-1"></a><span class="co">#| eval: false</span></span>
+<span id="cb3-27"><a href="#cb3-27" aria-hidden="true" tabindex="-1"></a><span class="co">#| echo: true</span></span>
+<span id="cb3-28"><a href="#cb3-28" aria-hidden="true" tabindex="-1"></a><span class="im">using</span> <span class="bu">CSV</span>, <span class="bu">DataFrames</span>, <span class="bu">Statistics</span></span>
+<span id="cb3-29"><a href="#cb3-29" aria-hidden="true" tabindex="-1"></a><span class="im">using</span> <span class="bu">SynthDiD</span></span>
+<span id="cb3-30"><a href="#cb3-30" aria-hidden="true" tabindex="-1"></a><span class="im">using</span> <span class="bu">TASC</span></span>
+<span id="cb3-31"><a href="#cb3-31" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-32"><a href="#cb3-32" aria-hidden="true" tabindex="-1"></a>df     <span class="op">=</span> CSV.<span class="fu">read</span>(<span class="st">"california_prop99.csv"</span>, DataFrame)</span>
+<span id="cb3-33"><a href="#cb3-33" aria-hidden="true" tabindex="-1"></a>states <span class="op">=</span> <span class="fu">sort</span>(<span class="fu">unique</span>(df.State))</span>
+<span id="cb3-34"><a href="#cb3-34" aria-hidden="true" tabindex="-1"></a>years  <span class="op">=</span> <span class="fu">sort</span>(<span class="fu">unique</span>(df.Year))</span>
+<span id="cb3-35"><a href="#cb3-35" aria-hidden="true" tabindex="-1"></a>N, T   <span class="op">=</span> <span class="fu">length</span>(states), <span class="fu">length</span>(years)</span>
+<span id="cb3-36"><a href="#cb3-36" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-37"><a href="#cb3-37" aria-hidden="true" tabindex="-1"></a>Y_wide      <span class="op">=</span> <span class="fu">zeros</span>(N, T)</span>
+<span id="cb3-38"><a href="#cb3-38" aria-hidden="true" tabindex="-1"></a>treated_vec <span class="op">=</span> <span class="fu">zeros</span>(<span class="dt">Bool</span>, N)</span>
+<span id="cb3-39"><a href="#cb3-39" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> row <span class="kw">in</span> <span class="fu">eachrow</span>(df)</span>
+<span id="cb3-40"><a href="#cb3-40" aria-hidden="true" tabindex="-1"></a>    i <span class="op">=</span> <span class="fu">findfirst</span>(<span class="op">==</span>(row.State), states)</span>
+<span id="cb3-41"><a href="#cb3-41" aria-hidden="true" tabindex="-1"></a>    t <span class="op">=</span> <span class="fu">findfirst</span>(<span class="op">==</span>(row.Year), years)</span>
+<span id="cb3-42"><a href="#cb3-42" aria-hidden="true" tabindex="-1"></a>    Y_wide[i, t] <span class="op">=</span> row.PacksPerCapita</span>
+<span id="cb3-43"><a href="#cb3-43" aria-hidden="true" tabindex="-1"></a>    treated_vec[i] <span class="op">|=</span> (row.treated <span class="op">==</span> <span class="fl">1</span>)</span>
+<span id="cb3-44"><a href="#cb3-44" aria-hidden="true" tabindex="-1"></a><span class="cf">end</span></span>
+<span id="cb3-45"><a href="#cb3-45" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-46"><a href="#cb3-46" aria-hidden="true" tabindex="-1"></a>ctrl_idx <span class="op">=</span> <span class="fu">findall</span>(.!treated_vec)</span>
+<span id="cb3-47"><a href="#cb3-47" aria-hidden="true" tabindex="-1"></a>trt_idx  <span class="op">=</span> <span class="fu">findall</span>(treated_vec)</span>
+<span id="cb3-48"><a href="#cb3-48" aria-hidden="true" tabindex="-1"></a>Y  <span class="op">=</span> Y_wide[<span class="fu">vcat</span>(ctrl_idx, trt_idx), <span class="op">:</span>]   <span class="co"># donors first</span></span>
+<span id="cb3-49"><a href="#cb3-49" aria-hidden="true" tabindex="-1"></a>N0 <span class="op">=</span> <span class="fu">length</span>(ctrl_idx)                      <span class="co"># 38</span></span>
+<span id="cb3-50"><a href="#cb3-50" aria-hidden="true" tabindex="-1"></a>T0 <span class="op">=</span> <span class="fu">findfirst</span>(<span class="op">==</span>(<span class="fl">1989</span>), years) <span class="op">-</span> <span class="fl">1</span>        <span class="co"># 19</span></span>
+<span id="cb3-51"><a href="#cb3-51" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-52"><a href="#cb3-52" aria-hidden="true" tabindex="-1"></a>tau_did  <span class="op">=</span> <span class="fu">did_estimate</span>(Y, N0, T0)</span>
+<span id="cb3-53"><a href="#cb3-53" aria-hidden="true" tabindex="-1"></a>tau_sdid <span class="op">=</span> <span class="fu">synthdid_estimate</span>(Y, N0, T0)</span>
+<span id="cb3-54"><a href="#cb3-54" aria-hidden="true" tabindex="-1"></a>tau_sc   <span class="op">=</span> <span class="fu">sc_estimate</span>(Y, N0, T0)</span>
+<span id="cb3-55"><a href="#cb3-55" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-56"><a href="#cb3-56" aria-hidden="true" tabindex="-1"></a><span class="co"># TASC: treated unit must be row 1</span></span>
+<span id="cb3-57"><a href="#cb3-57" aria-hidden="true" tabindex="-1"></a>Y_tasc <span class="op">=</span> <span class="fu">vcat</span>(Y[(N0<span class="op">+</span><span class="fl">1</span>)<span class="op">:</span><span class="kw">end</span>, <span class="op">:</span>], Y[<span class="fl">1</span><span class="op">:</span>N0, <span class="op">:</span>])</span>
+<span id="cb3-58"><a href="#cb3-58" aria-hidden="true" tabindex="-1"></a>model  <span class="op">=</span> <span class="fu">fit_tasc</span>(Y_tasc; d<span class="op">=</span><span class="fl">2</span>, T0<span class="op">=</span>T0, n_em<span class="op">=</span><span class="fl">200</span>, tol<span class="op">=</span><span class="fl">1e-3</span>)</span>
+<span id="cb3-59"><a href="#cb3-59" aria-hidden="true" tabindex="-1"></a>pred   <span class="op">=</span> <span class="fu">predict_counterfactual</span>(model, Y_tasc)</span>
+<span id="cb3-60"><a href="#cb3-60" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb3-61"><a href="#cb3-61" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-62"><a href="#cb3-62" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> Estimator <span class="pp">|</span> ATT (packs per capita) <span class="pp">|</span></span>
+<span id="cb3-63"><a href="#cb3-63" aria-hidden="true" tabindex="-1"></a><span class="pp">|---|---:|</span></span>
+<span id="cb3-64"><a href="#cb3-64" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> Difference-in-differences <span class="pp">|</span> −27.35 <span class="pp">|</span></span>
+<span id="cb3-65"><a href="#cb3-65" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> Synthetic control <span class="pp">|</span> −19.62 <span class="pp">|</span></span>
+<span id="cb3-66"><a href="#cb3-66" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> Synthetic DiD <span class="pp">|</span> −15.60 <span class="pp">|</span></span>
+<span id="cb3-67"><a href="#cb3-67" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> TASC <span class="pp">|</span> −17.11 <span class="pp">|</span></span>
+<span id="cb3-68"><a href="#cb3-68" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-69"><a href="#cb3-69" aria-hidden="true" tabindex="-1"></a>TASC reached its 200-iteration limit. At the same tolerance of 0.001, the estimate was −17.12 at both 2,000 and 10,000 iterations. Both fits reached their limits.</span>
+<span id="cb3-70"><a href="#cb3-70" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-71"><a href="#cb3-71" aria-hidden="true" tabindex="-1"></a>(These are the values computed live in the companion Julia book's</span>
+<span id="cb3-72"><a href="#cb3-72" aria-hidden="true" tabindex="-1"></a><span class="co">[</span><span class="ot">same analysis</span><span class="co">](https://xiangao.github.io/causal_econometrics_julia/synthetic-control-did-tasc.html)</span>;</span>
+<span id="cb3-73"><a href="#cb3-73" aria-hidden="true" tabindex="-1"></a>the code in this chapter is <span class="in">`eval: false`</span>, so that chapter is the authoritative</span>
+<span id="cb3-74"><a href="#cb3-74" aria-hidden="true" tabindex="-1"></a>source for the numbers. The DiD and SC figures also match the published</span>
+<span id="cb3-75"><a href="#cb3-75" aria-hidden="true" tabindex="-1"></a><span class="in">`synthdid`</span> benchmarks for this panel.)</span>
+<span id="cb3-76"><a href="#cb3-76" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-77"><a href="#cb3-77" aria-hidden="true" tabindex="-1"></a>The smallest and largest estimates differ by nearly twelve packs per capita. That</span>
+<span id="cb3-78"><a href="#cb3-78" aria-hidden="true" tabindex="-1"></a>is not a rounding issue. It comes from the way each estimator constructs the</span>
+<span id="cb3-79"><a href="#cb3-79" aria-hidden="true" tabindex="-1"></a>counterfactual.</span>
+<span id="cb3-80"><a href="#cb3-80" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-81"><a href="#cb3-81" aria-hidden="true" tabindex="-1"></a><span class="fu">## What changes across estimators</span></span>
+<span id="cb3-82"><a href="#cb3-82" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-83"><a href="#cb3-83" aria-hidden="true" tabindex="-1"></a>**DiD (-27.35)** assigns equal weight to every control state and every</span>
+<span id="cb3-84"><a href="#cb3-84" aria-hidden="true" tabindex="-1"></a>pre-treatment year. California is compared to the average of all 38 donor</span>
+<span id="cb3-85"><a href="#cb3-85" aria-hidden="true" tabindex="-1"></a>states. Before treatment their raw mean was 130.57 packs per capita. California averaged 116.21.</span>
+<span id="cb3-86"><a href="#cb3-86" aria-hidden="true" tabindex="-1"></a>DiD subtracts the average pre-treatment gap of $-14.36$ from the post-treatment gap of $-41.71$. A causal interpretation requires the untreated gap to be stable on average across those periods. The pre-treatment path can inform that assumption.</span>
+<span id="cb3-87"><a href="#cb3-87" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-88"><a href="#cb3-88" aria-hidden="true" tabindex="-1"></a>**Synthetic control (−19.62)** fits donor weights to the pre-treatment levels. We use the resulting post-treatment gap directly. The pre-treatment root mean squared gap falls from 7.16 packs for the adjusted DiD path to 1.66 for synthetic control. A smaller pre-treatment error alone cannot tell us the direction of the change in the post-treatment gap.</span>
+<span id="cb3-89"><a href="#cb3-89" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-90"><a href="#cb3-90" aria-hidden="true" tabindex="-1"></a>**Synthetic DiD (−15.60)** changes the donor fit and subtracts a weighted pre-treatment gap. Its raw post-treatment gap is $-40.96$. The fitted adjustment is $-25.35$. Holding these donor weights fixed and using uniform pre-treatment weights instead gives $-16.12$. In this order the change in time weights accounts for about half a pack. If we change time weights first, keeping the donors equally weighted, we get $-19.77$. The contribution attributed to each step depends on the order.</span>
+<span id="cb3-91"><a href="#cb3-91" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-92"><a href="#cb3-92" aria-hidden="true" tabindex="-1"></a>In <span class="in">`SynthDiD.jl`</span> 0.1.1 both donor optimizations reach the 10,000-step limit after sparsification. A separate active-set calculation with the same penalties gives $-19.51$ for synthetic control and $-15.61$ for synthetic DiD. We retain the original package estimates in the table.</span>
+<span id="cb3-93"><a href="#cb3-93" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-94"><a href="#cb3-94" aria-hidden="true" tabindex="-1"></a>**TASC (-17.11)** does something different. Instead of choosing only weights, it</span>
+<span id="cb3-95"><a href="#cb3-95" aria-hidden="true" tabindex="-1"></a>fits a state-space model to the pre-treatment panel:</span>
+<span id="cb3-96"><a href="#cb3-96" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-97"><a href="#cb3-97" aria-hidden="true" tabindex="-1"></a>$$</span>
+<span id="cb3-98"><a href="#cb3-98" aria-hidden="true" tabindex="-1"></a>x_t = A\,x_{t-1} + q_t,\quad q_t \sim \mathcal{N}(0,Q)</span>
+<span id="cb3-99"><a href="#cb3-99" aria-hidden="true" tabindex="-1"></a>$$ {#eq-tasc-time-aware-synthetic-control-1}</span>
+<span id="cb3-100"><a href="#cb3-100" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-101"><a href="#cb3-101" aria-hidden="true" tabindex="-1"></a>$$</span>
+<span id="cb3-102"><a href="#cb3-102" aria-hidden="true" tabindex="-1"></a>y_t = H\,x_t + r_t,\quad r_t \sim \mathcal{N}(0,R)</span>
+<span id="cb3-103"><a href="#cb3-103" aria-hidden="true" tabindex="-1"></a>$$ {#eq-tasc-time-aware-synthetic-control-2}</span>
+<span id="cb3-104"><a href="#cb3-104" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-105"><a href="#cb3-105" aria-hidden="true" tabindex="-1"></a>The transition matrix $A$ governs how the latent factors evolve. After treatment the filter updates the state using only donor observations. A backward smoothing pass uses later donor data to revise earlier states. California's row of $H$ maps the smoothed states to its fitted untreated path. At the 200-iteration parameter values, using filtered states alone would give $-14.49$ packs. Smoothing gives $-17.11$.</span>
+<span id="cb3-106"><a href="#cb3-106" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-107"><a href="#cb3-107" aria-hidden="true" tabindex="-1"></a><span class="fu">## The figure</span></span>
+<span id="cb3-108"><a href="#cb3-108" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-111"><a href="#cb3-111" aria-hidden="true" tabindex="-1"></a><span class="in">```{julia}</span></span>
+<span id="cb3-112"><a href="#cb3-112" aria-hidden="true" tabindex="-1"></a><span class="co">#| eval: false</span></span>
+<span id="cb3-113"><a href="#cb3-113" aria-hidden="true" tabindex="-1"></a><span class="co">#| echo: true</span></span>
+<span id="cb3-114"><a href="#cb3-114" aria-hidden="true" tabindex="-1"></a><span class="co"># Continue with the fitted objects above.</span></span>
+<span id="cb3-115"><a href="#cb3-115" aria-hidden="true" tabindex="-1"></a><span class="kw">function</span> <span class="fu">donor_path</span>(fit, Y, N0, T0)</span>
+<span id="cb3-116"><a href="#cb3-116" aria-hidden="true" tabindex="-1"></a>    x <span class="op">=</span> <span class="fu">vec</span>(fit.weights.omega<span class="op">'</span> <span class="op">*</span> Y[<span class="fl">1</span><span class="op">:</span>N0, <span class="op">:</span>])</span>
+<span id="cb3-117"><a href="#cb3-117" aria-hidden="true" tabindex="-1"></a>    gap <span class="op">=</span> Y[N0<span class="op">+</span><span class="fl">1</span>, <span class="fl">1</span><span class="op">:</span>T0] <span class="op">.-</span> x[<span class="fl">1</span><span class="op">:</span>T0]</span>
+<span id="cb3-118"><a href="#cb3-118" aria-hidden="true" tabindex="-1"></a>    x <span class="op">.+</span> <span class="fu">sum</span>(fit.weights.lambda <span class="op">.*</span> gap)</span>
+<span id="cb3-119"><a href="#cb3-119" aria-hidden="true" tabindex="-1"></a><span class="kw">end</span></span>
+<span id="cb3-120"><a href="#cb3-120" aria-hidden="true" tabindex="-1"></a>cfact_did  <span class="op">=</span> <span class="fu">donor_path</span>(tau_did, Y, N0, T0)</span>
+<span id="cb3-121"><a href="#cb3-121" aria-hidden="true" tabindex="-1"></a>cfact_sdid <span class="op">=</span> <span class="fu">donor_path</span>(tau_sdid, Y, N0, T0)</span>
+<span id="cb3-122"><a href="#cb3-122" aria-hidden="true" tabindex="-1"></a>cfact_sc   <span class="op">=</span> <span class="fu">donor_path</span>(tau_sc, Y, N0, T0)  <span class="co"># zero time weights</span></span>
+<span id="cb3-123"><a href="#cb3-123" aria-hidden="true" tabindex="-1"></a>cfact_tasc <span class="op">=</span> <span class="fu">vec</span>(pred.target)</span>
+<span id="cb3-124"><a href="#cb3-124" aria-hidden="true" tabindex="-1"></a>tasc_se    <span class="op">=</span> <span class="fu">sqrt</span>.(<span class="fu">max</span>.(<span class="fu">vec</span>(pred.variance), <span class="fl">0.0</span>))</span>
+<span id="cb3-125"><a href="#cb3-125" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb3-126"><a href="#cb3-126" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-127"><a href="#cb3-127" aria-hidden="true" tabindex="-1"></a>![Four counterfactual paths for California. Dashed lines (DiD, SDiD) use pre-period</span>
+<span id="cb3-128"><a href="#cb3-128" aria-hidden="true" tabindex="-1"></a>gaps to adjust levels. SC fits levels directly. TASC uses the smoothed state.</span>
+<span id="cb3-129"><a href="#cb3-129" aria-hidden="true" tabindex="-1"></a>The shaded band is the pointwise TASC 95% band for the latent untreated signal,</span>
+<span id="cb3-130"><a href="#cb3-130" aria-hidden="true" tabindex="-1"></a>$\hat Y_{1t}(0) \pm 1.96\,\hat\sigma_t$, with the model parameters fixed at their EM</span>
+<span id="cb3-131"><a href="#cb3-131" aria-hidden="true" tabindex="-1"></a>estimates from the 200-iteration fit, which reached its iteration limit. It leaves out observation noise and parameter uncertainty.](tasc-prop99.svg)</span>
+<span id="cb3-132"><a href="#cb3-132" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-133"><a href="#cb3-133" aria-hidden="true" tabindex="-1"></a>Two things are visible in the figure that the table cannot show.</span>
+<span id="cb3-134"><a href="#cb3-134" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-135"><a href="#cb3-135" aria-hidden="true" tabindex="-1"></a>The plotted DiD line includes a level adjustment and averages 116.21 packs before treatment, the same as California. Its year-to-year path differs from California’s. For synthetic DiD the adjustment uses the fitted time weights. The post-treatment gap to that line averages −15.60 packs.</span>
+<span id="cb3-136"><a href="#cb3-136" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-137"><a href="#cb3-137" aria-hidden="true" tabindex="-1"></a>The mean conditional standard deviation of the latent signal rises from 0.575 before treatment to 0.654 afterward. The prediction variance $AP_tA^\top + Q$ precedes the donor update and smoothing step. For 1989, the signal standard deviation falls from 1.628 before the update to 0.754 after the donor update and 0.631 after smoothing. Adding one pack to every donor in 2000 changes earlier post-treatment predictions by up to 0.117 packs. Altering only California's post-treatment outcomes leaves the fitted untreated path unchanged.</span>
+<span id="cb3-138"><a href="#cb3-138" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-139"><a href="#cb3-139" aria-hidden="true" tabindex="-1"></a>The pointwise bands do not give a band for the 12-year mean. With the fitted parameters fixed, the standard deviation of the mean untreated signal is 0.293 packs when we include the covariance between dates. Adding independent California observation noise raises it to 0.533 packs.</span>
+<span id="cb3-140"><a href="#cb3-140" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-141"><a href="#cb3-141" aria-hidden="true" tabindex="-1"></a><span class="fu">## What the comparison teaches</span></span>
+<span id="cb3-142"><a href="#cb3-142" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-143"><a href="#cb3-143" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> Comparison <span class="pp">|</span> What mainly differs <span class="pp">|</span></span>
+<span id="cb3-144"><a href="#cb3-144" aria-hidden="true" tabindex="-1"></a><span class="pp">|---|---|</span></span>
+<span id="cb3-145"><a href="#cb3-145" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> DiD vs SC <span class="pp">|</span> Donor weights and removal of the pre-period level adjustment <span class="pp">|</span></span>
+<span id="cb3-146"><a href="#cb3-146" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> SC vs SDiD <span class="pp">|</span> A regularized donor fit with an intercept and a weighted pre-period adjustment <span class="pp">|</span></span>
+<span id="cb3-147"><a href="#cb3-147" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> SC vs TASC <span class="pp">|</span> Model — weight fitting vs latent state-space <span class="pp">|</span></span>
+<span id="cb3-148"><a href="#cb3-148" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> SC/SDiD vs TASC <span class="pp">|</span> Uncertainty — point estimate vs a model-based latent-signal band <span class="pp">|</span></span>
+<span id="cb3-149"><a href="#cb3-149" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-150"><a href="#cb3-150" aria-hidden="true" tabindex="-1"></a>Which estimator I would use depends on the setting. DiD is transparent, but</span>
+<span id="cb3-151"><a href="#cb3-151" aria-hidden="true" tabindex="-1"></a>the pre-period fit here is poor. SC improves the donor match. SDiD also weights</span>
+<span id="cb3-152"><a href="#cb3-152" aria-hidden="true" tabindex="-1"></a>time periods. TASC is useful when the outcome series has persistent dynamics</span>
+<span id="cb3-153"><a href="#cb3-153" aria-hidden="true" tabindex="-1"></a>and we want uncertainty for the counterfactual path, not just one average</span>
+<span id="cb3-154"><a href="#cb3-154" aria-hidden="true" tabindex="-1"></a>number.</span>
+<span id="cb3-155"><a href="#cb3-155" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-156"><a href="#cb3-156" aria-hidden="true" tabindex="-1"></a>The estimates range from $-27.35$ to $-15.60$ packs per capita. The decomposition explains the arithmetic of the disagreement. Deciding which untreated path is most plausible requires assumptions about how California would have evolved after 1988.</span>
+<span id="cb3-157"><a href="#cb3-157" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-158"><a href="#cb3-158" aria-hidden="true" tabindex="-1"></a><span class="fu">## Software</span></span>
+<span id="cb3-159"><a href="#cb3-159" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-160"><a href="#cb3-160" aria-hidden="true" tabindex="-1"></a>The <span class="in">`SynthDiD.jl`</span> package provides <span class="in">`did_estimate`</span>, <span class="in">`synthdid_estimate`</span>, and</span>
+<span id="cb3-161"><a href="#cb3-161" aria-hidden="true" tabindex="-1"></a><span class="in">`sc_estimate`</span>. The <span class="in">`TASC.jl`</span> package provides <span class="in">`fit_tasc`</span> and</span>
+<span id="cb3-162"><a href="#cb3-162" aria-hidden="true" tabindex="-1"></a><span class="in">`predict_counterfactual`</span>. Both packages are available on GitHub.</span>
+<span id="cb3-163"><a href="#cb3-163" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-164"><a href="#cb3-164" aria-hidden="true" tabindex="-1"></a>---</span>
+<span id="cb3-165"><a href="#cb3-165" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-166"><a href="#cb3-166" aria-hidden="true" tabindex="-1"></a><span class="co">&lt;!-- see-also-footer --&gt;</span></span>
+<span id="cb3-167"><a href="#cb3-167" aria-hidden="true" tabindex="-1"></a>*Systematic treatment: [Julia](https://xiangao.github.io/causal_econometrics_julia/synthetic-control-did-tasc.html).*</span>
 </code></pre></div><button title="Copy to Clipboard" class="code-copy-button" data-in-quarto-modal=""><i class="bi"></i></button></div>
 </div></div></div></div></div>
 </div> <!-- /content -->

@@ -9,7 +9,7 @@ date: "2025-03-25"
 ‘Everything is related to everything else, but near things are more related than distant
 things’ [@tobler-1970].  This is the first law of geography.  This is the reason why we need spatial econometrics.  The spatial econometrics is to account for the spatial dependence in the data.  The spatial dependence is the correlation between the observations that are close to each other.  This is a common feature in many datasets.  For example, in the housing market, the price of a house is related to the prices of the houses nearby.  In the crime data, the crime rate in one neighborhood is related to the crime rate in the neighboring neighborhoods.  In the health data, the health outcomes of people in one area are related to the health outcomes of people in the neighboring areas.  In the environmental data, the pollution level in one area is related to the pollution level in the neighboring areas.  In the economic data, the economic performance of one region is related to the economic performance of the neighboring regions.  In the social network data, the behavior of one person is related to the behavior of the people in the neighboring areas.
 
-Econometricians love OLS.  It is worth being precise about *what* spatial dependence breaks.  Spatially correlated **errors** alone (the term $u = \rho W u + \epsilon$ below, with exogenous regressors) do not make the OLS coefficients inconsistent — they make the conventional standard errors wrong, so inference is invalid even though the point estimates are fine.  OLS coefficients become **biased/inconsistent** in the genuinely simultaneous or omitted-variable cases: a spatially lagged *outcome* $Wy$ on the right-hand side (endogenous by construction), omitted spatially correlated confounders, or endogenous spillovers.  The sections below treat these cases separately: S2SLS for the spatial-lag-of-outcome model, and spatial-error models for the correlated-error case.
+With exogenous regressors, spatial error correlation can leave OLS conditionally unbiased. Consistency also requires a stable, full-rank design and a sample regressor-error moment that converges to zero. Conventional standard errors generally miss the cross-unit covariances. Feedback through outcomes raises a separate problem for the point estimates.
 
 ## A general linear spatial model
 
@@ -27,9 +27,9 @@ The reason behind the spatial pattern can be all kinds.  It can be $x_i$ causing
 
 ## Estimation with S2SLS for a less general model
 
-Because we have the term $W y$, we introduced endogeneity.  $W y$ is necessarily correlated with $u$, even if $u$ is not spatially correlated.  Suppose $u$ is not spatially correlated.
+Assume $I-\lambda W$ is invertible. Then $Wy$ contains $W(I-\lambda W)^{-1}u$. Feedback can return unit $i$'s shock to its own regressor even when shocks are independent. A one-way link to a unit that receives no feedback need not do so.
 
-The spatial two stage least squares (S2SLS) estimator is one solution.  Usually we use $X$ and spatial lags of $X$ as instruments.  Typically instruments $H$ is $(X, W X,  W^2 X)$.
+For the spatial Durbin model, one candidate instrument matrix is $H=[X,WX,W^2X]$. Keep one intercept and remove redundant columns. We need valid instruments and full column rank of the projected regressors. A spatial lag alone guarantees neither condition.
 
 S2SLS is similar to 2SLS.  The first stage is
 $$ \hat Z = PZ = [X, WX, \hat {W y}] $$ {#eq-spatial-econometrics-3}
@@ -48,7 +48,7 @@ where $\hat \theta_{S2SLS}$ is the full coefficient vector $(\beta, \gamma, \lam
 
 
 
-The first stage is to regress $WY$ on $H$ .  The second stage is to regress $Y$ on the predicted $WY$ from the first stage and $X$ and $W X$.  The coefficient of $X$ is the S2SLS estimator.
+We project $Wy$ onto $H$. We then regress $y$ on $X$, $WX$ and the fitted lag. This gives all three coefficient blocks in @eq-spatial-econometrics-6. Inference uses the residual from the structural equation.
 
 ## Estimation with a more general model
 
@@ -57,7 +57,7 @@ Suppose instead the error term is spatially correlated
 
 $$ u = \rho W u + \epsilon $$ {#eq-spatial-econometrics-7}
 
-Then the estimation is more complicated.  The generalized spatial two stage least squares (GS2SLS) estimator is needed.  See @kelejian-prucha-1998 for details.
+GS2SLS models this dependence explicitly [@kelejian-prucha-1998]. With valid instruments and suitable dependence conditions we can also use spatial 2SLS with a spatial HAC covariance estimator.
 
 ## An example
 
@@ -72,10 +72,9 @@ rate (CRIM); nitric oxides concentration (NOX); average number of rooms (RM); pr
 residential land zoned for lots over 25,000 sq. ft (ZN); proportions of non-retail business acres
 per town (INDUS); Charles River dummy variable (CHAS); proportions of units built prior to
 1940 (AGE); weighted distances to five Boston employment centers (DIS); index of accessibil-
-ity to highways (RAD); property-tax rate (TAX); pupil-teacher ratios (PTRATIO); proportion of
-blacks (B); and % of the lower status of the population (LSTAT).
+ity to highways (RAD), property-tax rate (TAX), pupil-teacher ratios (PTRATIO), the transformed demographic variable B and LSTAT.
 
-The dataset with Pace’s tract coordinates is available to the R community as part of "spdep".
+We load the data from `spData`.
 
 The spatial weights matrix is a sphere of influence neighbors list also available from spdep
 once the Boston data are loaded.  Here the weight matrix comes with the data.  Usually it's the most heavy lifting part of the study.
@@ -92,9 +91,7 @@ listw <- nb2listw(boston.soi)
 
 ```
 
-The function read.gwt2dist reads a ‘.GWT’ file (e.g., generated using the function distance).
-In this example we are using the matrix of tract point coordinates projected to UTM zone
-19 boston.utm available from spdep to generate a ‘.GWT’ file of the 10 nearest neighbors.
+We use the row-standardized `boston.soi` graph for $W$. We separately use the tract coordinates in `boston.utm` to construct a ten-nearest-neighbor distance file for the HAC estimator.
 
 
 ```{r}
@@ -111,9 +108,7 @@ class(coldist)
 summary(coldist)
 ```
 
-The `boston` data are 506 census tracts. The 10-nearest-neighbour weights give
-every tract exactly 10 neighbours, with distances running from 0.54 to 11.64 and
-a median of 1.58.
+The 506 tracts each have ten outgoing links in the distance file. The distance to the tenth neighbor ranges from 0.54 to 11.64 with a median of 1.58. Across all 5,060 links the median is 1.08.
 
 Spatial models in sphet are fitted by the functions stslshac and gstslshet. "stslshac" is Spatial two stages least square with HAC standard errors. "gstslshet" is GM estimation of a Cliff-Ord type model with Heteroskedastic Innovations, which is the general model we discussed before, with spatially correlated errors.
 
@@ -160,7 +155,11 @@ the whole exercise. Among the own-tract regressors, $\log(\text{LSTAT})$ (`logLS
 at $-0.236$ and $\text{RM}^2$ (`RM2`) at 0.0082. The lagged regressors `W_` are
 $W$ applied to these same transformed columns.
 
-The function gstslshet is used to estimate the GS2SLS model. Unlike `stslshac`, `gstslshet`'s GMM machinery hits an exactly-singular matrix on this dataset once the $WX$ regressors are added (likely due to near-collinearity introduced by the additional lagged terms combined with its own internal instrument construction), so we keep the original (SAR, no $WX$) specification here — this estimates the spatial-error model with $\gamma=0$, not the full Durbin extension shown above for `stslshac`.
+With both $X$ and $WX$ in the formula, the default `W2X = TRUE` also lags the $WX$ columns twice. The instrument space extends through $W^3X$. With only the first two powers and the same regressors, the fitted lag changes from 0.885 to 1.046.
+
+For a regressor with coefficients $b$ and $g$, the fitted response matrix is $(I-\lambda W)^{-1}(bI+gW)$. For log LSTAT the average diagonal is $-0.228$ and the average sum of off-diagonal entries per row is $0.103$. Their sum is $-0.124$ before rounding.
+
+With the full Durbin formula, `gstslshet` in `sphet` 2.1.1 attempts to invert a singular instrument cross-product. We found 79 columns with rank 53. Lagging $X$ repeats the 13 included $WX$ columns. Lagging $WX$ repeats the 13 columns of $W^2X$ generated from $X$. The first regression removes redundant columns but the subsequent GMM weighting step uses the original list. We show the standard package fit with $\gamma=0$ below.
 
 ```{r}
 
@@ -187,10 +186,12 @@ effects either: with a spatial lag, the effect of a regressor runs through the
 multiplier $(I - \lambda W)^{-1}$, so direct and indirect impacts have to be
 computed from it.
 
-In stata, you would use "spivregress" which replaced user-written "spivreg".  Stata has a set of commands for spatial econometrics.  Check out stata's "sp" manual.
+With the same 53 independent instruments as in the Durbin lag model, we can retain the $WX$ terms and allow spatially correlated disturbances. In a separate calculation removing the redundant columns throughout the generalized fit, we obtain $\lambda=0.927$ and $\rho=-0.672$. The error estimate even changes sign across the two generalized fits. These estimates are sensitive to specification.
+
+In Stata, [`spregress`](https://www.stata.com/manuals/spspregress.pdf) with `gs2sls` allows spatial lags of the dependent variable, covariates and errors. [`spivregress`](https://www.stata.com/manuals/spspivregress.pdf) handles additional endogenous regressors.
 
 ## Summary
 
-Spatial models let a unit's outcome depend on its neighbours through a weights matrix $W$. Spatially correlated errors alone leave OLS consistent but invalidate its standard errors. A spatial lag of the outcome, $Wy$, is endogenous, so OLS is inconsistent. Spatial two-stage least squares instruments $Wy$ with spatial lags of the regressors. GS2SLS also allows spatially correlated errors. To fit the spatial Durbin model, $WX$ must enter as regressors. Using it only as instruments fits the simpler spatial autoregressive model.
+Spatially correlated errors generally change inference. Feedback through $Wy$ can also invalidate OLS point estimates. Spatial 2SLS needs valid, relevant instruments. To estimate the Durbin coefficients we include $WX$ as regressors. Using these lags only as instruments imposes $\gamma=0$.
 
-In the Boston house-price data, the spatial Durbin lag model gives a spatial coefficient of 0.885. Once correlated errors are allowed for, the lag falls to 0.424 and the error correlation is 0.296. Both the error model and the instrument restrictions change between these fits. The movement measures sensitivity to those choices. It does not identify the share of spatial dependence due to unobserved common causes.
+In the Boston data, the Durbin lag estimate is 0.885. Holding the covariates and instrument space fixed while using the generalized estimator gives 0.927. Dropping $WX$ from the regression and $W^3X$ from the instrument set gives 0.424. These differences cannot identify how much of the observed pattern comes from unmeasured common causes.

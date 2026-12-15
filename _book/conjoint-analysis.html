@@ -298,7 +298,7 @@ window.Quarto = {
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./ols-ate.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">12</span>&nbsp; <span class="chapter-title">When is OLS coefficient the ATE</span></span></a>
+ <span class="menu-text"><span class="chapter-number">12</span>&nbsp; <span class="chapter-title">When is the OLS coefficient the ATE?</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
@@ -677,7 +677,7 @@ window.Quarto = {
 </section><section id="conjoint-design-of-experiment" class="level2" data-number="39.3"><h2 data-number="39.3" class="anchored" data-anchor-id="conjoint-design-of-experiment">
 <span class="header-section-number">39.3</span> Conjoint design of experiment</h2>
 <p>With three, three, three and two levels, the full factorial has <span class="math inline">\(3 \times 3 \times 3 \times 2 = 54\)</span> profiles. Asking every respondent to rate 54 teas is too much, so a conjoint study shows a fraction of them. The question is which fraction. A good design lets us estimate the effect of every attribute level, with little correlation between the attributes.</p>
-<p><code>AlgDesign</code> searches for such designs. <code><a href="https://rdrr.io/pkg/AlgDesign/man/Federov.html">optFederov()</a></code> picks the subset of the full factorial that maximizes the determinant of the information matrix for a main-effects model, the D-optimality criterion. A main-effects model here has 8 parameters, an intercept plus <span class="math inline">\(2 + 2 + 2 + 1\)</span> level contrasts, so a design needs at least 8 profiles. We search for designs of several sizes and report their D-efficiency <span class="citation" data-cites="kuhfeld-1994">(<a href="references.html#ref-kuhfeld-1994" role="doc-biblioref">Kuhfeld, Tobias, and Garratt 1994</a>)</span> and whether every level appears equally often.</p>
+<p>We use <code><a href="https://rdrr.io/pkg/AlgDesign/man/Federov.html">AlgDesign::optFederov()</a></code> to search for a large determinant of the main-effects information matrix. The algorithm need not find the global optimum. The intercept and seven contrasts require at least eight profiles and full column rank. We report the determinant criterion relative to the full factorial <span class="citation" data-cites="kuhfeld-1994">(<a href="references.html#ref-kuhfeld-1994" role="doc-biblioref">Kuhfeld, Tobias, and Garratt 1994</a>)</span>, the package’s <code>Dea</code> bound and level balance.</p>
 <div class="cell">
 <details open="" class="code-fold"><summary>Code</summary><div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb3"><pre class="downlit sourceCode r code-with-copy"><code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html">library</a></span><span class="op">(</span><span class="va"><a href="https://github.com/jvbraun/AlgDesign">AlgDesign</a></span><span class="op">)</span></span>
 <span></span>
@@ -687,23 +687,31 @@ window.Quarto = {
 <span><span class="va">designs</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://purrr.tidyverse.org/reference/map.html">map</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html">c</a></span><span class="op">(</span><span class="fl">9</span>, <span class="fl">12</span>, <span class="fl">13</span>, <span class="fl">18</span>, <span class="fl">27</span>, <span class="fl">54</span><span class="op">)</span>,</span>
 <span>               \<span class="op">(</span><span class="va">n</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/pkg/AlgDesign/man/Federov.html">optFederov</a></span><span class="op">(</span><span class="op">~</span> <span class="va">.</span>, data <span class="op">=</span> <span class="va">full</span>, nTrials <span class="op">=</span> <span class="va">n</span>, criterion <span class="op">=</span> <span class="st">"D"</span><span class="op">)</span><span class="op">)</span></span>
 <span></span>
+<span><span class="va">info</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">d</span><span class="op">)</span> <span class="op">{</span></span>
+<span>  <span class="va">X</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/stats/model.matrix.html">model.matrix</a></span><span class="op">(</span><span class="op">~</span> <span class="va">.</span>, <span class="va">d</span><span class="op">)</span></span>
+<span>  <span class="fu"><a href="https://rdrr.io/r/base/crossprod.html">crossprod</a></span><span class="op">(</span><span class="va">X</span><span class="op">)</span> <span class="op">/</span> <span class="fu"><a href="https://rdrr.io/r/base/nrow.html">nrow</a></span><span class="op">(</span><span class="va">X</span><span class="op">)</span></span>
+<span><span class="op">}</span></span>
+<span><span class="va">reference</span> <span class="op">&lt;-</span> <span class="fu">info</span><span class="op">(</span><span class="va">full</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://tibble.tidyverse.org/reference/tibble.html">tibble</a></span><span class="op">(</span>trials       <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html">c</a></span><span class="op">(</span><span class="fl">9</span>, <span class="fl">12</span>, <span class="fl">13</span>, <span class="fl">18</span>, <span class="fl">27</span>, <span class="fl">54</span><span class="op">)</span>,</span>
-<span>       D_efficiency <span class="op">=</span> <span class="fu"><a href="https://purrr.tidyverse.org/reference/map.html">map_dbl</a></span><span class="op">(</span><span class="va">designs</span>, <span class="st">"Dea"</span><span class="op">)</span>,</span>
+<span>       D_efficiency <span class="op">=</span> <span class="fu"><a href="https://purrr.tidyverse.org/reference/map.html">map_dbl</a></span><span class="op">(</span><span class="va">designs</span>, \<span class="op">(</span><span class="va">d</span><span class="op">)</span></span>
+<span>         <span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/det.html">det</a></span><span class="op">(</span><span class="fu">info</span><span class="op">(</span><span class="va">d</span><span class="op">$</span><span class="va">design</span><span class="op">)</span><span class="op">)</span> <span class="op">/</span> <span class="fu"><a href="https://rdrr.io/r/base/det.html">det</a></span><span class="op">(</span><span class="va">reference</span><span class="op">)</span><span class="op">)</span><span class="op">^</span><span class="op">(</span><span class="fl">1</span> <span class="op">/</span> <span class="fu"><a href="https://rdrr.io/r/base/nrow.html">ncol</a></span><span class="op">(</span><span class="va">reference</span><span class="op">)</span><span class="op">)</span><span class="op">)</span>,</span>
+<span>       Dea_bound    <span class="op">=</span> <span class="fu"><a href="https://purrr.tidyverse.org/reference/map.html">map_dbl</a></span><span class="op">(</span><span class="va">designs</span>, <span class="st">"Dea"</span><span class="op">)</span>,</span>
 <span>       balanced     <span class="op">=</span> <span class="fu"><a href="https://purrr.tidyverse.org/reference/map.html">map_lgl</a></span><span class="op">(</span><span class="va">designs</span>, \<span class="op">(</span><span class="va">d</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/base/all.html">all</a></span><span class="op">(</span><span class="fu"><a href="https://purrr.tidyverse.org/reference/map.html">map_lgl</a></span><span class="op">(</span><span class="va">d</span><span class="op">$</span><span class="va">design</span>,</span>
 <span>                                     \<span class="op">(</span><span class="va">f</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/base/length.html">length</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/unique.html">unique</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/table.html">table</a></span><span class="op">(</span><span class="va">f</span><span class="op">)</span><span class="op">)</span><span class="op">)</span> <span class="op">==</span> <span class="fl">1</span><span class="op">)</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details><div class="cell-output cell-output-stdout">
-<pre><code># A tibble: 6 × 3
-  trials D_efficiency balanced
-   &lt;dbl&gt;        &lt;dbl&gt; &lt;lgl&gt;   
-1      9        0.146 FALSE   
-2     12        0.779 TRUE    
-3     13        0.67  FALSE   
-4     18        1     TRUE    
-5     27        0.969 FALSE   
-6     54        1     TRUE    </code></pre>
+<pre><code># A tibble: 6 × 4
+  trials D_efficiency Dea_bound balanced
+   &lt;dbl&gt;        &lt;dbl&gt;     &lt;dbl&gt; &lt;lgl&gt;   
+1      9        0.902     0.146 FALSE   
+2     12        0.958     0.779 TRUE    
+3     13        0.956     0.67  FALSE   
+4     18        1         1     TRUE    
+5     27        0.998     0.969 FALSE   
+6     54        1         1     TRUE    </code></pre>
 </div>
 </div>
-<p>D-efficiency measures how much information a design carries per profile, relative to an ideal orthogonal design. A design with efficiency 0.8 needs about 25% more observations to give the same standard errors as one with efficiency 1. Balance requires a number of profiles divisible by 3 and by 2. Among these sizes, only 12, 18 and 54 are balanced. The 18-profile design reaches an efficiency of 1: it is an orthogonal main-effects design, a third of the full factorial with nothing lost for a main-effects model.</p>
+<p>Let <span class="math inline">\(M=X^\top X/n\)</span> and let <span class="math inline">\(M_F\)</span> denote the corresponding full-factorial matrix. We use <span class="math inline">\(\{\det(M)/\det(M_F)\}^{1/8}\)</span>. This compares information per profile under equal independent error variances. It summarizes precision across coefficient directions. It cannot determine the sample size needed to match every standard error.</p>
+<p>The package’s <code>Dea</code> uses <span class="math inline">\(\exp(1-1/G)\)</span>, a lower bound based on G-efficiency. For nine profiles it gives 0.146 while the determinant ratio to the power <span class="math inline">\(1/8\)</span> gives 0.902. Only the 12-, 18- and 54-profile designs in this run are balanced. The 18-profile design matches the full factorial’s information per profile. At the same number of respondents and under the independent equal-variance calculation, we use one third as many ratings and triple the variance of every nonzero coefficient contrast.</p>
 <p>The tea study used 13 profiles. That number cannot be balanced, and the design shows it.</p>
 <div class="cell">
 <details open="" class="code-fold"><summary>Code</summary><div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb5"><pre class="downlit sourceCode r code-with-copy"><code class="sourceCode R"><span><span class="fu"><a href="https://purrr.tidyverse.org/reference/map.html">map</a></span><span class="op">(</span><span class="va">profiles</span>, <span class="va">table</span><span class="op">)</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
@@ -749,7 +757,7 @@ kindleafy           1.00   -0.02
 aromano            -0.02    1.00</code></pre>
 </div>
 </div>
-<p>Low price and red variety appear 3 times, while other levels appear 5 times, and aroma is “no” in 8 of the 13 profiles. The correlations between dummies of the <em>same</em> attribute, such as <span class="math inline">\(-0.62\)</span> for medium and high price, come from the coding and are expected. What matters is the correlation <em>between</em> attributes, and it stays small: the largest is 0.13, between red variety and granulated kind. The attributes are close to independent, so each attribute’s effect can be estimated without much contamination from the others.</p>
+<p>Low price, red variety and granulated tea each appear three times. The other levels of those attributes appear five times each. Aroma is absent in eight profiles. The largest absolute correlation between dummies for different attributes is 0.133. The main-effects matrix has full rank. Pairwise correlations alone cannot establish independence of the attributes.</p>
 </section><section id="conjoint-analysis-1" class="level2" data-number="39.4"><h2 data-number="39.4" class="anchored" data-anchor-id="conjoint-analysis-1">
 <span class="header-section-number">39.4</span> Conjoint analysis</h2>
 <p>The part-worths are the coefficients of a regression of the rating on attribute dummies. Each respondent rates 13 profiles, so the ratings are clustered by respondent, and the standard errors have to allow for that.</p>
@@ -776,7 +784,7 @@ aromano        -0.82155    0.17027 -4.8250 1.567e-06 ***
 Signif. codes:  0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1</code></pre>
 </div>
 </div>
-<p>The baseline profile is low-priced black tea in bags with aroma. Relative to it, red tea lowers the rating by 1.26 points and green tea by 0.58. Granulated tea lowers it by 1.03, while leafy tea raises it by 0.62. Tea without aroma is rated 0.82 lower. Price matters least: medium and high prices lower the rating by about 0.35, and only the medium-price contrast is significant at 5%.</p>
+<p>The baseline is low-priced black tea in bags with aroma. In the additive fit, red and green tea score 1.26 and 0.58 points below black tea. Granulated tea scores 1.03 points below bags and leafy tea 0.62 points above. Removing aroma lowers the fitted rating by 0.82. Medium and high prices have coefficients of <span class="math inline">\(-0.383\)</span> and <span class="math inline">\(-0.337\)</span>. Of the two price contrasts, only the medium-price contrast is significant at 5%. These tests use respondent-clustered standard errors and the regression’s 1,292 residual degrees of freedom.</p>
 <p>Conjoint software usually reports part-worths in effect coding, where the part-worths of each attribute sum to zero. They are the same coefficients, re-centred within each attribute. The importance of an attribute is the range of its part-worths as a share of the sum of the ranges.</p>
 <div class="cell">
 <details open="" class="code-fold"><summary>Code</summary><div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb11"><pre class="downlit sourceCode r code-with-copy"><code class="sourceCode R"><span><span class="va">part_worths</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://purrr.tidyverse.org/reference/map_dfr.html">imap_dfr</a></span><span class="op">(</span><span class="va">levels_list</span>, \<span class="op">(</span><span class="va">lv</span>, <span class="va">attr</span><span class="op">)</span> <span class="op">{</span></span>
@@ -812,7 +820,7 @@ Signif. codes:  0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1</code></pre>
 </div>
 </div>
 <p>Kind is the most important attribute, with 39.9% of the total range, followed by variety with 30.8%, aroma with 20.0% and price with 9.3%.</p>
-<p>The <code>conjoint</code> package computes the same quantities. Its pooled part-worths match ours exactly. Its importance figures do not, and the reason is worth knowing. <code><a href="https://rdrr.io/pkg/conjoint/man/caImportance.html">caImportance()</a></code> computes each respondent’s importance from that respondent’s own part-worths, and then averages across respondents. Individual fits from 13 ratings are noisy. Genuine preference differences can also separate these quantities: opposite preferences can cancel in the pooled coefficients even when both people have large individual ranges.</p>
+<p>The pooled part-worths from <code>conjoint</code> match ours after recentering. Its <code><a href="https://rdrr.io/pkg/conjoint/man/caImportance.html">caImportance()</a></code> divides each respondent’s ranges by their own total range and then averages the shares. A pooled range cannot exceed the mean individual range. The shares need not be ordered that way because their denominators also change.</p>
 <div class="cell">
 <details open="" class="code-fold"><summary>Code</summary><div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb14"><pre class="downlit sourceCode r code-with-copy"><code class="sourceCode R"><span><span class="co"># conjoint's functions switch R to sum-to-zero contrasts globally and do not</span></span>
 <span><span class="co"># switch back, which would break every later regression; save and restore.</span></span>
@@ -832,7 +840,7 @@ Signif. codes:  0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1</code></pre>
   24.76   32.22   27.15   15.88 </code></pre>
 </div>
 </div>
-<p>The averaged importances are 24.8 for price, 32.2 for variety, 27.2 for kind and 15.9 for aroma. Price moves from least important to second. The two figures answer different questions. The pooled range describes the average respondent. The averaged importance describes how much each attribute matters within a respondent, and it is inflated by sampling noise in the individual fits.</p>
+<p>The average shares are 24.8% for price, 32.2% for variety, 27.2% for kind and 15.9% for aroma. Price moves from fourth to third. Opposing preferences can cancel in the pooled fit even without sampling noise. Individual estimates based on 13 ratings are also noisy.</p>
 </section><section id="causal-effect-in-conjoint-analysis" class="level2" data-number="39.5"><h2 data-number="39.5" class="anchored" data-anchor-id="causal-effect-in-conjoint-analysis">
 <span class="header-section-number">39.5</span> Causal effect in conjoint analysis</h2>
 <p><span class="citation" data-cites="hainmueller-2014">Hainmueller, Hopkins, and Yamamoto (<a href="references.html#ref-hainmueller-2014" role="doc-biblioref">2014</a>)</span> define the average marginal component effect (AMCE): the average change in the outcome when one attribute moves from one level to another, averaged over the distribution of the other attributes. It is not to be confused with the ACME, the average causal mediation effect of <span class="citation" data-cites="imai-keele-tingley-2010">Imai, Keele, and Tingley (<a href="references.html#ref-imai-keele-tingley-2010" role="doc-biblioref">2010</a>)</span>. When the attribute levels are randomized independently of each other and of the respondents, the AMCE is identified, and it is estimated by the coefficients of a regression of the outcome on the attribute dummies. Standard errors are clustered by respondent. The <code>cjoint</code> package implements it.</p>
@@ -858,11 +866,11 @@ Signif. codes:  0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1</code></pre>
 7 variety   varietyred     -1.26  0.252</code></pre>
 </div>
 </div>
-<p>The AMCEs are exactly the part-worth coefficients above, with the same clustered standard errors. The tea profiles were not randomized; they are a fixed 13-profile design. The attributes in it are close to independent, which is why the regression coefficients still read as average effects of each attribute. The causal reading also needs the ratings to reflect the attributes shown and nothing else about the profile, and it holds only for the population of profiles the design represents.</p>
+<p>The two regressions give the same estimates and clustered standard errors. Everyone rated the same 13 fixed profiles. Under an additive response model with no order or presentation effects the coefficients have a common attribute-contrast interpretation. With interactions, a marginal effect depends on the distribution of the other attributes. The fixed design leaves 41 profiles unobserved.</p>
+<p>To compare high and low prices, give the 18 combinations of the other attributes equal weight. We observe five high-price profiles and three low-price profiles. Assigning 10 to the missing high-price ratings and zero to the missing low-price ratings gives a high-minus-low contrast of 7.64. Reversing those assignments gives <span class="math inline">\(-7.92\)</span>. Both completions preserve all 1,300 ratings. The additive coefficient of <span class="math inline">\(-0.337\)</span> depends on how we restrict the responses at unobserved profiles.</p>
 </section><section id="summary" class="level2" data-number="39.6"><h2 data-number="39.6" class="anchored" data-anchor-id="summary">
 <span class="header-section-number">39.6</span> Summary</h2>
-<p>A conjoint study asks respondents to rate or choose among product profiles whose attributes vary by design. The full factorial is usually too long, so we use a fraction chosen for D-efficiency and balance. For the tea attributes, an 18-profile design is fully efficient and balanced. The study’s own 13 profiles cannot be balanced, but the correlations between attributes stay below 0.13.</p>
-<p>The analysis is a regression of the ratings on attribute dummies, with standard errors clustered by respondent. The coefficients are the part-worths. Kind and variety matter most, and price least. Importance from the pooled part-worths differs from <code>conjoint</code>’s average of individual importances, because individual fits are noisy. When attribute levels are independent, the same coefficients are Hainmueller et al.’s average marginal component effects, which <code>cjoint</code> reproduces.</p>
+<p>The 18-profile design matches the full factorial’s main-effects information per profile. In the 13-profile tea data, kind ranks first by pooled importance and variety ranks first by average individual importance. The regression estimates additive contrasts. Interpreting a coefficient as an average causal effect requires an assignment argument or additional restrictions on responses.</p>
 
 
 <!-- -->
@@ -1427,175 +1435,150 @@ Kuhfeld, Warren F., Randall D. Tobias, and Mark Garratt. 1994. <span>“Efficien
 <span id="cb20-85"><a href="#cb20-85" aria-hidden="true" tabindex="-1"></a>which fraction. A good design lets us estimate the effect of every attribute</span>
 <span id="cb20-86"><a href="#cb20-86" aria-hidden="true" tabindex="-1"></a>level, with little correlation between the attributes.</span>
 <span id="cb20-87"><a href="#cb20-87" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb20-88"><a href="#cb20-88" aria-hidden="true" tabindex="-1"></a><span class="in">`AlgDesign`</span> searches for such designs. <span class="in">`optFederov()`</span> picks the subset of the</span>
-<span id="cb20-89"><a href="#cb20-89" aria-hidden="true" tabindex="-1"></a>full factorial that maximizes the determinant of the information matrix for a</span>
-<span id="cb20-90"><a href="#cb20-90" aria-hidden="true" tabindex="-1"></a>main-effects model, the D-optimality criterion. A main-effects model here has 8</span>
-<span id="cb20-91"><a href="#cb20-91" aria-hidden="true" tabindex="-1"></a>parameters, an intercept plus $2 + 2 + 2 + 1$ level contrasts, so a design needs</span>
-<span id="cb20-92"><a href="#cb20-92" aria-hidden="true" tabindex="-1"></a>at least 8 profiles. We search for designs of several sizes and report their</span>
-<span id="cb20-93"><a href="#cb20-93" aria-hidden="true" tabindex="-1"></a>D-efficiency <span class="co">[</span><span class="ot">@kuhfeld-1994</span><span class="co">]</span> and whether every level appears equally often.</span>
-<span id="cb20-94"><a href="#cb20-94" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb20-97"><a href="#cb20-97" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
-<span id="cb20-98"><a href="#cb20-98" aria-hidden="true" tabindex="-1"></a><span class="co">#| message: false</span></span>
-<span id="cb20-99"><a href="#cb20-99" aria-hidden="true" tabindex="-1"></a><span class="co">#| warning: false</span></span>
-<span id="cb20-100"><a href="#cb20-100" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb20-101"><a href="#cb20-101" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(AlgDesign)</span>
-<span id="cb20-102"><a href="#cb20-102" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb20-103"><a href="#cb20-103" aria-hidden="true" tabindex="-1"></a>full <span class="ot">&lt;-</span> <span class="fu">expand.grid</span>(<span class="fu">lapply</span>(levels_list, factor))</span>
-<span id="cb20-104"><a href="#cb20-104" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb20-105"><a href="#cb20-105" aria-hidden="true" tabindex="-1"></a><span class="fu">set.seed</span>(<span class="dv">123</span>)</span>
-<span id="cb20-106"><a href="#cb20-106" aria-hidden="true" tabindex="-1"></a>designs <span class="ot">&lt;-</span> <span class="fu">map</span>(<span class="fu">c</span>(<span class="dv">9</span>, <span class="dv">12</span>, <span class="dv">13</span>, <span class="dv">18</span>, <span class="dv">27</span>, <span class="dv">54</span>),</span>
-<span id="cb20-107"><a href="#cb20-107" aria-hidden="true" tabindex="-1"></a>               \(n) <span class="fu">optFederov</span>(<span class="sc">~</span> ., <span class="at">data =</span> full, <span class="at">nTrials =</span> n, <span class="at">criterion =</span> <span class="st">"D"</span>))</span>
-<span id="cb20-108"><a href="#cb20-108" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb20-88"><a href="#cb20-88" aria-hidden="true" tabindex="-1"></a>We use <span class="in">`AlgDesign::optFederov()`</span> to search for a large determinant of the main-effects information matrix. The algorithm need not find the global optimum. The intercept and seven contrasts require at least eight profiles and full column rank. We report the determinant criterion relative to the full factorial <span class="co">[</span><span class="ot">@kuhfeld-1994</span><span class="co">]</span>, the package's <span class="in">`Dea`</span> bound and level balance.</span>
+<span id="cb20-89"><a href="#cb20-89" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb20-92"><a href="#cb20-92" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb20-93"><a href="#cb20-93" aria-hidden="true" tabindex="-1"></a><span class="co">#| message: false</span></span>
+<span id="cb20-94"><a href="#cb20-94" aria-hidden="true" tabindex="-1"></a><span class="co">#| warning: false</span></span>
+<span id="cb20-95"><a href="#cb20-95" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb20-96"><a href="#cb20-96" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(AlgDesign)</span>
+<span id="cb20-97"><a href="#cb20-97" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb20-98"><a href="#cb20-98" aria-hidden="true" tabindex="-1"></a>full <span class="ot">&lt;-</span> <span class="fu">expand.grid</span>(<span class="fu">lapply</span>(levels_list, factor))</span>
+<span id="cb20-99"><a href="#cb20-99" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb20-100"><a href="#cb20-100" aria-hidden="true" tabindex="-1"></a><span class="fu">set.seed</span>(<span class="dv">123</span>)</span>
+<span id="cb20-101"><a href="#cb20-101" aria-hidden="true" tabindex="-1"></a>designs <span class="ot">&lt;-</span> <span class="fu">map</span>(<span class="fu">c</span>(<span class="dv">9</span>, <span class="dv">12</span>, <span class="dv">13</span>, <span class="dv">18</span>, <span class="dv">27</span>, <span class="dv">54</span>),</span>
+<span id="cb20-102"><a href="#cb20-102" aria-hidden="true" tabindex="-1"></a>               \(n) <span class="fu">optFederov</span>(<span class="sc">~</span> ., <span class="at">data =</span> full, <span class="at">nTrials =</span> n, <span class="at">criterion =</span> <span class="st">"D"</span>))</span>
+<span id="cb20-103"><a href="#cb20-103" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb20-104"><a href="#cb20-104" aria-hidden="true" tabindex="-1"></a>info <span class="ot">&lt;-</span> <span class="cf">function</span>(d) {</span>
+<span id="cb20-105"><a href="#cb20-105" aria-hidden="true" tabindex="-1"></a>  X <span class="ot">&lt;-</span> <span class="fu">model.matrix</span>(<span class="sc">~</span> ., d)</span>
+<span id="cb20-106"><a href="#cb20-106" aria-hidden="true" tabindex="-1"></a>  <span class="fu">crossprod</span>(X) <span class="sc">/</span> <span class="fu">nrow</span>(X)</span>
+<span id="cb20-107"><a href="#cb20-107" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb20-108"><a href="#cb20-108" aria-hidden="true" tabindex="-1"></a>reference <span class="ot">&lt;-</span> <span class="fu">info</span>(full)</span>
 <span id="cb20-109"><a href="#cb20-109" aria-hidden="true" tabindex="-1"></a><span class="fu">tibble</span>(<span class="at">trials       =</span> <span class="fu">c</span>(<span class="dv">9</span>, <span class="dv">12</span>, <span class="dv">13</span>, <span class="dv">18</span>, <span class="dv">27</span>, <span class="dv">54</span>),</span>
-<span id="cb20-110"><a href="#cb20-110" aria-hidden="true" tabindex="-1"></a>       <span class="at">D_efficiency =</span> <span class="fu">map_dbl</span>(designs, <span class="st">"Dea"</span>),</span>
-<span id="cb20-111"><a href="#cb20-111" aria-hidden="true" tabindex="-1"></a>       <span class="at">balanced     =</span> <span class="fu">map_lgl</span>(designs, \(d) <span class="fu">all</span>(<span class="fu">map_lgl</span>(d<span class="sc">$</span>design,</span>
-<span id="cb20-112"><a href="#cb20-112" aria-hidden="true" tabindex="-1"></a>                                     \(f) <span class="fu">length</span>(<span class="fu">unique</span>(<span class="fu">table</span>(f))) <span class="sc">==</span> <span class="dv">1</span>))))</span>
-<span id="cb20-113"><a href="#cb20-113" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb20-114"><a href="#cb20-114" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb20-115"><a href="#cb20-115" aria-hidden="true" tabindex="-1"></a>D-efficiency measures how much information a design carries per profile,</span>
-<span id="cb20-116"><a href="#cb20-116" aria-hidden="true" tabindex="-1"></a>relative to an ideal orthogonal design. A design with efficiency 0.8 needs about</span>
-<span id="cb20-117"><a href="#cb20-117" aria-hidden="true" tabindex="-1"></a>25% more observations to give the same standard errors as one with</span>
-<span id="cb20-118"><a href="#cb20-118" aria-hidden="true" tabindex="-1"></a>efficiency 1. Balance requires a number of profiles divisible by 3 and by 2.</span>
-<span id="cb20-119"><a href="#cb20-119" aria-hidden="true" tabindex="-1"></a>Among these sizes, only 12, 18 and 54 are balanced. The 18-profile design reaches</span>
-<span id="cb20-120"><a href="#cb20-120" aria-hidden="true" tabindex="-1"></a>an efficiency of 1: it is an orthogonal main-effects design, a third of the full</span>
-<span id="cb20-121"><a href="#cb20-121" aria-hidden="true" tabindex="-1"></a>factorial with nothing lost for a main-effects model.</span>
-<span id="cb20-122"><a href="#cb20-122" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb20-123"><a href="#cb20-123" aria-hidden="true" tabindex="-1"></a>The tea study used 13 profiles. That number cannot be balanced, and the</span>
-<span id="cb20-124"><a href="#cb20-124" aria-hidden="true" tabindex="-1"></a>design shows it.</span>
-<span id="cb20-125"><a href="#cb20-125" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb20-128"><a href="#cb20-128" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
-<span id="cb20-129"><a href="#cb20-129" aria-hidden="true" tabindex="-1"></a><span class="fu">map</span>(profiles, table)</span>
-<span id="cb20-130"><a href="#cb20-130" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb20-131"><a href="#cb20-131" aria-hidden="true" tabindex="-1"></a>X <span class="ot">&lt;-</span> <span class="fu">model.matrix</span>(<span class="sc">~</span> price <span class="sc">+</span> variety <span class="sc">+</span> kind <span class="sc">+</span> aroma, profiles)[, <span class="sc">-</span><span class="dv">1</span>]</span>
-<span id="cb20-132"><a href="#cb20-132" aria-hidden="true" tabindex="-1"></a><span class="fu">round</span>(<span class="fu">cor</span>(X), <span class="dv">2</span>)</span>
-<span id="cb20-133"><a href="#cb20-133" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb20-110"><a href="#cb20-110" aria-hidden="true" tabindex="-1"></a>       <span class="at">D_efficiency =</span> <span class="fu">map_dbl</span>(designs, \(d)</span>
+<span id="cb20-111"><a href="#cb20-111" aria-hidden="true" tabindex="-1"></a>         (<span class="fu">det</span>(<span class="fu">info</span>(d<span class="sc">$</span>design)) <span class="sc">/</span> <span class="fu">det</span>(reference))<span class="sc">^</span>(<span class="dv">1</span> <span class="sc">/</span> <span class="fu">ncol</span>(reference))),</span>
+<span id="cb20-112"><a href="#cb20-112" aria-hidden="true" tabindex="-1"></a>       <span class="at">Dea_bound    =</span> <span class="fu">map_dbl</span>(designs, <span class="st">"Dea"</span>),</span>
+<span id="cb20-113"><a href="#cb20-113" aria-hidden="true" tabindex="-1"></a>       <span class="at">balanced     =</span> <span class="fu">map_lgl</span>(designs, \(d) <span class="fu">all</span>(<span class="fu">map_lgl</span>(d<span class="sc">$</span>design,</span>
+<span id="cb20-114"><a href="#cb20-114" aria-hidden="true" tabindex="-1"></a>                                     \(f) <span class="fu">length</span>(<span class="fu">unique</span>(<span class="fu">table</span>(f))) <span class="sc">==</span> <span class="dv">1</span>))))</span>
+<span id="cb20-115"><a href="#cb20-115" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb20-116"><a href="#cb20-116" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb20-117"><a href="#cb20-117" aria-hidden="true" tabindex="-1"></a>Let $M=X^\top X/n$ and let $M_F$ denote the corresponding full-factorial matrix. We use $<span class="sc">\{</span>\det(M)/\det(M_F)<span class="sc">\}</span>^{1/8}$. This compares information per profile under equal independent error variances. It summarizes precision across coefficient directions. It cannot determine the sample size needed to match every standard error.</span>
+<span id="cb20-118"><a href="#cb20-118" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb20-119"><a href="#cb20-119" aria-hidden="true" tabindex="-1"></a>The package's <span class="in">`Dea`</span> uses $\exp(1-1/G)$, a lower bound based on G-efficiency. For nine profiles it gives 0.146 while the determinant ratio to the power $1/8$ gives 0.902. Only the 12-, 18- and 54-profile designs in this run are balanced. The 18-profile design matches the full factorial's information per profile. At the same number of respondents and under the independent equal-variance calculation, we use one third as many ratings and triple the variance of every nonzero coefficient contrast.</span>
+<span id="cb20-120"><a href="#cb20-120" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb20-121"><a href="#cb20-121" aria-hidden="true" tabindex="-1"></a>The tea study used 13 profiles. That number cannot be balanced, and the</span>
+<span id="cb20-122"><a href="#cb20-122" aria-hidden="true" tabindex="-1"></a>design shows it.</span>
+<span id="cb20-123"><a href="#cb20-123" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb20-126"><a href="#cb20-126" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb20-127"><a href="#cb20-127" aria-hidden="true" tabindex="-1"></a><span class="fu">map</span>(profiles, table)</span>
+<span id="cb20-128"><a href="#cb20-128" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb20-129"><a href="#cb20-129" aria-hidden="true" tabindex="-1"></a>X <span class="ot">&lt;-</span> <span class="fu">model.matrix</span>(<span class="sc">~</span> price <span class="sc">+</span> variety <span class="sc">+</span> kind <span class="sc">+</span> aroma, profiles)[, <span class="sc">-</span><span class="dv">1</span>]</span>
+<span id="cb20-130"><a href="#cb20-130" aria-hidden="true" tabindex="-1"></a><span class="fu">round</span>(<span class="fu">cor</span>(X), <span class="dv">2</span>)</span>
+<span id="cb20-131"><a href="#cb20-131" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb20-132"><a href="#cb20-132" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb20-133"><a href="#cb20-133" aria-hidden="true" tabindex="-1"></a>Low price, red variety and granulated tea each appear three times. The other levels of those attributes appear five times each. Aroma is absent in eight profiles. The largest absolute correlation between dummies for different attributes is 0.133. The main-effects matrix has full rank. Pairwise correlations alone cannot establish independence of the attributes.</span>
 <span id="cb20-134"><a href="#cb20-134" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb20-135"><a href="#cb20-135" aria-hidden="true" tabindex="-1"></a>Low price and red variety appear 3 times, while other levels appear 5 times,</span>
-<span id="cb20-136"><a href="#cb20-136" aria-hidden="true" tabindex="-1"></a>and aroma is "no" in 8 of the 13 profiles. The correlations between dummies of</span>
-<span id="cb20-137"><a href="#cb20-137" aria-hidden="true" tabindex="-1"></a>the *same* attribute, such as $-0.62$ for medium and high price, come from the</span>
-<span id="cb20-138"><a href="#cb20-138" aria-hidden="true" tabindex="-1"></a>coding and are expected. What matters is the correlation *between* attributes,</span>
-<span id="cb20-139"><a href="#cb20-139" aria-hidden="true" tabindex="-1"></a>and it stays small: the largest is 0.13, between red variety and granulated</span>
-<span id="cb20-140"><a href="#cb20-140" aria-hidden="true" tabindex="-1"></a>kind. The attributes are close to independent, so each attribute's effect can be</span>
-<span id="cb20-141"><a href="#cb20-141" aria-hidden="true" tabindex="-1"></a>estimated without much contamination from the others.</span>
-<span id="cb20-142"><a href="#cb20-142" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb20-143"><a href="#cb20-143" aria-hidden="true" tabindex="-1"></a><span class="fu">## Conjoint analysis</span></span>
-<span id="cb20-144"><a href="#cb20-144" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb20-145"><a href="#cb20-145" aria-hidden="true" tabindex="-1"></a>The part-worths are the coefficients of a regression of the rating on attribute</span>
-<span id="cb20-146"><a href="#cb20-146" aria-hidden="true" tabindex="-1"></a>dummies. Each respondent rates 13 profiles, so the ratings are clustered by</span>
-<span id="cb20-147"><a href="#cb20-147" aria-hidden="true" tabindex="-1"></a>respondent, and the standard errors have to allow for that.</span>
-<span id="cb20-148"><a href="#cb20-148" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb20-151"><a href="#cb20-151" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
-<span id="cb20-152"><a href="#cb20-152" aria-hidden="true" tabindex="-1"></a><span class="co">#| message: false</span></span>
-<span id="cb20-153"><a href="#cb20-153" aria-hidden="true" tabindex="-1"></a><span class="co">#| warning: false</span></span>
-<span id="cb20-154"><a href="#cb20-154" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb20-155"><a href="#cb20-155" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(sandwich)</span>
-<span id="cb20-156"><a href="#cb20-156" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(lmtest)</span>
-<span id="cb20-157"><a href="#cb20-157" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb20-158"><a href="#cb20-158" aria-hidden="true" tabindex="-1"></a>partworths_lm <span class="ot">&lt;-</span> <span class="fu">lm</span>(rating <span class="sc">~</span> price <span class="sc">+</span> variety <span class="sc">+</span> kind <span class="sc">+</span> aroma, <span class="at">data =</span> tea_long)</span>
-<span id="cb20-159"><a href="#cb20-159" aria-hidden="true" tabindex="-1"></a><span class="fu">coeftest</span>(partworths_lm, <span class="at">vcov =</span> <span class="fu">vcovCL</span>(partworths_lm, <span class="at">cluster =</span> <span class="sc">~</span> respondent))</span>
-<span id="cb20-160"><a href="#cb20-160" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb20-161"><a href="#cb20-161" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb20-162"><a href="#cb20-162" aria-hidden="true" tabindex="-1"></a>The baseline profile is low-priced black tea in bags with aroma. Relative to it,</span>
-<span id="cb20-163"><a href="#cb20-163" aria-hidden="true" tabindex="-1"></a>red tea lowers the rating by 1.26 points and green tea by 0.58. Granulated tea</span>
-<span id="cb20-164"><a href="#cb20-164" aria-hidden="true" tabindex="-1"></a>lowers it by 1.03, while leafy tea raises it by 0.62. Tea without aroma is rated</span>
-<span id="cb20-165"><a href="#cb20-165" aria-hidden="true" tabindex="-1"></a>0.82 lower. Price matters least: medium and high prices lower the rating by about</span>
-<span id="cb20-166"><a href="#cb20-166" aria-hidden="true" tabindex="-1"></a>0.35, and only the medium-price contrast is significant at 5%.</span>
-<span id="cb20-167"><a href="#cb20-167" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb20-168"><a href="#cb20-168" aria-hidden="true" tabindex="-1"></a>Conjoint software usually reports part-worths in effect coding, where the</span>
-<span id="cb20-169"><a href="#cb20-169" aria-hidden="true" tabindex="-1"></a>part-worths of each attribute sum to zero. They are the same coefficients,</span>
-<span id="cb20-170"><a href="#cb20-170" aria-hidden="true" tabindex="-1"></a>re-centred within each attribute. The importance of an attribute is the range of</span>
-<span id="cb20-171"><a href="#cb20-171" aria-hidden="true" tabindex="-1"></a>its part-worths as a share of the sum of the ranges.</span>
-<span id="cb20-172"><a href="#cb20-172" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb20-175"><a href="#cb20-175" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
-<span id="cb20-176"><a href="#cb20-176" aria-hidden="true" tabindex="-1"></a><span class="co">#| fig-width: 8</span></span>
-<span id="cb20-177"><a href="#cb20-177" aria-hidden="true" tabindex="-1"></a><span class="co">#| fig-height: 3.5</span></span>
-<span id="cb20-178"><a href="#cb20-178" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb20-179"><a href="#cb20-179" aria-hidden="true" tabindex="-1"></a>part_worths <span class="ot">&lt;-</span> <span class="fu">imap_dfr</span>(levels_list, \(lv, attr) {</span>
-<span id="cb20-180"><a href="#cb20-180" aria-hidden="true" tabindex="-1"></a>  b <span class="ot">&lt;-</span> <span class="fu">c</span>(<span class="dv">0</span>, <span class="fu">coef</span>(partworths_lm)[<span class="fu">paste0</span>(attr, lv[<span class="sc">-</span><span class="dv">1</span>])])</span>
-<span id="cb20-181"><a href="#cb20-181" aria-hidden="true" tabindex="-1"></a>  <span class="fu">tibble</span>(<span class="at">attribute =</span> attr, <span class="at">level =</span> <span class="fu">factor</span>(lv, <span class="at">levels =</span> lv), <span class="at">part_worth =</span> b <span class="sc">-</span> <span class="fu">mean</span>(b))</span>
-<span id="cb20-182"><a href="#cb20-182" aria-hidden="true" tabindex="-1"></a>})</span>
-<span id="cb20-183"><a href="#cb20-183" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb20-184"><a href="#cb20-184" aria-hidden="true" tabindex="-1"></a>importance <span class="ot">&lt;-</span> part_worths <span class="sc">|&gt;</span></span>
-<span id="cb20-185"><a href="#cb20-185" aria-hidden="true" tabindex="-1"></a>  <span class="fu">group_by</span>(attribute) <span class="sc">|&gt;</span></span>
-<span id="cb20-186"><a href="#cb20-186" aria-hidden="true" tabindex="-1"></a>  <span class="fu">summarise</span>(<span class="at">range =</span> <span class="fu">diff</span>(<span class="fu">range</span>(part_worth))) <span class="sc">|&gt;</span></span>
-<span id="cb20-187"><a href="#cb20-187" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="at">importance =</span> <span class="fu">round</span>(<span class="dv">100</span> <span class="sc">*</span> range <span class="sc">/</span> <span class="fu">sum</span>(range), <span class="dv">1</span>))</span>
-<span id="cb20-188"><a href="#cb20-188" aria-hidden="true" tabindex="-1"></a>importance</span>
-<span id="cb20-189"><a href="#cb20-189" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb20-190"><a href="#cb20-190" aria-hidden="true" tabindex="-1"></a><span class="fu">ggplot</span>(part_worths, <span class="fu">aes</span>(level, part_worth)) <span class="sc">+</span></span>
-<span id="cb20-191"><a href="#cb20-191" aria-hidden="true" tabindex="-1"></a>  <span class="fu">geom_col</span>(<span class="at">fill =</span> <span class="st">"darkcyan"</span>) <span class="sc">+</span></span>
-<span id="cb20-192"><a href="#cb20-192" aria-hidden="true" tabindex="-1"></a>  <span class="fu">geom_hline</span>(<span class="at">yintercept =</span> <span class="dv">0</span>) <span class="sc">+</span></span>
-<span id="cb20-193"><a href="#cb20-193" aria-hidden="true" tabindex="-1"></a>  <span class="fu">facet_wrap</span>(<span class="sc">~</span> attribute, <span class="at">scales =</span> <span class="st">"free_x"</span>, <span class="at">nrow =</span> <span class="dv">1</span>) <span class="sc">+</span></span>
-<span id="cb20-194"><a href="#cb20-194" aria-hidden="true" tabindex="-1"></a>  <span class="fu">labs</span>(<span class="at">x =</span> <span class="cn">NULL</span>, <span class="at">y =</span> <span class="st">"Part-worth"</span>) <span class="sc">+</span></span>
-<span id="cb20-195"><a href="#cb20-195" aria-hidden="true" tabindex="-1"></a>  <span class="fu">theme_bw</span>()</span>
-<span id="cb20-196"><a href="#cb20-196" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb20-197"><a href="#cb20-197" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb20-198"><a href="#cb20-198" aria-hidden="true" tabindex="-1"></a>Kind is the most important attribute, with 39.9% of the total range, followed by</span>
-<span id="cb20-199"><a href="#cb20-199" aria-hidden="true" tabindex="-1"></a>variety with 30.8%, aroma with 20.0% and price with 9.3%.</span>
-<span id="cb20-200"><a href="#cb20-200" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb20-201"><a href="#cb20-201" aria-hidden="true" tabindex="-1"></a>The <span class="in">`conjoint`</span> package computes the same quantities. Its pooled part-worths</span>
-<span id="cb20-202"><a href="#cb20-202" aria-hidden="true" tabindex="-1"></a>match ours exactly. Its importance figures do not, and the reason is worth</span>
-<span id="cb20-203"><a href="#cb20-203" aria-hidden="true" tabindex="-1"></a>knowing. <span class="in">`caImportance()`</span> computes each respondent's importance from that</span>
-<span id="cb20-204"><a href="#cb20-204" aria-hidden="true" tabindex="-1"></a>respondent's own part-worths, and then averages across respondents. Individual fits from 13 ratings are noisy. Genuine preference differences can also separate these quantities: opposite preferences can cancel in the pooled coefficients even when both people have large individual ranges.</span>
-<span id="cb20-205"><a href="#cb20-205" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb20-208"><a href="#cb20-208" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
-<span id="cb20-209"><a href="#cb20-209" aria-hidden="true" tabindex="-1"></a><span class="co">#| message: false</span></span>
-<span id="cb20-210"><a href="#cb20-210" aria-hidden="true" tabindex="-1"></a><span class="co">#| warning: false</span></span>
+<span id="cb20-135"><a href="#cb20-135" aria-hidden="true" tabindex="-1"></a><span class="fu">## Conjoint analysis</span></span>
+<span id="cb20-136"><a href="#cb20-136" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb20-137"><a href="#cb20-137" aria-hidden="true" tabindex="-1"></a>The part-worths are the coefficients of a regression of the rating on attribute</span>
+<span id="cb20-138"><a href="#cb20-138" aria-hidden="true" tabindex="-1"></a>dummies. Each respondent rates 13 profiles, so the ratings are clustered by</span>
+<span id="cb20-139"><a href="#cb20-139" aria-hidden="true" tabindex="-1"></a>respondent, and the standard errors have to allow for that.</span>
+<span id="cb20-140"><a href="#cb20-140" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb20-143"><a href="#cb20-143" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb20-144"><a href="#cb20-144" aria-hidden="true" tabindex="-1"></a><span class="co">#| message: false</span></span>
+<span id="cb20-145"><a href="#cb20-145" aria-hidden="true" tabindex="-1"></a><span class="co">#| warning: false</span></span>
+<span id="cb20-146"><a href="#cb20-146" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb20-147"><a href="#cb20-147" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(sandwich)</span>
+<span id="cb20-148"><a href="#cb20-148" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(lmtest)</span>
+<span id="cb20-149"><a href="#cb20-149" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb20-150"><a href="#cb20-150" aria-hidden="true" tabindex="-1"></a>partworths_lm <span class="ot">&lt;-</span> <span class="fu">lm</span>(rating <span class="sc">~</span> price <span class="sc">+</span> variety <span class="sc">+</span> kind <span class="sc">+</span> aroma, <span class="at">data =</span> tea_long)</span>
+<span id="cb20-151"><a href="#cb20-151" aria-hidden="true" tabindex="-1"></a><span class="fu">coeftest</span>(partworths_lm, <span class="at">vcov =</span> <span class="fu">vcovCL</span>(partworths_lm, <span class="at">cluster =</span> <span class="sc">~</span> respondent))</span>
+<span id="cb20-152"><a href="#cb20-152" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb20-153"><a href="#cb20-153" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb20-154"><a href="#cb20-154" aria-hidden="true" tabindex="-1"></a>The baseline is low-priced black tea in bags with aroma. In the additive fit, red and green tea score 1.26 and 0.58 points below black tea. Granulated tea scores 1.03 points below bags and leafy tea 0.62 points above. Removing aroma lowers the fitted rating by 0.82. Medium and high prices have coefficients of $-0.383$ and $-0.337$. Of the two price contrasts, only the medium-price contrast is significant at 5%. These tests use respondent-clustered standard errors and the regression's 1,292 residual degrees of freedom.</span>
+<span id="cb20-155"><a href="#cb20-155" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb20-156"><a href="#cb20-156" aria-hidden="true" tabindex="-1"></a>Conjoint software usually reports part-worths in effect coding, where the</span>
+<span id="cb20-157"><a href="#cb20-157" aria-hidden="true" tabindex="-1"></a>part-worths of each attribute sum to zero. They are the same coefficients,</span>
+<span id="cb20-158"><a href="#cb20-158" aria-hidden="true" tabindex="-1"></a>re-centred within each attribute. The importance of an attribute is the range of</span>
+<span id="cb20-159"><a href="#cb20-159" aria-hidden="true" tabindex="-1"></a>its part-worths as a share of the sum of the ranges.</span>
+<span id="cb20-160"><a href="#cb20-160" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb20-163"><a href="#cb20-163" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb20-164"><a href="#cb20-164" aria-hidden="true" tabindex="-1"></a><span class="co">#| fig-width: 8</span></span>
+<span id="cb20-165"><a href="#cb20-165" aria-hidden="true" tabindex="-1"></a><span class="co">#| fig-height: 3.5</span></span>
+<span id="cb20-166"><a href="#cb20-166" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb20-167"><a href="#cb20-167" aria-hidden="true" tabindex="-1"></a>part_worths <span class="ot">&lt;-</span> <span class="fu">imap_dfr</span>(levels_list, \(lv, attr) {</span>
+<span id="cb20-168"><a href="#cb20-168" aria-hidden="true" tabindex="-1"></a>  b <span class="ot">&lt;-</span> <span class="fu">c</span>(<span class="dv">0</span>, <span class="fu">coef</span>(partworths_lm)[<span class="fu">paste0</span>(attr, lv[<span class="sc">-</span><span class="dv">1</span>])])</span>
+<span id="cb20-169"><a href="#cb20-169" aria-hidden="true" tabindex="-1"></a>  <span class="fu">tibble</span>(<span class="at">attribute =</span> attr, <span class="at">level =</span> <span class="fu">factor</span>(lv, <span class="at">levels =</span> lv), <span class="at">part_worth =</span> b <span class="sc">-</span> <span class="fu">mean</span>(b))</span>
+<span id="cb20-170"><a href="#cb20-170" aria-hidden="true" tabindex="-1"></a>})</span>
+<span id="cb20-171"><a href="#cb20-171" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb20-172"><a href="#cb20-172" aria-hidden="true" tabindex="-1"></a>importance <span class="ot">&lt;-</span> part_worths <span class="sc">|&gt;</span></span>
+<span id="cb20-173"><a href="#cb20-173" aria-hidden="true" tabindex="-1"></a>  <span class="fu">group_by</span>(attribute) <span class="sc">|&gt;</span></span>
+<span id="cb20-174"><a href="#cb20-174" aria-hidden="true" tabindex="-1"></a>  <span class="fu">summarise</span>(<span class="at">range =</span> <span class="fu">diff</span>(<span class="fu">range</span>(part_worth))) <span class="sc">|&gt;</span></span>
+<span id="cb20-175"><a href="#cb20-175" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="at">importance =</span> <span class="fu">round</span>(<span class="dv">100</span> <span class="sc">*</span> range <span class="sc">/</span> <span class="fu">sum</span>(range), <span class="dv">1</span>))</span>
+<span id="cb20-176"><a href="#cb20-176" aria-hidden="true" tabindex="-1"></a>importance</span>
+<span id="cb20-177"><a href="#cb20-177" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb20-178"><a href="#cb20-178" aria-hidden="true" tabindex="-1"></a><span class="fu">ggplot</span>(part_worths, <span class="fu">aes</span>(level, part_worth)) <span class="sc">+</span></span>
+<span id="cb20-179"><a href="#cb20-179" aria-hidden="true" tabindex="-1"></a>  <span class="fu">geom_col</span>(<span class="at">fill =</span> <span class="st">"darkcyan"</span>) <span class="sc">+</span></span>
+<span id="cb20-180"><a href="#cb20-180" aria-hidden="true" tabindex="-1"></a>  <span class="fu">geom_hline</span>(<span class="at">yintercept =</span> <span class="dv">0</span>) <span class="sc">+</span></span>
+<span id="cb20-181"><a href="#cb20-181" aria-hidden="true" tabindex="-1"></a>  <span class="fu">facet_wrap</span>(<span class="sc">~</span> attribute, <span class="at">scales =</span> <span class="st">"free_x"</span>, <span class="at">nrow =</span> <span class="dv">1</span>) <span class="sc">+</span></span>
+<span id="cb20-182"><a href="#cb20-182" aria-hidden="true" tabindex="-1"></a>  <span class="fu">labs</span>(<span class="at">x =</span> <span class="cn">NULL</span>, <span class="at">y =</span> <span class="st">"Part-worth"</span>) <span class="sc">+</span></span>
+<span id="cb20-183"><a href="#cb20-183" aria-hidden="true" tabindex="-1"></a>  <span class="fu">theme_bw</span>()</span>
+<span id="cb20-184"><a href="#cb20-184" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb20-185"><a href="#cb20-185" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb20-186"><a href="#cb20-186" aria-hidden="true" tabindex="-1"></a>Kind is the most important attribute, with 39.9% of the total range, followed by</span>
+<span id="cb20-187"><a href="#cb20-187" aria-hidden="true" tabindex="-1"></a>variety with 30.8%, aroma with 20.0% and price with 9.3%.</span>
+<span id="cb20-188"><a href="#cb20-188" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb20-189"><a href="#cb20-189" aria-hidden="true" tabindex="-1"></a>The pooled part-worths from <span class="in">`conjoint`</span> match ours after recentering. Its <span class="in">`caImportance()`</span> divides each respondent's ranges by their own total range and then averages the shares. A pooled range cannot exceed the mean individual range. The shares need not be ordered that way because their denominators also change.</span>
+<span id="cb20-190"><a href="#cb20-190" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb20-193"><a href="#cb20-193" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb20-194"><a href="#cb20-194" aria-hidden="true" tabindex="-1"></a><span class="co">#| message: false</span></span>
+<span id="cb20-195"><a href="#cb20-195" aria-hidden="true" tabindex="-1"></a><span class="co">#| warning: false</span></span>
+<span id="cb20-196"><a href="#cb20-196" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb20-197"><a href="#cb20-197" aria-hidden="true" tabindex="-1"></a><span class="co"># conjoint's functions switch R to sum-to-zero contrasts globally and do not</span></span>
+<span id="cb20-198"><a href="#cb20-198" aria-hidden="true" tabindex="-1"></a><span class="co"># switch back, which would break every later regression; save and restore.</span></span>
+<span id="cb20-199"><a href="#cb20-199" aria-hidden="true" tabindex="-1"></a>op <span class="ot">&lt;-</span> <span class="fu">options</span>(<span class="st">"contrasts"</span>)</span>
+<span id="cb20-200"><a href="#cb20-200" aria-hidden="true" tabindex="-1"></a><span class="fu">invisible</span>(<span class="fu">capture.output</span>(pooled <span class="ot">&lt;-</span> <span class="fu">caUtilities</span>(<span class="at">y =</span> tprefm, <span class="at">x =</span> tprof, <span class="at">z =</span> tlevn)))</span>
+<span id="cb20-201"><a href="#cb20-201" aria-hidden="true" tabindex="-1"></a><span class="fu">invisible</span>(<span class="fu">capture.output</span>(imp <span class="ot">&lt;-</span> <span class="fu">caImportance</span>(<span class="at">y =</span> tprefm, <span class="at">x =</span> tprof)))</span>
+<span id="cb20-202"><a href="#cb20-202" aria-hidden="true" tabindex="-1"></a><span class="fu">options</span>(op)</span>
+<span id="cb20-203"><a href="#cb20-203" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb20-204"><a href="#cb20-204" aria-hidden="true" tabindex="-1"></a><span class="fu">round</span>(pooled, <span class="dv">3</span>)                      <span class="co"># intercept, then effect-coded part-worths</span></span>
+<span id="cb20-205"><a href="#cb20-205" aria-hidden="true" tabindex="-1"></a><span class="fu">setNames</span>(imp, <span class="fu">names</span>(levels_list))     <span class="co"># averaged over respondents</span></span>
+<span id="cb20-206"><a href="#cb20-206" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb20-207"><a href="#cb20-207" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb20-208"><a href="#cb20-208" aria-hidden="true" tabindex="-1"></a>The average shares are 24.8% for price, 32.2% for variety, 27.2% for kind and 15.9% for aroma. Price moves from fourth to third. Opposing preferences can cancel in the pooled fit even without sampling noise. Individual estimates based on 13 ratings are also noisy.</span>
+<span id="cb20-209"><a href="#cb20-209" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb20-210"><a href="#cb20-210" aria-hidden="true" tabindex="-1"></a><span class="fu">## Causal effect in conjoint analysis</span></span>
 <span id="cb20-211"><a href="#cb20-211" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb20-212"><a href="#cb20-212" aria-hidden="true" tabindex="-1"></a><span class="co"># conjoint's functions switch R to sum-to-zero contrasts globally and do not</span></span>
-<span id="cb20-213"><a href="#cb20-213" aria-hidden="true" tabindex="-1"></a><span class="co"># switch back, which would break every later regression; save and restore.</span></span>
-<span id="cb20-214"><a href="#cb20-214" aria-hidden="true" tabindex="-1"></a>op <span class="ot">&lt;-</span> <span class="fu">options</span>(<span class="st">"contrasts"</span>)</span>
-<span id="cb20-215"><a href="#cb20-215" aria-hidden="true" tabindex="-1"></a><span class="fu">invisible</span>(<span class="fu">capture.output</span>(pooled <span class="ot">&lt;-</span> <span class="fu">caUtilities</span>(<span class="at">y =</span> tprefm, <span class="at">x =</span> tprof, <span class="at">z =</span> tlevn)))</span>
-<span id="cb20-216"><a href="#cb20-216" aria-hidden="true" tabindex="-1"></a><span class="fu">invisible</span>(<span class="fu">capture.output</span>(imp <span class="ot">&lt;-</span> <span class="fu">caImportance</span>(<span class="at">y =</span> tprefm, <span class="at">x =</span> tprof)))</span>
-<span id="cb20-217"><a href="#cb20-217" aria-hidden="true" tabindex="-1"></a><span class="fu">options</span>(op)</span>
-<span id="cb20-218"><a href="#cb20-218" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb20-219"><a href="#cb20-219" aria-hidden="true" tabindex="-1"></a><span class="fu">round</span>(pooled, <span class="dv">3</span>)                      <span class="co"># intercept, then effect-coded part-worths</span></span>
-<span id="cb20-220"><a href="#cb20-220" aria-hidden="true" tabindex="-1"></a><span class="fu">setNames</span>(imp, <span class="fu">names</span>(levels_list))     <span class="co"># averaged over respondents</span></span>
-<span id="cb20-221"><a href="#cb20-221" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb20-222"><a href="#cb20-222" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb20-223"><a href="#cb20-223" aria-hidden="true" tabindex="-1"></a>The averaged importances are 24.8 for price, 32.2 for variety, 27.2 for kind and</span>
-<span id="cb20-224"><a href="#cb20-224" aria-hidden="true" tabindex="-1"></a>15.9 for aroma. Price moves from least important to second. The two figures</span>
-<span id="cb20-225"><a href="#cb20-225" aria-hidden="true" tabindex="-1"></a>answer different questions. The pooled range describes the average respondent.</span>
-<span id="cb20-226"><a href="#cb20-226" aria-hidden="true" tabindex="-1"></a>The averaged importance describes how much each attribute matters within a</span>
-<span id="cb20-227"><a href="#cb20-227" aria-hidden="true" tabindex="-1"></a>respondent, and it is inflated by sampling noise in the individual fits.</span>
+<span id="cb20-212"><a href="#cb20-212" aria-hidden="true" tabindex="-1"></a>@hainmueller-2014 define the average marginal component effect (AMCE): the</span>
+<span id="cb20-213"><a href="#cb20-213" aria-hidden="true" tabindex="-1"></a>average change in the outcome when one attribute moves from one level to</span>
+<span id="cb20-214"><a href="#cb20-214" aria-hidden="true" tabindex="-1"></a>another, averaged over the distribution of the other attributes. It is not to be</span>
+<span id="cb20-215"><a href="#cb20-215" aria-hidden="true" tabindex="-1"></a>confused with the ACME, the average causal mediation effect of @imai-keele-tingley-2010. When</span>
+<span id="cb20-216"><a href="#cb20-216" aria-hidden="true" tabindex="-1"></a>the attribute levels are randomized independently of each other and of the</span>
+<span id="cb20-217"><a href="#cb20-217" aria-hidden="true" tabindex="-1"></a>respondents, the AMCE is identified, and it is estimated by the coefficients of a</span>
+<span id="cb20-218"><a href="#cb20-218" aria-hidden="true" tabindex="-1"></a>regression of the outcome on the attribute dummies. Standard errors are clustered</span>
+<span id="cb20-219"><a href="#cb20-219" aria-hidden="true" tabindex="-1"></a>by respondent. The <span class="in">`cjoint`</span> package implements it.</span>
+<span id="cb20-220"><a href="#cb20-220" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb20-223"><a href="#cb20-223" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb20-224"><a href="#cb20-224" aria-hidden="true" tabindex="-1"></a><span class="co">#| message: false</span></span>
+<span id="cb20-225"><a href="#cb20-225" aria-hidden="true" tabindex="-1"></a><span class="co">#| warning: false</span></span>
+<span id="cb20-226"><a href="#cb20-226" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb20-227"><a href="#cb20-227" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(cjoint)</span>
 <span id="cb20-228"><a href="#cb20-228" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb20-229"><a href="#cb20-229" aria-hidden="true" tabindex="-1"></a><span class="fu">## Causal effect in conjoint analysis</span></span>
-<span id="cb20-230"><a href="#cb20-230" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb20-231"><a href="#cb20-231" aria-hidden="true" tabindex="-1"></a>@hainmueller-2014 define the average marginal component effect (AMCE): the</span>
-<span id="cb20-232"><a href="#cb20-232" aria-hidden="true" tabindex="-1"></a>average change in the outcome when one attribute moves from one level to</span>
-<span id="cb20-233"><a href="#cb20-233" aria-hidden="true" tabindex="-1"></a>another, averaged over the distribution of the other attributes. It is not to be</span>
-<span id="cb20-234"><a href="#cb20-234" aria-hidden="true" tabindex="-1"></a>confused with the ACME, the average causal mediation effect of @imai-keele-tingley-2010. When</span>
-<span id="cb20-235"><a href="#cb20-235" aria-hidden="true" tabindex="-1"></a>the attribute levels are randomized independently of each other and of the</span>
-<span id="cb20-236"><a href="#cb20-236" aria-hidden="true" tabindex="-1"></a>respondents, the AMCE is identified, and it is estimated by the coefficients of a</span>
-<span id="cb20-237"><a href="#cb20-237" aria-hidden="true" tabindex="-1"></a>regression of the outcome on the attribute dummies. Standard errors are clustered</span>
-<span id="cb20-238"><a href="#cb20-238" aria-hidden="true" tabindex="-1"></a>by respondent. The <span class="in">`cjoint`</span> package implements it.</span>
-<span id="cb20-239"><a href="#cb20-239" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb20-242"><a href="#cb20-242" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
-<span id="cb20-243"><a href="#cb20-243" aria-hidden="true" tabindex="-1"></a><span class="co">#| message: false</span></span>
-<span id="cb20-244"><a href="#cb20-244" aria-hidden="true" tabindex="-1"></a><span class="co">#| warning: false</span></span>
-<span id="cb20-245"><a href="#cb20-245" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb20-246"><a href="#cb20-246" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(cjoint)</span>
-<span id="cb20-247"><a href="#cb20-247" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb20-248"><a href="#cb20-248" aria-hidden="true" tabindex="-1"></a>amce_fit <span class="ot">&lt;-</span> <span class="fu">amce</span>(rating <span class="sc">~</span> price <span class="sc">+</span> variety <span class="sc">+</span> kind <span class="sc">+</span> aroma, <span class="at">data =</span> <span class="fu">as.data.frame</span>(tea_long),</span>
-<span id="cb20-249"><a href="#cb20-249" aria-hidden="true" tabindex="-1"></a>                 <span class="at">cluster =</span> <span class="cn">TRUE</span>, <span class="at">respondent.id =</span> <span class="st">"respondent"</span>)</span>
-<span id="cb20-250"><a href="#cb20-250" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb20-251"><a href="#cb20-251" aria-hidden="true" tabindex="-1"></a><span class="fu">imap_dfr</span>(amce_fit<span class="sc">$</span>estimates, \(m, attr)</span>
-<span id="cb20-252"><a href="#cb20-252" aria-hidden="true" tabindex="-1"></a>  <span class="fu">tibble</span>(<span class="at">attribute =</span> attr, <span class="at">level =</span> <span class="fu">colnames</span>(m),</span>
-<span id="cb20-253"><a href="#cb20-253" aria-hidden="true" tabindex="-1"></a>         <span class="at">amce =</span> <span class="fu">round</span>(m[<span class="st">"AMCE"</span>, ], <span class="dv">3</span>), <span class="at">se =</span> <span class="fu">round</span>(m[<span class="st">"Std. Error"</span>, ], <span class="dv">3</span>)))</span>
-<span id="cb20-254"><a href="#cb20-254" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb20-255"><a href="#cb20-255" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb20-256"><a href="#cb20-256" aria-hidden="true" tabindex="-1"></a>The AMCEs are exactly the part-worth coefficients above, with the same clustered</span>
-<span id="cb20-257"><a href="#cb20-257" aria-hidden="true" tabindex="-1"></a>standard errors. The tea profiles were not randomized; they are a fixed</span>
-<span id="cb20-258"><a href="#cb20-258" aria-hidden="true" tabindex="-1"></a>13-profile design. The attributes in it are close to independent, which is why</span>
-<span id="cb20-259"><a href="#cb20-259" aria-hidden="true" tabindex="-1"></a>the regression coefficients still read as average effects of each attribute. The</span>
-<span id="cb20-260"><a href="#cb20-260" aria-hidden="true" tabindex="-1"></a>causal reading also needs the ratings to reflect the attributes shown and nothing</span>
-<span id="cb20-261"><a href="#cb20-261" aria-hidden="true" tabindex="-1"></a>else about the profile, and it holds only for the population of profiles the</span>
-<span id="cb20-262"><a href="#cb20-262" aria-hidden="true" tabindex="-1"></a>design represents.</span>
-<span id="cb20-263"><a href="#cb20-263" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb20-264"><a href="#cb20-264" aria-hidden="true" tabindex="-1"></a><span class="fu">## Summary</span></span>
-<span id="cb20-265"><a href="#cb20-265" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb20-266"><a href="#cb20-266" aria-hidden="true" tabindex="-1"></a>A conjoint study asks respondents to rate or choose among product profiles whose attributes vary by design. The full factorial is usually too long, so we use a fraction chosen for D-efficiency and balance. For the tea attributes, an 18-profile design is fully efficient and balanced. The study's own 13 profiles cannot be balanced, but the correlations between attributes stay below 0.13.</span>
-<span id="cb20-267"><a href="#cb20-267" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb20-268"><a href="#cb20-268" aria-hidden="true" tabindex="-1"></a>The analysis is a regression of the ratings on attribute dummies, with standard errors clustered by respondent. The coefficients are the part-worths. Kind and variety matter most, and price least. Importance from the pooled part-worths differs from <span class="in">`conjoint`</span>'s average of individual importances, because individual fits are noisy. When attribute levels are independent, the same coefficients are Hainmueller et al.'s average marginal component effects, which <span class="in">`cjoint`</span> reproduces.</span>
+<span id="cb20-229"><a href="#cb20-229" aria-hidden="true" tabindex="-1"></a>amce_fit <span class="ot">&lt;-</span> <span class="fu">amce</span>(rating <span class="sc">~</span> price <span class="sc">+</span> variety <span class="sc">+</span> kind <span class="sc">+</span> aroma, <span class="at">data =</span> <span class="fu">as.data.frame</span>(tea_long),</span>
+<span id="cb20-230"><a href="#cb20-230" aria-hidden="true" tabindex="-1"></a>                 <span class="at">cluster =</span> <span class="cn">TRUE</span>, <span class="at">respondent.id =</span> <span class="st">"respondent"</span>)</span>
+<span id="cb20-231"><a href="#cb20-231" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb20-232"><a href="#cb20-232" aria-hidden="true" tabindex="-1"></a><span class="fu">imap_dfr</span>(amce_fit<span class="sc">$</span>estimates, \(m, attr)</span>
+<span id="cb20-233"><a href="#cb20-233" aria-hidden="true" tabindex="-1"></a>  <span class="fu">tibble</span>(<span class="at">attribute =</span> attr, <span class="at">level =</span> <span class="fu">colnames</span>(m),</span>
+<span id="cb20-234"><a href="#cb20-234" aria-hidden="true" tabindex="-1"></a>         <span class="at">amce =</span> <span class="fu">round</span>(m[<span class="st">"AMCE"</span>, ], <span class="dv">3</span>), <span class="at">se =</span> <span class="fu">round</span>(m[<span class="st">"Std. Error"</span>, ], <span class="dv">3</span>)))</span>
+<span id="cb20-235"><a href="#cb20-235" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb20-236"><a href="#cb20-236" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb20-237"><a href="#cb20-237" aria-hidden="true" tabindex="-1"></a>The two regressions give the same estimates and clustered standard errors. Everyone rated the same 13 fixed profiles. Under an additive response model with no order or presentation effects the coefficients have a common attribute-contrast interpretation. With interactions, a marginal effect depends on the distribution of the other attributes. The fixed design leaves 41 profiles unobserved.</span>
+<span id="cb20-238"><a href="#cb20-238" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb20-239"><a href="#cb20-239" aria-hidden="true" tabindex="-1"></a>To compare high and low prices, give the 18 combinations of the other attributes equal weight. We observe five high-price profiles and three low-price profiles. Assigning 10 to the missing high-price ratings and zero to the missing low-price ratings gives a high-minus-low contrast of 7.64. Reversing those assignments gives $-7.92$. Both completions preserve all 1,300 ratings. The additive coefficient of $-0.337$ depends on how we restrict the responses at unobserved profiles.</span>
+<span id="cb20-240"><a href="#cb20-240" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb20-241"><a href="#cb20-241" aria-hidden="true" tabindex="-1"></a><span class="fu">## Summary</span></span>
+<span id="cb20-242"><a href="#cb20-242" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb20-243"><a href="#cb20-243" aria-hidden="true" tabindex="-1"></a>The 18-profile design matches the full factorial's main-effects information per profile. In the 13-profile tea data, kind ranks first by pooled importance and variety ranks first by average individual importance. The regression estimates additive contrasts. Interpreting a coefficient as an average causal effect requires an assignment argument or additional restrictions on responses.</span>
 </code></pre></div><button title="Copy to Clipboard" class="code-copy-button" data-in-quarto-modal=""><i class="bi"></i></button></div>
 </div></div></div></div></div>
 </div> <!-- /content -->

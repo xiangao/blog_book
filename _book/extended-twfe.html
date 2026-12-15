@@ -298,7 +298,7 @@ window.Quarto = {
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./ols-ate.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="chapter-number">12</span>&nbsp; <span class="chapter-title">When is OLS coefficient the ATE</span></span></a>
+ <span class="menu-text"><span class="chapter-number">12</span>&nbsp; <span class="chapter-title">When is the OLS coefficient the ATE?</span></span></a>
   </div>
 </li>
           <li class="sidebar-item">
@@ -694,7 +694,7 @@ RMSE: 4.09541     Adj. R2: 0.152719
 <p>TWFE gives 1.33932 with a municipality-clustered standard error of 0.1865, close to the 1.22 the original authors report. Keep that number in view: everything below is an attempt to work out whether it can be trusted.</p>
 <p>TWFE has issues when there is staggered adoption and heterogeneous treatment effects.</p>
 <p><span class="citation" data-cites="goodman-bacon-2021">Goodman-Bacon (<a href="references.html#ref-goodman-bacon-2021" role="doc-biblioref">2021</a>)</span> demonstrates that the two-way fixed-effects (TWFE) estimator in a staggered adoption setting can be represented as a weighted average of all possible 2x2 difference-in-differences (DID) estimates between different cohorts. However, when treatment effects change over time heterogeneously across cohorts, the “forbidden” comparisons that use post-treatment data from early adopters as controls for late adopters may introduce bias in the TWFE estimator. We employ the procedure outlined in <span class="citation" data-cites="goodman-bacon-2021">Goodman-Bacon (<a href="references.html#ref-goodman-bacon-2021" role="doc-biblioref">2021</a>)</span> and decompose the TWFE estimate using the command bacon in the bacondecomp package.</p>
-<p>“Negative weights” can be the other issue. Basically it is a weighted average of comparison between different cohorts. The weights can be negative in a TWFE model.</p>
+<p>Here the Bacon comparison weights are nonnegative. When we express the treatment component of TWFE as a weighted sum of individual effects, each treated observation gets its residualized treatment divided by the residual sum of squares. Some of these weights are negative.</p>
 <div class="cell">
 <details open="" class="code-fold"><summary>Code</summary><div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb6"><pre class="downlit sourceCode r code-with-copy"><code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html">library</a></span><span class="op">(</span><span class="va">bacondecomp</span><span class="op">)</span></span>
 <span><span class="va">df_bacon</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/pkg/bacondecomp/man/bacon.html">bacon</a></span><span class="op">(</span><span class="va">nat_rate_ord</span><span class="op">~</span><span class="va">indirect</span>,</span>
@@ -754,8 +754,7 @@ RMSE: 4.09541     Adj. R2: 0.152719
 </tr>
 </tbody>
 </table>
-<p>The clean comparisons — treated against never-treated — carry 46% of the weight and give 1.61. The forbidden ones, which use already-treated units as controls, carry 0.314 + 0.052 = 37% and give much smaller numbers, 0.75 and 0.32. That is what pulls the TWFE estimate down from 1.61 to 1.34.</p>
-<p>The problem shown in Bacon decomposition here is the comparison between “Later” and “Earlier Treated”. It’s a “forbidden” comparison.</p>
+<p>Comparisons with never-treated municipalities carry 45.8% of the weight. Earlier adopters compared with later adopters before the latter switch carry 17.6%. Both require parallel untreated trends and no anticipation. The other 36.6% use already-treated municipalities as controls. With parallel untreated trends and no anticipation, a later adopter’s contrast subtracts the change in the earlier adopter’s treatment effect. That change can have either sign.</p>
 <p>TWFE with event history type of graph.</p>
 <div class="cell">
 <details open="" class="code-fold"><summary>Code</summary><div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb11"><pre class="downlit sourceCode r code-with-copy"><code class="sourceCode R"><span><span class="va">df.use</span> <span class="op">&lt;-</span> <span class="va">hh2019</span> <span class="op">|&gt;</span></span>
@@ -770,8 +769,8 @@ RMSE: 4.09541     Adj. R2: 0.152719
 <span></span>
 <span><span class="va">df.twfe</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://tibble.tidyverse.org/reference/as_tibble.html">as_tibble</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/pkg/paneltools/man/get.cohort.html">get.cohort</a></span><span class="op">(</span><span class="va">df.use</span>,D<span class="op">=</span><span class="st">"indirect"</span>,index<span class="op">=</span><span class="fu"><a href="https://rdrr.io/r/base/c.html">c</a></span><span class="op">(</span><span class="st">"bfs"</span>,<span class="st">"year"</span><span class="op">)</span>,start0 <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span><span class="op">)</span></span>
 <span></span>
-<span><span class="co"># time_to_treatment is NA when the unit is always treated, or never treated.  It needs to be set to an arbitrary value for the twfe model.</span></span>
-<span><span class="va">df.twfe</span><span class="op">$</span><span class="va">treat</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/numeric.html">as.numeric</a></span><span class="op">(</span><span class="va">df.twfe</span><span class="op">$</span><span class="va">treatment_mean</span><span class="op">&gt;</span><span class="fl">0</span><span class="op">)</span> <span class="co"># drop always treated units</span></span>
+<span><span class="co"># Always-treated units are already excluded. The never treated have treat = 0.</span></span>
+<span><span class="va">df.twfe</span><span class="op">$</span><span class="va">treat</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/numeric.html">as.numeric</a></span><span class="op">(</span><span class="va">df.twfe</span><span class="op">$</span><span class="va">treatment_mean</span><span class="op">&gt;</span><span class="fl">0</span><span class="op">)</span></span>
 <span><span class="va">df.twfe</span><span class="op">[</span><span class="fu"><a href="https://rdrr.io/r/base/which.html">which</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/NA.html">is.na</a></span><span class="op">(</span><span class="va">df.twfe</span><span class="op">$</span><span class="va">Time_to_Treatment</span><span class="op">)</span><span class="op">)</span>,<span class="st">'Time_to_Treatment'</span><span class="op">]</span> <span class="op">&lt;-</span> <span class="fl">0</span> <span class="co"># can be an arbitrary value</span></span>
 <span><span class="va">twfe.est</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://lrberge.github.io/fixest/reference/feols.html">feols</a></span><span class="op">(</span><span class="va">nat_rate_ord</span> <span class="op">~</span> <span class="fu"><a href="https://lrberge.github.io/fixest/reference/i.html">i</a></span><span class="op">(</span><span class="va">Time_to_Treatment</span>, <span class="va">treat</span>, ref <span class="op">=</span> <span class="op">-</span><span class="fl">1</span><span class="op">)</span><span class="op">|</span> <span class="va">bfs</span> <span class="op">+</span> <span class="va">year</span>,</span>
 <span>                  data <span class="op">=</span> <span class="va">df.twfe</span>, cluster <span class="op">=</span> <span class="st">"bfs"</span><span class="op">)</span></span>
@@ -835,7 +834,7 @@ RMSE: 4.42406     Adj. R2: 0.146601
 </div>
 </div>
 </div>
-<p>The event study and every estimator below use <code>df.use</code>, which drops the 283 always-treated municipalities. The static TWFE above used the full panel, where “later vs always treated” comparisons carry 31% of the weight. On the same restricted sample, static TWFE gives:</p>
+<p>The event study drops the 283 municipalities treated throughout the panel. This removes all 15 comparisons against the always-treated and preserves the other 225 two-by-two estimates. Their weights are rescaled by dividing by <span class="math inline">\(1-0.31446\)</span>. The restricted static regression gives</p>
 <div class="cell">
 <details open="" class="code-fold"><summary>Code</summary><div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb14"><pre class="downlit sourceCode r code-with-copy"><code class="sourceCode R"><span><span class="va">model_twfe_use</span> <span class="op">&lt;-</span> <span class="fu">fixest</span><span class="fu">::</span><span class="fu"><a href="https://lrberge.github.io/fixest/reference/feols.html">feols</a></span><span class="op">(</span><span class="va">nat_rate_ord</span> <span class="op">~</span> <span class="va">indirect</span> <span class="op">|</span> <span class="va">bfs</span> <span class="op">+</span> <span class="va">year</span>,</span>
 <span>                                data <span class="op">=</span> <span class="va">df.use</span>, cluster <span class="op">=</span> <span class="st">"bfs"</span><span class="op">)</span></span>
@@ -858,7 +857,7 @@ RMSE: 4.43613     Adj. R2: 0.143692
 <p>The <span class="citation" data-cites="sun-abraham-2021">Sun and Abraham (<a href="references.html#ref-sun-abraham-2021" role="doc-biblioref">2021</a>)</span> estimator is a weighted average of the average treatment effect (ATT) estimates for each cohort, obtained from a TWFE regression that includes cohort dummies fully interacted with indicators of relative time to the treatment’s onset. The iw estimator is robust to heterogeneous treatment effects (HTE) and can be implemented using the command sunab in the package fixest.</p>
 <div class="cell">
 <details open="" class="code-fold"><summary>Code</summary><div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb16"><pre class="downlit sourceCode r code-with-copy"><code class="sourceCode R"><span><span class="va">df.sa</span> <span class="op">&lt;-</span> <span class="va">df.twfe</span></span>
-<span><span class="va">df.sa</span><span class="op">[</span><span class="fu"><a href="https://rdrr.io/r/base/which.html">which</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/NA.html">is.na</a></span><span class="op">(</span><span class="va">df.sa</span><span class="op">$</span><span class="va">FirstTreat</span><span class="op">)</span><span class="op">)</span>,<span class="st">"FirstTreat"</span><span class="op">]</span> <span class="op">&lt;-</span> <span class="fl">1000</span> <span class="co"># replace NA with an arbitrary number</span></span>
+<span><span class="va">df.sa</span><span class="op">[</span><span class="fu"><a href="https://rdrr.io/r/base/which.html">which</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/NA.html">is.na</a></span><span class="op">(</span><span class="va">df.sa</span><span class="op">$</span><span class="va">FirstTreat</span><span class="op">)</span><span class="op">)</span>,<span class="st">"FirstTreat"</span><span class="op">]</span> <span class="op">&lt;-</span> <span class="fl">1000</span> <span class="co"># use a year after the panel ends</span></span>
 <span><span class="va">model.sa.1</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://lrberge.github.io/fixest/reference/feols.html">feols</a></span><span class="op">(</span><span class="va">nat_rate_ord</span><span class="op">~</span><span class="fu">sunab</span><span class="op">(</span><span class="va">FirstTreat</span>,<span class="va">year</span><span class="op">)</span><span class="op">|</span><span class="va">bfs</span><span class="op">+</span><span class="va">year</span>,</span>
 <span>                    data <span class="op">=</span> <span class="va">df.sa</span>, cluster <span class="op">=</span> <span class="st">"bfs"</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/summary.html">summary</a></span><span class="op">(</span><span class="va">model.sa.1</span>,agg <span class="op">=</span> <span class="st">"ATT"</span><span class="op">)</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
@@ -887,6 +886,7 @@ RMSE: 4.34795     Adj. R2: 0.163888
 </div>
 </div>
 </div>
+<p>The event plots label the last untreated year 0 and adoption 1. TWFE and Sun–Abraham omit the last untreated year. With heterogeneous effects even a TWFE coefficient before adoption can load on differences in later effects across cohorts.</p>
 </section></section><section id="callaway-and-santanna" class="level2" data-number="21.2"><h2 data-number="21.2" class="anchored" data-anchor-id="callaway-and-santanna">
 <span class="header-section-number">21.2</span> Callaway and Sant’Anna</h2>
 <p><span class="citation" data-cites="callaway-santanna-2021">Callaway and Sant’Anna (<a href="references.html#ref-callaway-santanna-2021" role="doc-biblioref">2021</a>)</span> build the estimator from group-time average treatment effects <span class="math inline">\(ATT(g,t)\)</span> — the effect on cohort <span class="math inline">\(g\)</span> at time <span class="math inline">\(t\)</span> — each identified by comparing the treated cohort to a never-treated or not-yet-treated comparison group. The <span class="math inline">\(ATT(g,t)\)</span> are estimated by outcome regression, inverse-probability weighting, or a doubly-robust combination of the two, rather than from a single fully-interacted TWFE regression. These group-time effects are then aggregated with weights into summary parameters (overall, event-study, or by cohort). The estimator is robust to heterogeneous treatment effects (HTE) and can be implemented with the <code>att_gt</code> function in the <code>did</code> package.</p>
@@ -995,6 +995,7 @@ Estimation Method:  Outcome Regression</code></pre>
 </div>
 </div>
 </div>
+<p>For the pre-treatment estimates here, <code>att_gt</code> uses the change from the preceding year. The point plotted at 0 can therefore differ from zero. The post-treatment estimates use the last untreated year as their baseline.</p>
 <section id="imai-kim-and-wang" class="level3" data-number="21.2.1"><h3 data-number="21.2.1" class="anchored" data-anchor-id="imai-kim-and-wang">
 <span class="header-section-number">21.2.1</span> Imai, Kim, and Wang</h3>
 <p>PanelMatch is an R package implementing a set of methodological tools proposed by <span class="citation" data-cites="imai-2023">Imai, Kim, and Wang (<a href="references.html#ref-imai-2023" role="doc-biblioref">2023</a>)</span> that enables researchers to apply matching methods for causal inference on time-series cross-sectional data with binary treatments. The package includes implementations of matching methods based on propensity scores and Mahalanobis distance, as well as weighting methods. PanelMatch enables users to easily calculate a variety of possible quantities of interest, along with standard errors. The software is flexible, allowing users to tune the matching, refinement, and estimation procedures with a large number of parameters. The package also offers a variety of visualization and diagnostic tools for researchers to better understand their data and assess their results.</p>
@@ -1025,13 +1026,16 @@ Estimation Method:  Outcome Regression</code></pre>
 <span>                         lead <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html">c</a></span><span class="op">(</span><span class="fl">0</span><span class="op">:</span><span class="fl">3</span><span class="op">)</span>,</span>
 <span>                         match.missing <span class="op">=</span> <span class="cn">TRUE</span>,</span>
 <span>                         placebo.test <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/Random.html">set.seed</a></span><span class="op">(</span><span class="fl">2101</span><span class="op">)</span></span>
 <span><span class="va">PE.results.pool</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/pkg/PanelMatch/man/PanelEstimate.html">PanelEstimate</a></span><span class="op">(</span><span class="va">PM.results</span>, panel.data <span class="op">=</span> <span class="va">pd</span>, pooled <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/summary.html">summary</a></span><span class="op">(</span><span class="va">PE.results.pool</span><span class="op">)</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details><div class="cell-output cell-output-stdout">
 <pre><code>     estimate std.error      2.5%    97.5%
-[1,] 1.177674 0.3598234 0.4583719 1.860345</code></pre>
+[1,] 1.177674 0.3498844 0.5168322 1.842014</code></pre>
 </div>
-<details open="" class="code-fold"><summary>Code</summary><div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb26"><pre class="downlit sourceCode r code-with-copy"><code class="sourceCode R"><span><span class="va">PE.results</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/pkg/PanelMatch/man/PanelEstimate.html">PanelEstimate</a></span><span class="op">(</span><span class="va">PM.results</span>, panel.data <span class="op">=</span> <span class="va">pd</span><span class="op">)</span></span>
+<details open="" class="code-fold"><summary>Code</summary><div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb26"><pre class="downlit sourceCode r code-with-copy"><code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/Random.html">set.seed</a></span><span class="op">(</span><span class="fl">2102</span><span class="op">)</span></span>
+<span><span class="va">PE.results</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/pkg/PanelMatch/man/PanelEstimate.html">PanelEstimate</a></span><span class="op">(</span><span class="va">PM.results</span>, panel.data <span class="op">=</span> <span class="va">pd</span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/Random.html">set.seed</a></span><span class="op">(</span><span class="fl">2103</span><span class="op">)</span></span>
 <span><span class="va">PE.results.placebo</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/pkg/PanelMatch/man/placebo_test.html">placebo_test</a></span><span class="op">(</span><span class="va">PM.results.placebo</span>, panel.data <span class="op">=</span> <span class="va">pd</span>, plot <span class="op">=</span> <span class="cn">F</span><span class="op">)</span></span>
 <span><span class="va">est_lead</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/vector.html">as.vector</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/pkg/PanelMatch/man/estimates.html">estimates</a></span><span class="op">(</span><span class="va">PE.results</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="va">est_lag</span> <span class="op">&lt;-</span> <span class="kw"><a href="https://rdrr.io/r/base/conditions.html">tryCatch</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/vector.html">as.vector</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/pkg/PanelMatch/man/estimates.html">estimates</a></span><span class="op">(</span><span class="va">PE.results.placebo</span><span class="op">)</span><span class="op">)</span>,</span>
@@ -1040,7 +1044,8 @@ Estimation Method:  Outcome Regression</code></pre>
 <span>                    error <span class="op">=</span> <span class="kw">function</span><span class="op">(</span><span class="va">e</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/base/rep.html">rep</a></span><span class="op">(</span><span class="cn">NA</span>, <span class="fu"><a href="https://rdrr.io/r/base/length.html">length</a></span><span class="op">(</span><span class="va">est_lead</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="va">sd_lag</span> <span class="op">&lt;-</span> <span class="kw"><a href="https://rdrr.io/r/base/conditions.html">tryCatch</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/apply.html">apply</a></span><span class="op">(</span><span class="va">PE.results.placebo</span><span class="op">$</span><span class="va">bootstrapped.estimates</span>,<span class="fl">2</span>,<span class="va">sd</span><span class="op">)</span>,</span>
 <span>                   error <span class="op">=</span> <span class="kw">function</span><span class="op">(</span><span class="va">e</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/base/rep.html">rep</a></span><span class="op">(</span><span class="cn">NA</span>, <span class="fu"><a href="https://rdrr.io/r/base/length.html">length</a></span><span class="op">(</span><span class="va">est_lag</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span>
-<span><span class="va">coef</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html">c</a></span><span class="op">(</span><span class="va">est_lag</span>, <span class="fl">0</span>, <span class="va">est_lead</span><span class="op">)</span></span>
+<span><span class="co"># PanelMatch 3.1.3 reports baseline minus earlier. Plot earlier minus baseline.</span></span>
+<span><span class="va">coef</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html">c</a></span><span class="op">(</span><span class="op">-</span><span class="va">est_lag</span>, <span class="fl">0</span>, <span class="va">est_lead</span><span class="op">)</span></span>
 <span><span class="va">sd</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html">c</a></span><span class="op">(</span><span class="va">sd_lag</span>, <span class="fl">0</span>, <span class="va">sd_lead</span><span class="op">)</span></span>
 <span><span class="va">pm.output</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/cbind.html">cbind.data.frame</a></span><span class="op">(</span>ATT<span class="op">=</span><span class="va">coef</span>, se<span class="op">=</span><span class="va">sd</span>, t<span class="op">=</span><span class="fu"><a href="https://rdrr.io/r/base/c.html">c</a></span><span class="op">(</span><span class="op">-</span><span class="fl">2</span><span class="op">:</span><span class="fl">4</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="va">p.pm</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/pkg/paneltools/man/esplot.html">esplot</a></span><span class="op">(</span>data <span class="op">=</span> <span class="va">pm.output</span>,Period <span class="op">=</span> <span class="st">'t'</span>,</span>
@@ -1053,59 +1058,62 @@ Estimation Method:  Outcome Regression</code></pre>
 </div>
 </div>
 </div>
+<p>PanelMatch 3.1.3 subtracts each earlier outcome from the last untreated outcome. We reverse the two placebo signs to plot changes from that baseline. The standard errors stay the same.</p>
+<p>The three lags and leads 0–3 leave 346 eligible switches. We match on treatment history through adoption. At lead 3 alone, municipalities that have since adopted receive an average of 22.6% of the control weight.</p>
+<p>Pooling equally over leads 0–3 gives 1.178 percentage points. For a sensitivity check we keep the same focal municipalities and restrict each matched set to controls untreated through lead 3. We renormalize their weights within the set and average over the same four leads. The pooled estimate rises to 1.368 percentage points. Selecting controls by future adoption changes the comparison group.</p>
 </section><section id="liu-wang-and-xu" class="level3" data-number="21.2.2"><h3 data-number="21.2.2" class="anchored" data-anchor-id="liu-wang-and-xu">
 <span class="header-section-number">21.2.2</span> Liu, Wang and Xu</h3>
-<p><span class="citation" data-cites="liu-wang-xu-2024">Liu, Wang, and Xu (<a href="references.html#ref-liu-wang-xu-2024" role="doc-biblioref">2024</a>)</span> proposes a method for estimating the fixed effect counterfactual model by utilizing the untreated observations. It is essentially an imputation method that uses the untreated observations to estimate the counterfactual outcome for the treated.</p>
+<p><span class="citation" data-cites="liu-wang-xu-2024">Liu, Wang, and Xu (<a href="references.html#ref-liu-wang-xu-2024" role="doc-biblioref">2024</a>)</span> use untreated observations to fit the counterfactual model. The call supplies the full panel in <code>df</code>. The fitted object retains 926 municipalities, the same ones retained in <code>df.use</code>. We check this using <code>out.fect$id</code>.</p>
 <div class="cell">
 <details open="" class="code-fold"><summary>Code</summary><div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb27"><pre class="downlit sourceCode r code-with-copy"><code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html">library</a></span><span class="op">(</span><span class="va"><a href="https://yiqingxu.org/packages/fect/">fect</a></span><span class="op">)</span></span>
 <span><span class="va">out.fect</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/pkg/fect/man/fect.html">fect</a></span><span class="op">(</span><span class="va">nat_rate_ord</span><span class="op">~</span><span class="va">indirect</span>, data <span class="op">=</span> <span class="va">df</span>,</span>
 <span>                 index <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html">c</a></span><span class="op">(</span><span class="st">"bfs"</span>,<span class="st">"year"</span><span class="op">)</span>,</span>
-<span>                 method <span class="op">=</span> <span class="st">'fe'</span>, se <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span>
+<span>                 method <span class="op">=</span> <span class="st">'fe'</span>, se <span class="op">=</span> <span class="cn">TRUE</span>, cores <span class="op">=</span> <span class="fl">3</span>, seed <span class="op">=</span> <span class="fl">2104</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/print.html">print</a></span><span class="op">(</span><span class="va">out.fect</span><span class="op">$</span><span class="va">est.avg</span><span class="op">)</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details><div class="cell-output cell-output-stdout">
-<pre><code>      ATT.avg      S.E. CI.lower CI.upper      p.value
-[1,] 1.506416 0.2106191 1.093611 1.919222 8.530954e-13</code></pre>
+<pre><code>      ATT.avg     S.E. CI.lower CI.upper      p.value
+[1,] 1.506416 0.203682 1.107207 1.905626 1.403322e-13</code></pre>
 </div>
 <details open="" class="code-fold"><summary>Code</summary><div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb29"><pre class="downlit sourceCode r code-with-copy"><code class="sourceCode R"><span><span class="va">fect.output</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/matrix.html">as.matrix</a></span><span class="op">(</span><span class="va">out.fect</span><span class="op">$</span><span class="va">est.att</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/print.html">print</a></span><span class="op">(</span><span class="va">fect.output</span><span class="op">)</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details><div class="cell-output cell-output-stdout">
-<pre><code>            ATT      S.E.     CI.lower     CI.upper      p.value count
--17 -0.01985591 0.4491032 -0.900082078  0.860370266 9.647351e-01    89
--16  0.07269638 0.2519489 -0.421114321  0.566507076 7.729363e-01   157
--15 -0.21365489 0.2543314 -0.712135304  0.284825525 4.008720e-01   162
--14 -0.13153052 0.1627563 -0.450526989  0.187465956 4.190077e-01   350
--13  0.46902947 0.2097748  0.057878426  0.880180521 2.536020e-02   371
--12  0.24357664 0.2057836 -0.159751838  0.646905124 2.365500e-01   398
--11 -0.24399485 0.1252007 -0.489383736  0.001394045 5.131579e-02   417
--10 -0.02765866 0.1970934 -0.413954660  0.358637340 8.883971e-01   434
--9  -0.09347047 0.1473932 -0.382355767  0.195414826 5.259781e-01   451
--8  -0.10638473 0.1666585 -0.433029345  0.220259893 5.232526e-01   464
--7   0.17476094 0.1959632 -0.209319926  0.558841807 3.724976e-01   468
--6  -0.40297604 0.1474356 -0.691944458 -0.114007618 6.271562e-03   503
--5  -0.24326436 0.1775931 -0.591340481  0.104811769 1.707541e-01   503
--4  -0.23687833 0.1757415 -0.581325263  0.107568594 1.776971e-01   503
--3   0.44244127 0.2213612  0.008581219  0.876301319 4.563761e-02   503
--2  -0.11927690 0.1910928 -0.493811891  0.255258090 5.325073e-01   508
--1   0.17612194 0.1899592 -0.196191301  0.548435182 3.538453e-01   512
-0    0.22491529 0.1908263 -0.149097447  0.598928018 2.385421e-01   514
-1    0.83813813 0.2898745  0.269994504  1.406281759 3.835510e-03   514
-2    1.81274486 0.3470077  1.132622167  2.492867548 1.751632e-07   425
-3    1.91941052 0.4086825  1.118407563  2.720413475 2.645520e-06   357
-4    1.19567464 0.3126440  0.582903663  1.808445617 1.310928e-04   352
-5    0.93520961 0.4708519  0.012356869  1.858062352 4.701027e-02   164
-6    2.52517848 0.7086855  1.136180389  3.914176563 3.663806e-04   143
-7    2.84129736 0.8106705  1.252412342  4.430182385 4.568248e-04   116
-8    2.32288547 0.8120494  0.731297924  3.914473020 4.229436e-03    97
-9    2.19105962 0.8221269  0.579720419  3.802398812 7.696290e-03    80
-10   1.71382906 0.8728260  0.003121486  3.424536624 4.958343e-02    63
-11   1.07651548 1.0208231 -0.924261063  3.077292022 2.916283e-01    50
-12  -0.30828629 0.6262466 -1.535707088  0.919134500 6.225241e-01    46
-13   0.35079211 1.9827237 -3.535274907  4.236859129 8.595678e-01    11
-14   0.81696815 2.6221846 -4.322419305  5.956355604 7.553748e-01    11
-15   0.97427612 4.0605555 -6.984266437  8.932818685 8.103794e-01    11
-16  -2.49173503 1.7791602 -5.978825034  0.995354965 1.613601e-01    11
-17   1.42334105 5.4796810 -9.316636275 12.163318381 7.950575e-01     6
-18  -0.01384226 4.9696696 -9.754215737  9.726531213 9.977776e-01     2</code></pre>
+<pre><code>            ATT      S.E.     CI.lower    CI.upper      p.value count
+-17 -0.01985591 0.4596724 -0.920797342  0.88108553 9.655455e-01    89
+-16  0.07269638 0.2178049 -0.354193468  0.49958622 7.385544e-01   157
+-15 -0.21365489 0.2653065 -0.733645986  0.30633621 4.206388e-01   162
+-14 -0.13153052 0.1538574 -0.433085469  0.17002444 3.926143e-01   350
+-13  0.46902947 0.2060242  0.065229456  0.87282949 2.281164e-02   371
+-12  0.24357664 0.1877825 -0.124470208  0.61162349 1.945894e-01   398
+-11 -0.24399485 0.1337737 -0.506186573  0.01819688 6.816165e-02   417
+-10 -0.02765866 0.1909334 -0.401881161  0.34656384 8.848212e-01   434
+-9  -0.09347047 0.1512286 -0.389873005  0.20293206 5.365264e-01   451
+-8  -0.10638473 0.1533451 -0.406935610  0.19416616 4.878326e-01   464
+-7   0.17476094 0.2067221 -0.230407014  0.57992890 3.978928e-01   468
+-6  -0.40297604 0.1588508 -0.714317792 -0.09163428 1.118639e-02   503
+-5  -0.24326436 0.1684057 -0.573333369  0.08680466 1.485944e-01   503
+-4  -0.23687833 0.1645774 -0.559444127  0.08568746 1.500620e-01   503
+-3   0.44244127 0.2270262 -0.002521964  0.88740450 5.131271e-02   503
+-2  -0.11927690 0.1747809 -0.461841111  0.22328731 4.949628e-01   508
+-1   0.17612194 0.2119548 -0.239301844  0.59154572 4.060070e-01   512
+0    0.22491529 0.2023208 -0.171626118  0.62145669 2.662772e-01   514
+1    0.83813813 0.2962485  0.257501668  1.41877460 4.666858e-03   514
+2    1.81274486 0.3081096  1.208861159  2.41662856 4.018213e-09   425
+3    1.91941052 0.3859451  1.162971983  2.67584906 6.583179e-07   357
+4    1.19567464 0.3059316  0.596059811  1.79528947 9.294490e-05   352
+5    0.93520961 0.4494178  0.054366928  1.81605229 3.743977e-02   164
+6    2.52517848 0.6700240  1.211955597  3.83840135 1.640420e-04   143
+7    2.84129736 0.7577667  1.356101942  4.32649279 1.771398e-04   116
+8    2.32288547 0.7176722  0.916273877  3.72949707 1.209228e-03    97
+9    2.19105962 0.7823433  0.657694871  3.72442436 5.100186e-03    80
+10   1.71382906 0.8527530  0.042463895  3.38519422 4.445657e-02    63
+11   1.07651548 1.0346851 -0.951430005  3.10446096 2.981410e-01    50
+12  -0.30828629 0.6201777 -1.523812303  0.90723972 6.191231e-01    46
+13   0.35079211 1.9177208 -3.407871523  4.10945575 8.548597e-01    11
+14   0.81696815 2.3454764 -3.780081130  5.41401743 7.276025e-01    11
+15   0.97427612 3.4737033 -5.834057333  7.78260958 7.791155e-01    11
+16  -2.49173503 1.9426926 -6.299342658  1.31587259 1.996255e-01    11
+17   1.42334105 5.2047542 -8.777789632 11.62447174 7.844924e-01     6
+18  -0.01384226 4.5858306 -9.001905058  8.97422054 9.975916e-01     2</code></pre>
 </div>
 <details open="" class="code-fold"><summary>Code</summary><div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb31"><pre class="downlit sourceCode r code-with-copy"><code class="sourceCode R"><span><span class="va">fect.output</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/as.data.frame.html">as.data.frame</a></span><span class="op">(</span><span class="va">fect.output</span><span class="op">)</span></span>
 <span><span class="va">fect.output</span><span class="op">$</span><span class="va">Time</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html">c</a></span><span class="op">(</span><span class="op">-</span><span class="fl">17</span><span class="op">:</span><span class="fl">18</span><span class="op">)</span></span>
@@ -1120,7 +1128,7 @@ Estimation Method:  Outcome Regression</code></pre>
 </div>
 </div>
 </div>
-<p><span class="citation" data-cites="borusyak-jaravel-spiess-2024">Borusyak, Jaravel, and Spiess (<a href="references.html#ref-borusyak-jaravel-spiess-2024" role="doc-biblioref">2024</a>)</span> with package didimputation almost gives the same result as <span class="citation" data-cites="liu-wang-xu-2024">Liu, Wang, and Xu (<a href="references.html#ref-liu-wang-xu-2024" role="doc-biblioref">2024</a>)</span>.</p>
+<p>We also checked <code>didimputation</code> 0.5.1 <span class="citation" data-cites="borusyak-jaravel-spiess-2024">(<a href="references.html#ref-borusyak-jaravel-spiess-2024" role="doc-biblioref">Borusyak, Jaravel, and Spiess 2024</a>)</span> with municipality and year effects on the same 926 municipalities. The overall estimate is 1.5064 and all 18 post-treatment estimates agree with the imputation fit above. Its municipality-clustered standard error for the average is 0.187. The fit above uses a bootstrap.</p>
 </section><section id="wooldridge" class="level3" data-number="21.2.3"><h3 data-number="21.2.3" class="anchored" data-anchor-id="wooldridge">
 <span class="header-section-number">21.2.3</span> Wooldridge</h3>
 <p><span class="citation" data-cites="wooldridge-2021-etwfe">Wooldridge (<a href="references.html#ref-wooldridge-2021-etwfe" role="doc-biblioref">2025</a>)</span>, also called extended TWFE (ETWFE), is to allow more flexibility to make TWFE work properly. The problem with TWFE is that we do not specify it flexibly enough. If we allow heterogeneous treatment effect, then we cannot expect the canonical TWFE to work properly.</p>
@@ -1209,7 +1217,7 @@ Comparison: TRUE - FALSE</code></pre>
 </div>
 </div>
 </div>
-<p>Note that in order to get pre-event estimates, we need to set “cgroup=never” in the etwfe function. Otherwise, ETWFE will only give us post-event estimates. Under the default setting, the control group comprises the “not-yet” treated units, therefore all pre-treatment effects are mechanistically set to zero. By setting “cgroup=never”, we only use never treated units as the control group. This way we can get pre-treatment estimates, but we are not using all available information for the control group, therefore the estimates may not be as efficient as the default setting. That cost is visible in the two runs below: the never-treated version gives an ATT of 1.33 with a standard error of 0.288, while the default not-yet-treated version gives 1.51 with a standard error of 0.188 — a little over a third narrower.</p>
+<p>With <code>cgroup="never"</code> we can estimate the pre-event contrasts shown here. Under the default specification the pre-treatment effects are constrained to zero. In these runs the never-treated specification gives 1.331 (0.288) and the default gives about 1.51 (0.188). With the default, every treated cohort-year has a free interaction. The other rows identify the additive fit. Here the resulting post-treatment averages agree with those from imputing outcomes using untreated observations. The difference in two reported standard errors does not establish an efficiency ranking.</p>
 <p>Also we don’t have control variable here. If we have, it is very easy to incorporate into ETWFE. Wooldridge used the Mundlak device to incorporate control variables, which is a very simple and intuitive way to do it.</p>
 <p>If we do the default setting and plot only post-event estimates:</p>
 <div class="cell">
@@ -1301,7 +1309,7 @@ Comparison: TRUE - FALSE</code></pre>
 </div>
 </section></section><section id="comparing-the-estimators" class="level2" data-number="21.3"><h2 data-number="21.3" class="anchored" data-anchor-id="comparing-the-estimators">
 <span class="header-section-number">21.3</span> Comparing the estimators</h2>
-<p>It is worth collecting what all of these produced on the same data:</p>
+<p>The following estimates differ in sample restrictions, comparisons or aggregation. The bootstrap standard errors shown for PanelMatch and imputation come from the fitted objects in this run.</p>
 <table class="caption-top table">
 <thead><tr class="header">
 <th>estimator</th>
@@ -1331,13 +1339,13 @@ Comparison: TRUE - FALSE</code></pre>
 </tr>
 <tr class="odd">
 <td>Callaway and Sant’Anna (dynamic)</td>
-<td style="text-align: right;">1.221</td>
+<td style="text-align: right;">1.220</td>
 <td style="text-align: right;">0.631</td>
 </tr>
 <tr class="even">
-<td>Imai, Kim and Wang</td>
+<td>Imai, Kim and Wang (pooled leads 0–3)</td>
 <td style="text-align: right;">1.178</td>
-<td style="text-align: right;">0.335</td>
+<td style="text-align: right;">0.350</td>
 </tr>
 <tr class="odd">
 <td>Liu, Wang and Xu</td>
@@ -1345,25 +1353,25 @@ Comparison: TRUE - FALSE</code></pre>
 <td style="text-align: right;">0.204</td>
 </tr>
 <tr class="even">
-<td>Wooldridge ETWFE</td>
-<td style="text-align: right;">1.330</td>
+<td>Wooldridge ETWFE (never-treated)</td>
+<td style="text-align: right;">1.331</td>
 <td style="text-align: right;">0.288</td>
+</tr>
+<tr class="odd">
+<td>Wooldridge ETWFE (default)</td>
+<td style="text-align: right;">1.51</td>
+<td style="text-align: right;">0.188</td>
 </tr>
 </tbody>
 </table>
-<p>Three things stand out. Sun-Abraham, Callaway-Sant’Anna and ETWFE agree to three digits at 1.33 — they are different routes to the same never-treated-control estimand, and they land on the same number. The spread across the six heterogeneity-robust estimators, 1.18 to 1.51, is smaller than their standard errors, so on this data the choice among them does not change the conclusion.</p>
-<p>TWFE needs more care, because the two TWFE rows use different samples. On the full panel it gives 1.339, close to the robust estimators. But those estimators all use <code>df.use</code>, which drops the 283 always-treated municipalities. On that same sample TWFE gives 1.609, about 0.28 above Sun-Abraham, Callaway-Sant’Anna and ETWFE, or about 1.4 of its standard errors. The full-panel TWFE lands near 1.33 because its “later vs always treated” comparisons, 31% of the weight with an average of 0.75, pull it down. So the closeness says nothing about how small the contamination is. Compared on the same sample, TWFE is the outlier.</p>
+<p>The never-treated comparisons recover the same simple average here. We compute 129 post-treatment cohort-year contrasts relative to each cohort’s last untreated year and average them with cohort-size weights. This gives 1.3309. Averaging first within each event time and then equally over horizons gives 1.22047. There are 514 switchers at adoption and only two at horizon 17. The dynamic 95% interval includes zero.</p>
+<p>The full-panel TWFE estimate is 1.339. Removing municipalities treated throughout changes the available comparisons and gives 1.609. The restricted estimate differs from the simple never-treated average by 0.278. Using the same municipality weights for both estimates, we get an estimated covariance of 0.0361 and an asymptotic standard error of 0.239 for the difference. This calculation treats municipalities as independent draws and estimates cohort shares. The corresponding 95% interval for the difference includes zero.</p>
 </section><section id="staggered-did-with-treatment-reversal" class="level2" data-number="21.4"><h2 data-number="21.4" class="anchored" data-anchor-id="staggered-did-with-treatment-reversal">
 <span class="header-section-number">21.4</span> Staggered DiD with treatment reversal</h2>
-<p>With treatment reversal (ie., the treated units go back to control), Wooldridge’s method still works. However, I don’t think package “etwfe” has it implemented.</p>
-<p>Several packages handle treatment reversal. Besides <code>fect</code> and <code>PanelMatch</code>, the estimator of <span class="citation" data-cites="dechaisemartin-dhaultfoeuille-2020">Chaisemartin and D’Haultfœuille (<a href="references.html#ref-dechaisemartin-dhaultfoeuille-2020" role="doc-biblioref">2020</a>)</span>, implemented in <code>DIDmultiplegt</code> and its successor <code>did_multiplegt_dyn</code> (R and Stata), was designed for treatments that switch on and off. It compares units whose treatment changes between two periods with units whose treatment does not, so it never uses a switching unit as a control.</p>
-<p>We can probably manually do ETWFE with treatment reversal. See Wooldridge’s dropbox for the code in Stata. The basic idea is to treat cohorts as different treatment beginning time and exit time combinations. Then do the same regression with interactions of cohort dummies with the time dummies. It is very flexible. The tricky part is to get the marginal effect and its standard error right.</p>
+<p>With treatment reversal, first adoption alone no longer describes a municipality’s exposure. We need to specify the path, the comparison path, the horizon and any carryover assumptions. Methods such as <code>fect</code>, <code>PanelMatch</code> and <code>did_multiplegt_dyn</code> allow different designs. Eligibility for a comparison depends on the treatment history over the relevant window. A unit that switches at some other date can still supply a comparison in an eligible window.</p>
 </section><section id="summary" class="level2" data-number="21.5"><h2 data-number="21.5" class="anchored" data-anchor-id="summary">
 <span class="header-section-number">21.5</span> Summary</h2>
-<p>With staggered adoption and effects that vary across cohorts, a single TWFE coefficient mixes clean comparisons with forbidden ones that use already-treated units as controls. The Goodman-Bacon decomposition shows the mix. Sun-Abraham, Callaway-Sant’Anna, imputation (Borusyak et al., Liu-Wang-Xu), PanelMatch and Wooldridge’s ETWFE all avoid the forbidden comparisons in different ways. ETWFE is the simplest: a TWFE regression flexible enough to give each cohort its own effect in each period.</p>
-<p>On the Swiss naturalization data, TWFE on the full panel gives 1.339. The decomposition shows 37% of the weight on forbidden comparisons, which pull the estimate down from the clean comparisons’ 1.61. Sun-Abraham, Callaway-Sant’Anna and ETWFE agree at 1.33, and the six robust estimators fall between 1.18 and 1.51. They drop the always-treated municipalities, and on that sample TWFE gives 1.609, so the full-panel agreement is a coincidence of samples. Treatment reversal needs <code>fect</code>, PanelMatch or <code>did_multiplegt_dyn</code>, or ETWFE built by hand with exit cohorts.</p>
-<hr>
-<p>Changing from the full panel to the restricted panel changes the units and eligible comparisons. Comparing 1.339 with 1.609 alone cannot isolate the estimator change. The 37% in the Bacon decomposition is a share of comparison weights.</p>
+<p>In the Swiss panel, comparisons against already-treated municipalities receive 36.6% of the full TWFE weight. Dropping those treated throughout leaves 7.5% on later-versus-earlier comparisons. The estimates of 1.339 and 1.609 therefore summarize different comparisons. We report the control group, eligible cohorts and event-time weights alongside each result.</p>
 <!-- see-also-footer -->
 <p><em>Systematic treatment: <a href="https://xiangao.github.io/causal_econometrics_guide/did.html">R</a> · <a href="https://xiangao.github.io/causal_econometrics_julia/did.html">Julia</a>.</em></p>
 
@@ -1376,9 +1384,6 @@ Borusyak, Kirill, Xavier Jaravel, and Jann Spiess. 2024. <span>“Revisiting Eve
 </div>
 <div id="ref-callaway-santanna-2021" class="csl-entry" role="listitem">
 Callaway, Brantly, and Pedro H. C. Sant’Anna. 2021. <span>“Difference-in-Differences with Multiple Time Periods.”</span> <em>Journal of Econometrics</em> 225 (2): 200–230.
-</div>
-<div id="ref-dechaisemartin-dhaultfoeuille-2020" class="csl-entry" role="listitem">
-Chaisemartin, Clément de, and Xavier D’Haultfœuille. 2020. <span>“Two-Way Fixed Effects Estimators with Heterogeneous Treatment Effects.”</span> <em>American Economic Review</em> 110 (9): 2964–96. <a href="https://doi.org/10.1257/aer.20181169">https://doi.org/10.1257/aer.20181169</a>.
 </div>
 <div id="ref-goodman-bacon-2021" class="csl-entry" role="listitem">
 Goodman-Bacon, Andrew. 2021. <span>“Difference-in-Differences with Variation in Treatment Timing.”</span> <em>Journal of Econometrics</em> 225 (2): 254–77.
@@ -1932,7 +1937,7 @@ Wooldridge, Jeffrey M. 2025. <span>“Two-Way Fixed Effects, the Two-Way <span>M
 <span id="cb46-76"><a href="#cb46-76" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb46-77"><a href="#cb46-77" aria-hidden="true" tabindex="-1"></a>@goodman-bacon-2021 demonstrates that the two-way fixed-effects (TWFE) estimator in a staggered adoption setting can be represented as a weighted average of all possible 2x2 difference-in-differences (DID) estimates between different cohorts. However, when treatment effects change over time heterogeneously across cohorts, the “forbidden” comparisons that use post-treatment data from early adopters as controls for late adopters may introduce bias in the TWFE estimator. We employ the procedure outlined in @goodman-bacon-2021 and decompose the TWFE estimate using the command bacon in the bacondecomp package.</span>
 <span id="cb46-78"><a href="#cb46-78" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb46-79"><a href="#cb46-79" aria-hidden="true" tabindex="-1"></a>"Negative weights" can be the other issue.  Basically it is a weighted average of comparison between different cohorts.  The weights can be negative in a TWFE model.</span>
+<span id="cb46-79"><a href="#cb46-79" aria-hidden="true" tabindex="-1"></a>Here the Bacon comparison weights are nonnegative. When we express the treatment component of TWFE as a weighted sum of individual effects, each treated observation gets its residualized treatment divided by the residual sum of squares. Some of these weights are negative.</span>
 <span id="cb46-80"><a href="#cb46-80" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb46-81"><a href="#cb46-81" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb46-84"><a href="#cb46-84" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
@@ -1965,165 +1970,165 @@ Wooldridge, Jeffrey M. 2025. <span>“Two-Way Fixed Effects, the Two-Way <span>M
 <span id="cb46-111"><a href="#cb46-111" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> Earlier vs Later Treated <span class="pp">|</span> 0.176 <span class="pp">|</span> 1.978 <span class="pp">|</span></span>
 <span id="cb46-112"><a href="#cb46-112" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> Later vs Earlier Treated <span class="pp">|</span> 0.052 <span class="pp">|</span> 0.323 <span class="pp">|</span></span>
 <span id="cb46-113"><a href="#cb46-113" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb46-114"><a href="#cb46-114" aria-hidden="true" tabindex="-1"></a>The clean comparisons — treated against never-treated — carry 46% of the weight</span>
-<span id="cb46-115"><a href="#cb46-115" aria-hidden="true" tabindex="-1"></a>and give 1.61. The forbidden ones, which use already-treated units as controls,</span>
-<span id="cb46-116"><a href="#cb46-116" aria-hidden="true" tabindex="-1"></a>carry 0.314 + 0.052 = 37% and give much smaller numbers, 0.75 and 0.32. That is</span>
-<span id="cb46-117"><a href="#cb46-117" aria-hidden="true" tabindex="-1"></a>what pulls the TWFE estimate down from 1.61 to 1.34.</span>
-<span id="cb46-118"><a href="#cb46-118" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb46-119"><a href="#cb46-119" aria-hidden="true" tabindex="-1"></a>The problem shown in Bacon decomposition here is the comparison between "Later" and "Earlier Treated".  It's a "forbidden" comparison.</span>
-<span id="cb46-120"><a href="#cb46-120" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb46-121"><a href="#cb46-121" aria-hidden="true" tabindex="-1"></a>TWFE with event history type of graph.</span>
-<span id="cb46-122"><a href="#cb46-122" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb46-125"><a href="#cb46-125" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
-<span id="cb46-126"><a href="#cb46-126" aria-hidden="true" tabindex="-1"></a><span class="co">#| message: false</span></span>
-<span id="cb46-127"><a href="#cb46-127" aria-hidden="true" tabindex="-1"></a><span class="co">#| warning: false</span></span>
-<span id="cb46-128"><a href="#cb46-128" aria-hidden="true" tabindex="-1"></a><span class="co">#| cache: true</span></span>
-<span id="cb46-129"><a href="#cb46-129" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb46-130"><a href="#cb46-130" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb46-131"><a href="#cb46-131" aria-hidden="true" tabindex="-1"></a>df.use <span class="ot">&lt;-</span> hh2019 <span class="sc">|&gt;</span></span>
-<span id="cb46-132"><a href="#cb46-132" aria-hidden="true" tabindex="-1"></a>  <span class="fu">na.omit</span>()</span>
-<span id="cb46-133"><a href="#cb46-133" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb46-134"><a href="#cb46-134" aria-hidden="true" tabindex="-1"></a>df <span class="ot">&lt;-</span> <span class="fu">as.data.frame</span>(</span>
-<span id="cb46-135"><a href="#cb46-135" aria-hidden="true" tabindex="-1"></a>  hh2019 <span class="sc">|&gt;</span></span>
-<span id="cb46-136"><a href="#cb46-136" aria-hidden="true" tabindex="-1"></a>    <span class="fu">group_by</span>(bfs) <span class="sc">|&gt;</span></span>
-<span id="cb46-137"><a href="#cb46-137" aria-hidden="true" tabindex="-1"></a>    <span class="fu">mutate</span>(<span class="at">treatment_mean =</span> <span class="fu">mean</span>(indirect,<span class="at">na.rm =</span> <span class="cn">TRUE</span>))</span>
-<span id="cb46-138"><a href="#cb46-138" aria-hidden="true" tabindex="-1"></a>)</span>
-<span id="cb46-139"><a href="#cb46-139" aria-hidden="true" tabindex="-1"></a>df.use <span class="ot">&lt;-</span> df[<span class="fu">which</span>(df<span class="sc">$</span>treatment_mean<span class="sc">&lt;</span><span class="dv">1</span>),]</span>
-<span id="cb46-140"><a href="#cb46-140" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb46-141"><a href="#cb46-141" aria-hidden="true" tabindex="-1"></a>df.twfe <span class="ot">&lt;-</span> <span class="fu">as_tibble</span>(<span class="fu">get.cohort</span>(df.use,<span class="at">D=</span><span class="st">"indirect"</span>,<span class="at">index=</span><span class="fu">c</span>(<span class="st">"bfs"</span>,<span class="st">"year"</span>),<span class="at">start0 =</span> <span class="cn">TRUE</span>))</span>
-<span id="cb46-142"><a href="#cb46-142" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb46-143"><a href="#cb46-143" aria-hidden="true" tabindex="-1"></a><span class="co"># time_to_treatment is NA when the unit is always treated, or never treated.  It needs to be set to an arbitrary value for the twfe model.</span></span>
-<span id="cb46-144"><a href="#cb46-144" aria-hidden="true" tabindex="-1"></a>df.twfe<span class="sc">$</span>treat <span class="ot">&lt;-</span> <span class="fu">as.numeric</span>(df.twfe<span class="sc">$</span>treatment_mean<span class="sc">&gt;</span><span class="dv">0</span>) <span class="co"># drop always treated units</span></span>
-<span id="cb46-145"><a href="#cb46-145" aria-hidden="true" tabindex="-1"></a>df.twfe[<span class="fu">which</span>(<span class="fu">is.na</span>(df.twfe<span class="sc">$</span>Time_to_Treatment)),<span class="st">'Time_to_Treatment'</span>] <span class="ot">&lt;-</span> <span class="dv">0</span> <span class="co"># can be an arbitrary value</span></span>
-<span id="cb46-146"><a href="#cb46-146" aria-hidden="true" tabindex="-1"></a>twfe.est <span class="ot">&lt;-</span> <span class="fu">feols</span>(nat_rate_ord <span class="sc">~</span> <span class="fu">i</span>(Time_to_Treatment, treat, <span class="at">ref =</span> <span class="sc">-</span><span class="dv">1</span>)<span class="sc">|</span> bfs <span class="sc">+</span> year,</span>
-<span id="cb46-147"><a href="#cb46-147" aria-hidden="true" tabindex="-1"></a>                  <span class="at">data =</span> df.twfe, <span class="at">cluster =</span> <span class="st">"bfs"</span>)</span>
-<span id="cb46-148"><a href="#cb46-148" aria-hidden="true" tabindex="-1"></a><span class="fu">summary</span>(twfe.est)</span>
-<span id="cb46-149"><a href="#cb46-149" aria-hidden="true" tabindex="-1"></a>twfe.output <span class="ot">&lt;-</span> <span class="fu">as.matrix</span>(twfe.est<span class="sc">$</span>coeftable)</span>
-<span id="cb46-150"><a href="#cb46-150" aria-hidden="true" tabindex="-1"></a>twfe.output <span class="ot">&lt;-</span> <span class="fu">as.data.frame</span>(twfe.output)</span>
-<span id="cb46-151"><a href="#cb46-151" aria-hidden="true" tabindex="-1"></a>twfe.output<span class="sc">$</span>Time <span class="ot">&lt;-</span> <span class="fu">c</span>(<span class="fu">c</span>(<span class="sc">-</span><span class="dv">18</span><span class="sc">:-</span><span class="dv">2</span>),<span class="fu">c</span>(<span class="dv">0</span><span class="sc">:</span><span class="dv">17</span>))<span class="sc">+</span><span class="dv">1</span></span>
-<span id="cb46-152"><a href="#cb46-152" aria-hidden="true" tabindex="-1"></a>p.twfe <span class="ot">&lt;-</span> <span class="fu">esplot</span>(twfe.output,<span class="at">Period =</span> <span class="st">'Time'</span>,<span class="at">Estimate =</span> <span class="st">'Estimate'</span>,</span>
-<span id="cb46-153"><a href="#cb46-153" aria-hidden="true" tabindex="-1"></a>                               <span class="at">SE =</span> <span class="st">'Std. Error'</span>, <span class="at">xlim =</span> <span class="fu">c</span>(<span class="sc">-</span><span class="dv">12</span>,<span class="dv">10</span>))</span>
-<span id="cb46-154"><a href="#cb46-154" aria-hidden="true" tabindex="-1"></a>p.twfe</span>
+<span id="cb46-114"><a href="#cb46-114" aria-hidden="true" tabindex="-1"></a>Comparisons with never-treated municipalities carry 45.8% of the weight. Earlier adopters compared with later adopters before the latter switch carry 17.6%. Both require parallel untreated trends and no anticipation. The other 36.6% use already-treated municipalities as controls. With parallel untreated trends and no anticipation, a later adopter's contrast subtracts the change in the earlier adopter's treatment effect. That change can have either sign.</span>
+<span id="cb46-115"><a href="#cb46-115" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb46-116"><a href="#cb46-116" aria-hidden="true" tabindex="-1"></a>TWFE with event history type of graph.</span>
+<span id="cb46-117"><a href="#cb46-117" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb46-120"><a href="#cb46-120" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb46-121"><a href="#cb46-121" aria-hidden="true" tabindex="-1"></a><span class="co">#| message: false</span></span>
+<span id="cb46-122"><a href="#cb46-122" aria-hidden="true" tabindex="-1"></a><span class="co">#| warning: false</span></span>
+<span id="cb46-123"><a href="#cb46-123" aria-hidden="true" tabindex="-1"></a><span class="co">#| cache: true</span></span>
+<span id="cb46-124"><a href="#cb46-124" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb46-125"><a href="#cb46-125" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb46-126"><a href="#cb46-126" aria-hidden="true" tabindex="-1"></a>df.use <span class="ot">&lt;-</span> hh2019 <span class="sc">|&gt;</span></span>
+<span id="cb46-127"><a href="#cb46-127" aria-hidden="true" tabindex="-1"></a>  <span class="fu">na.omit</span>()</span>
+<span id="cb46-128"><a href="#cb46-128" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb46-129"><a href="#cb46-129" aria-hidden="true" tabindex="-1"></a>df <span class="ot">&lt;-</span> <span class="fu">as.data.frame</span>(</span>
+<span id="cb46-130"><a href="#cb46-130" aria-hidden="true" tabindex="-1"></a>  hh2019 <span class="sc">|&gt;</span></span>
+<span id="cb46-131"><a href="#cb46-131" aria-hidden="true" tabindex="-1"></a>    <span class="fu">group_by</span>(bfs) <span class="sc">|&gt;</span></span>
+<span id="cb46-132"><a href="#cb46-132" aria-hidden="true" tabindex="-1"></a>    <span class="fu">mutate</span>(<span class="at">treatment_mean =</span> <span class="fu">mean</span>(indirect,<span class="at">na.rm =</span> <span class="cn">TRUE</span>))</span>
+<span id="cb46-133"><a href="#cb46-133" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb46-134"><a href="#cb46-134" aria-hidden="true" tabindex="-1"></a>df.use <span class="ot">&lt;-</span> df[<span class="fu">which</span>(df<span class="sc">$</span>treatment_mean<span class="sc">&lt;</span><span class="dv">1</span>),]</span>
+<span id="cb46-135"><a href="#cb46-135" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb46-136"><a href="#cb46-136" aria-hidden="true" tabindex="-1"></a>df.twfe <span class="ot">&lt;-</span> <span class="fu">as_tibble</span>(<span class="fu">get.cohort</span>(df.use,<span class="at">D=</span><span class="st">"indirect"</span>,<span class="at">index=</span><span class="fu">c</span>(<span class="st">"bfs"</span>,<span class="st">"year"</span>),<span class="at">start0 =</span> <span class="cn">TRUE</span>))</span>
+<span id="cb46-137"><a href="#cb46-137" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb46-138"><a href="#cb46-138" aria-hidden="true" tabindex="-1"></a><span class="co"># Always-treated units are already excluded. The never treated have treat = 0.</span></span>
+<span id="cb46-139"><a href="#cb46-139" aria-hidden="true" tabindex="-1"></a>df.twfe<span class="sc">$</span>treat <span class="ot">&lt;-</span> <span class="fu">as.numeric</span>(df.twfe<span class="sc">$</span>treatment_mean<span class="sc">&gt;</span><span class="dv">0</span>)</span>
+<span id="cb46-140"><a href="#cb46-140" aria-hidden="true" tabindex="-1"></a>df.twfe[<span class="fu">which</span>(<span class="fu">is.na</span>(df.twfe<span class="sc">$</span>Time_to_Treatment)),<span class="st">'Time_to_Treatment'</span>] <span class="ot">&lt;-</span> <span class="dv">0</span> <span class="co"># can be an arbitrary value</span></span>
+<span id="cb46-141"><a href="#cb46-141" aria-hidden="true" tabindex="-1"></a>twfe.est <span class="ot">&lt;-</span> <span class="fu">feols</span>(nat_rate_ord <span class="sc">~</span> <span class="fu">i</span>(Time_to_Treatment, treat, <span class="at">ref =</span> <span class="sc">-</span><span class="dv">1</span>)<span class="sc">|</span> bfs <span class="sc">+</span> year,</span>
+<span id="cb46-142"><a href="#cb46-142" aria-hidden="true" tabindex="-1"></a>                  <span class="at">data =</span> df.twfe, <span class="at">cluster =</span> <span class="st">"bfs"</span>)</span>
+<span id="cb46-143"><a href="#cb46-143" aria-hidden="true" tabindex="-1"></a><span class="fu">summary</span>(twfe.est)</span>
+<span id="cb46-144"><a href="#cb46-144" aria-hidden="true" tabindex="-1"></a>twfe.output <span class="ot">&lt;-</span> <span class="fu">as.matrix</span>(twfe.est<span class="sc">$</span>coeftable)</span>
+<span id="cb46-145"><a href="#cb46-145" aria-hidden="true" tabindex="-1"></a>twfe.output <span class="ot">&lt;-</span> <span class="fu">as.data.frame</span>(twfe.output)</span>
+<span id="cb46-146"><a href="#cb46-146" aria-hidden="true" tabindex="-1"></a>twfe.output<span class="sc">$</span>Time <span class="ot">&lt;-</span> <span class="fu">c</span>(<span class="fu">c</span>(<span class="sc">-</span><span class="dv">18</span><span class="sc">:-</span><span class="dv">2</span>),<span class="fu">c</span>(<span class="dv">0</span><span class="sc">:</span><span class="dv">17</span>))<span class="sc">+</span><span class="dv">1</span></span>
+<span id="cb46-147"><a href="#cb46-147" aria-hidden="true" tabindex="-1"></a>p.twfe <span class="ot">&lt;-</span> <span class="fu">esplot</span>(twfe.output,<span class="at">Period =</span> <span class="st">'Time'</span>,<span class="at">Estimate =</span> <span class="st">'Estimate'</span>,</span>
+<span id="cb46-148"><a href="#cb46-148" aria-hidden="true" tabindex="-1"></a>                               <span class="at">SE =</span> <span class="st">'Std. Error'</span>, <span class="at">xlim =</span> <span class="fu">c</span>(<span class="sc">-</span><span class="dv">12</span>,<span class="dv">10</span>))</span>
+<span id="cb46-149"><a href="#cb46-149" aria-hidden="true" tabindex="-1"></a>p.twfe</span>
+<span id="cb46-150"><a href="#cb46-150" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb46-151"><a href="#cb46-151" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb46-152"><a href="#cb46-152" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb46-153"><a href="#cb46-153" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb46-154"><a href="#cb46-154" aria-hidden="true" tabindex="-1"></a>The event study drops the 283 municipalities treated throughout the panel. This removes all 15 comparisons against the always-treated and preserves the other 225 two-by-two estimates. Their weights are rescaled by dividing by $1-0.31446$. The restricted static regression gives</span>
 <span id="cb46-155"><a href="#cb46-155" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb46-156"><a href="#cb46-156" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb46-157"><a href="#cb46-157" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb46-158"><a href="#cb46-158" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb46-159"><a href="#cb46-159" aria-hidden="true" tabindex="-1"></a>The event study and every estimator below use <span class="in">`df.use`</span>, which drops the 283</span>
-<span id="cb46-160"><a href="#cb46-160" aria-hidden="true" tabindex="-1"></a>always-treated municipalities. The static TWFE above used the full panel, where</span>
-<span id="cb46-161"><a href="#cb46-161" aria-hidden="true" tabindex="-1"></a>"later vs always treated" comparisons carry 31% of the weight. On the same</span>
-<span id="cb46-162"><a href="#cb46-162" aria-hidden="true" tabindex="-1"></a>restricted sample, static TWFE gives:</span>
-<span id="cb46-163"><a href="#cb46-163" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb46-166"><a href="#cb46-166" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
-<span id="cb46-167"><a href="#cb46-167" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: twfe-same-sample</span></span>
-<span id="cb46-168"><a href="#cb46-168" aria-hidden="true" tabindex="-1"></a>model_twfe_use <span class="ot">&lt;-</span> fixest<span class="sc">::</span><span class="fu">feols</span>(nat_rate_ord <span class="sc">~</span> indirect <span class="sc">|</span> bfs <span class="sc">+</span> year,</span>
-<span id="cb46-169"><a href="#cb46-169" aria-hidden="true" tabindex="-1"></a>                                <span class="at">data =</span> df.use, <span class="at">cluster =</span> <span class="st">"bfs"</span>)</span>
-<span id="cb46-170"><a href="#cb46-170" aria-hidden="true" tabindex="-1"></a><span class="fu">summary</span>(model_twfe_use)</span>
-<span id="cb46-171"><a href="#cb46-171" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb46-172"><a href="#cb46-172" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb46-173"><a href="#cb46-173" aria-hidden="true" tabindex="-1"></a><span class="fu">### Sun and Abraham</span></span>
-<span id="cb46-174"><a href="#cb46-174" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb46-175"><a href="#cb46-175" aria-hidden="true" tabindex="-1"></a>The @sun-abraham-2021 estimator is a weighted average of the average treatment effect (ATT) estimates for each cohort, obtained from a TWFE regression that includes cohort dummies fully interacted with indicators of relative time to the treatment’s onset. The iw estimator is robust to heterogeneous treatment effects (HTE) and can be implemented using the command sunab in the package fixest.</span>
-<span id="cb46-176"><a href="#cb46-176" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb46-179"><a href="#cb46-179" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
-<span id="cb46-180"><a href="#cb46-180" aria-hidden="true" tabindex="-1"></a><span class="co">#| message: false</span></span>
-<span id="cb46-181"><a href="#cb46-181" aria-hidden="true" tabindex="-1"></a><span class="co">#| warning: false</span></span>
-<span id="cb46-182"><a href="#cb46-182" aria-hidden="true" tabindex="-1"></a><span class="co">#| cache: true</span></span>
-<span id="cb46-183"><a href="#cb46-183" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb46-184"><a href="#cb46-184" aria-hidden="true" tabindex="-1"></a>df.sa <span class="ot">&lt;-</span> df.twfe</span>
-<span id="cb46-185"><a href="#cb46-185" aria-hidden="true" tabindex="-1"></a>df.sa[<span class="fu">which</span>(<span class="fu">is.na</span>(df.sa<span class="sc">$</span>FirstTreat)),<span class="st">"FirstTreat"</span>] <span class="ot">&lt;-</span> <span class="dv">1000</span> <span class="co"># replace NA with an arbitrary number</span></span>
-<span id="cb46-186"><a href="#cb46-186" aria-hidden="true" tabindex="-1"></a>model.sa<span class="fl">.1</span> <span class="ot">&lt;-</span> <span class="fu">feols</span>(nat_rate_ord<span class="sc">~</span><span class="fu">sunab</span>(FirstTreat,year)<span class="sc">|</span>bfs<span class="sc">+</span>year,</span>
-<span id="cb46-187"><a href="#cb46-187" aria-hidden="true" tabindex="-1"></a>                    <span class="at">data =</span> df.sa, <span class="at">cluster =</span> <span class="st">"bfs"</span>)</span>
-<span id="cb46-188"><a href="#cb46-188" aria-hidden="true" tabindex="-1"></a><span class="fu">summary</span>(model.sa<span class="fl">.1</span>,<span class="at">agg =</span> <span class="st">"ATT"</span>)</span>
-<span id="cb46-189"><a href="#cb46-189" aria-hidden="true" tabindex="-1"></a>sa.output <span class="ot">&lt;-</span> <span class="fu">as.matrix</span>(model.sa<span class="fl">.1</span><span class="sc">$</span>coeftable)</span>
-<span id="cb46-190"><a href="#cb46-190" aria-hidden="true" tabindex="-1"></a>sa.output <span class="ot">&lt;-</span> <span class="fu">as.data.frame</span>(sa.output)</span>
-<span id="cb46-191"><a href="#cb46-191" aria-hidden="true" tabindex="-1"></a>sa.output<span class="sc">$</span>Time <span class="ot">&lt;-</span> <span class="fu">c</span>(<span class="fu">c</span>(<span class="sc">-</span><span class="dv">18</span><span class="sc">:-</span><span class="dv">2</span>),<span class="fu">c</span>(<span class="dv">0</span><span class="sc">:</span><span class="dv">17</span>))<span class="sc">+</span><span class="dv">1</span></span>
-<span id="cb46-192"><a href="#cb46-192" aria-hidden="true" tabindex="-1"></a>p.sa <span class="ot">&lt;-</span> <span class="fu">esplot</span>(sa.output,<span class="at">Period =</span> <span class="st">'Time'</span>,<span class="at">Estimate =</span> <span class="st">'Estimate'</span>,</span>
-<span id="cb46-193"><a href="#cb46-193" aria-hidden="true" tabindex="-1"></a>                             <span class="at">SE =</span> <span class="st">'Std. Error'</span>, <span class="at">xlim =</span> <span class="fu">c</span>(<span class="sc">-</span><span class="dv">12</span>,<span class="dv">10</span>))</span>
-<span id="cb46-194"><a href="#cb46-194" aria-hidden="true" tabindex="-1"></a>p.sa</span>
-<span id="cb46-195"><a href="#cb46-195" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb46-196"><a href="#cb46-196" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb46-197"><a href="#cb46-197" aria-hidden="true" tabindex="-1"></a><span class="fu">## Callaway and Sant’Anna</span></span>
-<span id="cb46-198"><a href="#cb46-198" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb46-199"><a href="#cb46-199" aria-hidden="true" tabindex="-1"></a>@callaway-santanna-2021 build the estimator from group-time average treatment effects $ATT(g,t)$ — the effect on cohort $g$ at time $t$ — each identified by comparing the treated cohort to a never-treated or not-yet-treated comparison group. The $ATT(g,t)$ are estimated by outcome regression, inverse-probability weighting, or a doubly-robust combination of the two, rather than from a single fully-interacted TWFE regression. These group-time effects are then aggregated with weights into summary parameters (overall, event-study, or by cohort). The estimator is robust to heterogeneous treatment effects (HTE) and can be implemented with the <span class="in">`att_gt`</span> function in the <span class="in">`did`</span> package.</span>
-<span id="cb46-200"><a href="#cb46-200" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb46-203"><a href="#cb46-203" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
-<span id="cb46-204"><a href="#cb46-204" aria-hidden="true" tabindex="-1"></a><span class="co">#| message: false</span></span>
-<span id="cb46-205"><a href="#cb46-205" aria-hidden="true" tabindex="-1"></a><span class="co">#| warning: false</span></span>
-<span id="cb46-206"><a href="#cb46-206" aria-hidden="true" tabindex="-1"></a><span class="co">#| cache: true</span></span>
-<span id="cb46-207"><a href="#cb46-207" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb46-208"><a href="#cb46-208" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(did)</span>
-<span id="cb46-209"><a href="#cb46-209" aria-hidden="true" tabindex="-1"></a>df.cs <span class="ot">&lt;-</span> df.twfe</span>
-<span id="cb46-210"><a href="#cb46-210" aria-hidden="true" tabindex="-1"></a>df.cs[<span class="fu">which</span>(<span class="fu">is.na</span>(df.cs<span class="sc">$</span>FirstTreat)),<span class="st">"FirstTreat"</span>] <span class="ot">&lt;-</span> <span class="dv">0</span> <span class="co"># replace NA with 0</span></span>
-<span id="cb46-211"><a href="#cb46-211" aria-hidden="true" tabindex="-1"></a>cs.est<span class="fl">.1</span> <span class="ot">&lt;-</span> <span class="fu">att_gt</span>(<span class="at">yname =</span> <span class="st">"nat_rate_ord"</span>,</span>
-<span id="cb46-212"><a href="#cb46-212" aria-hidden="true" tabindex="-1"></a>                 <span class="at">gname =</span> <span class="st">"FirstTreat"</span>,</span>
-<span id="cb46-213"><a href="#cb46-213" aria-hidden="true" tabindex="-1"></a>                 <span class="at">idname =</span> <span class="st">"bfs"</span>,</span>
-<span id="cb46-214"><a href="#cb46-214" aria-hidden="true" tabindex="-1"></a>                 <span class="at">tname =</span> <span class="st">"year"</span>,</span>
-<span id="cb46-215"><a href="#cb46-215" aria-hidden="true" tabindex="-1"></a>                 <span class="at">xformla =</span> <span class="sc">~</span><span class="dv">1</span>,</span>
-<span id="cb46-216"><a href="#cb46-216" aria-hidden="true" tabindex="-1"></a>                 <span class="at">control_group =</span> <span class="st">"nevertreated"</span>,</span>
-<span id="cb46-217"><a href="#cb46-217" aria-hidden="true" tabindex="-1"></a>                 <span class="at">allow_unbalanced_panel =</span> <span class="cn">TRUE</span>,</span>
-<span id="cb46-218"><a href="#cb46-218" aria-hidden="true" tabindex="-1"></a>                 <span class="at">data =</span> df.cs,</span>
-<span id="cb46-219"><a href="#cb46-219" aria-hidden="true" tabindex="-1"></a>                 <span class="at">est_method =</span> <span class="st">"reg"</span>)</span>
-<span id="cb46-220"><a href="#cb46-220" aria-hidden="true" tabindex="-1"></a>cs.est.att<span class="fl">.1</span> <span class="ot">&lt;-</span> <span class="fu">aggte</span>(cs.est<span class="fl">.1</span>, <span class="at">type =</span> <span class="st">"simple"</span>, <span class="at">na.rm=</span>T, <span class="at">bstrap =</span> F)</span>
-<span id="cb46-221"><a href="#cb46-221" aria-hidden="true" tabindex="-1"></a><span class="fu">print</span>(cs.est.att<span class="fl">.1</span>)</span>
-<span id="cb46-222"><a href="#cb46-222" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb46-223"><a href="#cb46-223" aria-hidden="true" tabindex="-1"></a>cs.att<span class="fl">.1</span> <span class="ot">&lt;-</span> <span class="fu">aggte</span>(cs.est<span class="fl">.1</span>, <span class="at">type =</span> <span class="st">"dynamic"</span>,</span>
-<span id="cb46-224"><a href="#cb46-224" aria-hidden="true" tabindex="-1"></a>                  <span class="at">bstrap=</span><span class="cn">FALSE</span>, <span class="at">cband=</span><span class="cn">FALSE</span>, <span class="at">na.rm=</span>T)</span>
-<span id="cb46-225"><a href="#cb46-225" aria-hidden="true" tabindex="-1"></a><span class="fu">print</span>(cs.att<span class="fl">.1</span>)</span>
-<span id="cb46-226"><a href="#cb46-226" aria-hidden="true" tabindex="-1"></a>cs.output <span class="ot">&lt;-</span> <span class="fu">cbind.data.frame</span>(<span class="at">Estimate =</span> cs.att<span class="fl">.1</span><span class="sc">$</span>att.egt,</span>
-<span id="cb46-227"><a href="#cb46-227" aria-hidden="true" tabindex="-1"></a>                              <span class="at">SE =</span> cs.att<span class="fl">.1</span><span class="sc">$</span>se.egt,</span>
-<span id="cb46-228"><a href="#cb46-228" aria-hidden="true" tabindex="-1"></a>                              <span class="at">time =</span> cs.att<span class="fl">.1</span><span class="sc">$</span>egt <span class="sc">+</span> <span class="dv">1</span>)</span>
-<span id="cb46-229"><a href="#cb46-229" aria-hidden="true" tabindex="-1"></a>p.cs<span class="fl">.1</span> <span class="ot">&lt;-</span> <span class="fu">esplot</span>(cs.output,<span class="at">Period =</span> <span class="st">'time'</span>,<span class="at">Estimate =</span> <span class="st">'Estimate'</span>,</span>
-<span id="cb46-230"><a href="#cb46-230" aria-hidden="true" tabindex="-1"></a>                               <span class="at">SE =</span> <span class="st">'SE'</span>, <span class="at">xlim =</span> <span class="fu">c</span>(<span class="sc">-</span><span class="dv">12</span>,<span class="dv">10</span>))</span>
-<span id="cb46-231"><a href="#cb46-231" aria-hidden="true" tabindex="-1"></a>p.cs<span class="fl">.1</span></span>
-<span id="cb46-232"><a href="#cb46-232" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb46-158"><a href="#cb46-158" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb46-159"><a href="#cb46-159" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: twfe-same-sample</span></span>
+<span id="cb46-160"><a href="#cb46-160" aria-hidden="true" tabindex="-1"></a>model_twfe_use <span class="ot">&lt;-</span> fixest<span class="sc">::</span><span class="fu">feols</span>(nat_rate_ord <span class="sc">~</span> indirect <span class="sc">|</span> bfs <span class="sc">+</span> year,</span>
+<span id="cb46-161"><a href="#cb46-161" aria-hidden="true" tabindex="-1"></a>                                <span class="at">data =</span> df.use, <span class="at">cluster =</span> <span class="st">"bfs"</span>)</span>
+<span id="cb46-162"><a href="#cb46-162" aria-hidden="true" tabindex="-1"></a><span class="fu">summary</span>(model_twfe_use)</span>
+<span id="cb46-163"><a href="#cb46-163" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb46-164"><a href="#cb46-164" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb46-165"><a href="#cb46-165" aria-hidden="true" tabindex="-1"></a><span class="fu">### Sun and Abraham</span></span>
+<span id="cb46-166"><a href="#cb46-166" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb46-167"><a href="#cb46-167" aria-hidden="true" tabindex="-1"></a>The @sun-abraham-2021 estimator is a weighted average of the average treatment effect (ATT) estimates for each cohort, obtained from a TWFE regression that includes cohort dummies fully interacted with indicators of relative time to the treatment’s onset. The iw estimator is robust to heterogeneous treatment effects (HTE) and can be implemented using the command sunab in the package fixest.</span>
+<span id="cb46-168"><a href="#cb46-168" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb46-171"><a href="#cb46-171" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb46-172"><a href="#cb46-172" aria-hidden="true" tabindex="-1"></a><span class="co">#| message: false</span></span>
+<span id="cb46-173"><a href="#cb46-173" aria-hidden="true" tabindex="-1"></a><span class="co">#| warning: false</span></span>
+<span id="cb46-174"><a href="#cb46-174" aria-hidden="true" tabindex="-1"></a><span class="co">#| cache: true</span></span>
+<span id="cb46-175"><a href="#cb46-175" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb46-176"><a href="#cb46-176" aria-hidden="true" tabindex="-1"></a>df.sa <span class="ot">&lt;-</span> df.twfe</span>
+<span id="cb46-177"><a href="#cb46-177" aria-hidden="true" tabindex="-1"></a>df.sa[<span class="fu">which</span>(<span class="fu">is.na</span>(df.sa<span class="sc">$</span>FirstTreat)),<span class="st">"FirstTreat"</span>] <span class="ot">&lt;-</span> <span class="dv">1000</span> <span class="co"># use a year after the panel ends</span></span>
+<span id="cb46-178"><a href="#cb46-178" aria-hidden="true" tabindex="-1"></a>model.sa<span class="fl">.1</span> <span class="ot">&lt;-</span> <span class="fu">feols</span>(nat_rate_ord<span class="sc">~</span><span class="fu">sunab</span>(FirstTreat,year)<span class="sc">|</span>bfs<span class="sc">+</span>year,</span>
+<span id="cb46-179"><a href="#cb46-179" aria-hidden="true" tabindex="-1"></a>                    <span class="at">data =</span> df.sa, <span class="at">cluster =</span> <span class="st">"bfs"</span>)</span>
+<span id="cb46-180"><a href="#cb46-180" aria-hidden="true" tabindex="-1"></a><span class="fu">summary</span>(model.sa<span class="fl">.1</span>,<span class="at">agg =</span> <span class="st">"ATT"</span>)</span>
+<span id="cb46-181"><a href="#cb46-181" aria-hidden="true" tabindex="-1"></a>sa.output <span class="ot">&lt;-</span> <span class="fu">as.matrix</span>(model.sa<span class="fl">.1</span><span class="sc">$</span>coeftable)</span>
+<span id="cb46-182"><a href="#cb46-182" aria-hidden="true" tabindex="-1"></a>sa.output <span class="ot">&lt;-</span> <span class="fu">as.data.frame</span>(sa.output)</span>
+<span id="cb46-183"><a href="#cb46-183" aria-hidden="true" tabindex="-1"></a>sa.output<span class="sc">$</span>Time <span class="ot">&lt;-</span> <span class="fu">c</span>(<span class="fu">c</span>(<span class="sc">-</span><span class="dv">18</span><span class="sc">:-</span><span class="dv">2</span>),<span class="fu">c</span>(<span class="dv">0</span><span class="sc">:</span><span class="dv">17</span>))<span class="sc">+</span><span class="dv">1</span></span>
+<span id="cb46-184"><a href="#cb46-184" aria-hidden="true" tabindex="-1"></a>p.sa <span class="ot">&lt;-</span> <span class="fu">esplot</span>(sa.output,<span class="at">Period =</span> <span class="st">'Time'</span>,<span class="at">Estimate =</span> <span class="st">'Estimate'</span>,</span>
+<span id="cb46-185"><a href="#cb46-185" aria-hidden="true" tabindex="-1"></a>                             <span class="at">SE =</span> <span class="st">'Std. Error'</span>, <span class="at">xlim =</span> <span class="fu">c</span>(<span class="sc">-</span><span class="dv">12</span>,<span class="dv">10</span>))</span>
+<span id="cb46-186"><a href="#cb46-186" aria-hidden="true" tabindex="-1"></a>p.sa</span>
+<span id="cb46-187"><a href="#cb46-187" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb46-188"><a href="#cb46-188" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb46-189"><a href="#cb46-189" aria-hidden="true" tabindex="-1"></a>The event plots label the last untreated year 0 and adoption 1. TWFE and Sun–Abraham omit the last untreated year. With heterogeneous effects even a TWFE coefficient before adoption can load on differences in later effects across cohorts.</span>
+<span id="cb46-190"><a href="#cb46-190" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb46-191"><a href="#cb46-191" aria-hidden="true" tabindex="-1"></a><span class="fu">## Callaway and Sant’Anna</span></span>
+<span id="cb46-192"><a href="#cb46-192" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb46-193"><a href="#cb46-193" aria-hidden="true" tabindex="-1"></a>@callaway-santanna-2021 build the estimator from group-time average treatment effects $ATT(g,t)$ — the effect on cohort $g$ at time $t$ — each identified by comparing the treated cohort to a never-treated or not-yet-treated comparison group. The $ATT(g,t)$ are estimated by outcome regression, inverse-probability weighting, or a doubly-robust combination of the two, rather than from a single fully-interacted TWFE regression. These group-time effects are then aggregated with weights into summary parameters (overall, event-study, or by cohort). The estimator is robust to heterogeneous treatment effects (HTE) and can be implemented with the <span class="in">`att_gt`</span> function in the <span class="in">`did`</span> package.</span>
+<span id="cb46-194"><a href="#cb46-194" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb46-197"><a href="#cb46-197" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb46-198"><a href="#cb46-198" aria-hidden="true" tabindex="-1"></a><span class="co">#| message: false</span></span>
+<span id="cb46-199"><a href="#cb46-199" aria-hidden="true" tabindex="-1"></a><span class="co">#| warning: false</span></span>
+<span id="cb46-200"><a href="#cb46-200" aria-hidden="true" tabindex="-1"></a><span class="co">#| cache: true</span></span>
+<span id="cb46-201"><a href="#cb46-201" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb46-202"><a href="#cb46-202" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(did)</span>
+<span id="cb46-203"><a href="#cb46-203" aria-hidden="true" tabindex="-1"></a>df.cs <span class="ot">&lt;-</span> df.twfe</span>
+<span id="cb46-204"><a href="#cb46-204" aria-hidden="true" tabindex="-1"></a>df.cs[<span class="fu">which</span>(<span class="fu">is.na</span>(df.cs<span class="sc">$</span>FirstTreat)),<span class="st">"FirstTreat"</span>] <span class="ot">&lt;-</span> <span class="dv">0</span> <span class="co"># replace NA with 0</span></span>
+<span id="cb46-205"><a href="#cb46-205" aria-hidden="true" tabindex="-1"></a>cs.est<span class="fl">.1</span> <span class="ot">&lt;-</span> <span class="fu">att_gt</span>(<span class="at">yname =</span> <span class="st">"nat_rate_ord"</span>,</span>
+<span id="cb46-206"><a href="#cb46-206" aria-hidden="true" tabindex="-1"></a>                 <span class="at">gname =</span> <span class="st">"FirstTreat"</span>,</span>
+<span id="cb46-207"><a href="#cb46-207" aria-hidden="true" tabindex="-1"></a>                 <span class="at">idname =</span> <span class="st">"bfs"</span>,</span>
+<span id="cb46-208"><a href="#cb46-208" aria-hidden="true" tabindex="-1"></a>                 <span class="at">tname =</span> <span class="st">"year"</span>,</span>
+<span id="cb46-209"><a href="#cb46-209" aria-hidden="true" tabindex="-1"></a>                 <span class="at">xformla =</span> <span class="sc">~</span><span class="dv">1</span>,</span>
+<span id="cb46-210"><a href="#cb46-210" aria-hidden="true" tabindex="-1"></a>                 <span class="at">control_group =</span> <span class="st">"nevertreated"</span>,</span>
+<span id="cb46-211"><a href="#cb46-211" aria-hidden="true" tabindex="-1"></a>                 <span class="at">allow_unbalanced_panel =</span> <span class="cn">TRUE</span>,</span>
+<span id="cb46-212"><a href="#cb46-212" aria-hidden="true" tabindex="-1"></a>                 <span class="at">data =</span> df.cs,</span>
+<span id="cb46-213"><a href="#cb46-213" aria-hidden="true" tabindex="-1"></a>                 <span class="at">est_method =</span> <span class="st">"reg"</span>)</span>
+<span id="cb46-214"><a href="#cb46-214" aria-hidden="true" tabindex="-1"></a>cs.est.att<span class="fl">.1</span> <span class="ot">&lt;-</span> <span class="fu">aggte</span>(cs.est<span class="fl">.1</span>, <span class="at">type =</span> <span class="st">"simple"</span>, <span class="at">na.rm=</span>T, <span class="at">bstrap =</span> F)</span>
+<span id="cb46-215"><a href="#cb46-215" aria-hidden="true" tabindex="-1"></a><span class="fu">print</span>(cs.est.att<span class="fl">.1</span>)</span>
+<span id="cb46-216"><a href="#cb46-216" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb46-217"><a href="#cb46-217" aria-hidden="true" tabindex="-1"></a>cs.att<span class="fl">.1</span> <span class="ot">&lt;-</span> <span class="fu">aggte</span>(cs.est<span class="fl">.1</span>, <span class="at">type =</span> <span class="st">"dynamic"</span>,</span>
+<span id="cb46-218"><a href="#cb46-218" aria-hidden="true" tabindex="-1"></a>                  <span class="at">bstrap=</span><span class="cn">FALSE</span>, <span class="at">cband=</span><span class="cn">FALSE</span>, <span class="at">na.rm=</span>T)</span>
+<span id="cb46-219"><a href="#cb46-219" aria-hidden="true" tabindex="-1"></a><span class="fu">print</span>(cs.att<span class="fl">.1</span>)</span>
+<span id="cb46-220"><a href="#cb46-220" aria-hidden="true" tabindex="-1"></a>cs.output <span class="ot">&lt;-</span> <span class="fu">cbind.data.frame</span>(<span class="at">Estimate =</span> cs.att<span class="fl">.1</span><span class="sc">$</span>att.egt,</span>
+<span id="cb46-221"><a href="#cb46-221" aria-hidden="true" tabindex="-1"></a>                              <span class="at">SE =</span> cs.att<span class="fl">.1</span><span class="sc">$</span>se.egt,</span>
+<span id="cb46-222"><a href="#cb46-222" aria-hidden="true" tabindex="-1"></a>                              <span class="at">time =</span> cs.att<span class="fl">.1</span><span class="sc">$</span>egt <span class="sc">+</span> <span class="dv">1</span>)</span>
+<span id="cb46-223"><a href="#cb46-223" aria-hidden="true" tabindex="-1"></a>p.cs<span class="fl">.1</span> <span class="ot">&lt;-</span> <span class="fu">esplot</span>(cs.output,<span class="at">Period =</span> <span class="st">'time'</span>,<span class="at">Estimate =</span> <span class="st">'Estimate'</span>,</span>
+<span id="cb46-224"><a href="#cb46-224" aria-hidden="true" tabindex="-1"></a>                               <span class="at">SE =</span> <span class="st">'SE'</span>, <span class="at">xlim =</span> <span class="fu">c</span>(<span class="sc">-</span><span class="dv">12</span>,<span class="dv">10</span>))</span>
+<span id="cb46-225"><a href="#cb46-225" aria-hidden="true" tabindex="-1"></a>p.cs<span class="fl">.1</span></span>
+<span id="cb46-226"><a href="#cb46-226" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb46-227"><a href="#cb46-227" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb46-228"><a href="#cb46-228" aria-hidden="true" tabindex="-1"></a>For the pre-treatment estimates here, <span class="in">`att_gt`</span> uses the change from the preceding year. The point plotted at 0 can therefore differ from zero. The post-treatment estimates use the last untreated year as their baseline.</span>
+<span id="cb46-229"><a href="#cb46-229" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb46-230"><a href="#cb46-230" aria-hidden="true" tabindex="-1"></a><span class="fu">### Imai, Kim, and Wang</span></span>
+<span id="cb46-231"><a href="#cb46-231" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb46-232"><a href="#cb46-232" aria-hidden="true" tabindex="-1"></a>PanelMatch is an R package implementing a set of methodological tools proposed by @imai-2023 that enables researchers to apply matching methods for causal inference on time-series cross-sectional data with binary treatments. The package includes implementations of matching methods based on propensity scores and Mahalanobis distance, as well as weighting methods. PanelMatch enables users to easily calculate a variety of possible quantities of interest, along with standard errors. The software is flexible, allowing users to tune the matching, refinement, and estimation procedures with a large number of parameters. The package also offers a variety of visualization and diagnostic tools for researchers to better understand their data and assess their results.</span>
 <span id="cb46-233"><a href="#cb46-233" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb46-234"><a href="#cb46-234" aria-hidden="true" tabindex="-1"></a><span class="fu">### Imai, Kim, and Wang</span></span>
-<span id="cb46-235"><a href="#cb46-235" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb46-236"><a href="#cb46-236" aria-hidden="true" tabindex="-1"></a>PanelMatch is an R package implementing a set of methodological tools proposed by @imai-2023 that enables researchers to apply matching methods for causal inference on time-series cross-sectional data with binary treatments. The package includes implementations of matching methods based on propensity scores and Mahalanobis distance, as well as weighting methods. PanelMatch enables users to easily calculate a variety of possible quantities of interest, along with standard errors. The software is flexible, allowing users to tune the matching, refinement, and estimation procedures with a large number of parameters. The package also offers a variety of visualization and diagnostic tools for researchers to better understand their data and assess their results.</span>
-<span id="cb46-237"><a href="#cb46-237" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb46-240"><a href="#cb46-240" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
-<span id="cb46-241"><a href="#cb46-241" aria-hidden="true" tabindex="-1"></a><span class="co">#| message: false</span></span>
-<span id="cb46-242"><a href="#cb46-242" aria-hidden="true" tabindex="-1"></a><span class="co">#| warning: false</span></span>
-<span id="cb46-243"><a href="#cb46-243" aria-hidden="true" tabindex="-1"></a><span class="co">#| cache: true</span></span>
-<span id="cb46-244"><a href="#cb46-244" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb46-245"><a href="#cb46-245" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(PanelMatch)</span>
-<span id="cb46-246"><a href="#cb46-246" aria-hidden="true" tabindex="-1"></a>df.pm <span class="ot">&lt;-</span> <span class="fu">as.data.frame</span>(df.twfe)</span>
-<span id="cb46-247"><a href="#cb46-247" aria-hidden="true" tabindex="-1"></a><span class="co"># we need to convert the unit and time indicator to integer</span></span>
-<span id="cb46-248"><a href="#cb46-248" aria-hidden="true" tabindex="-1"></a>df.pm[,<span class="st">"bfs"</span>] <span class="ot">&lt;-</span> <span class="fu">as.integer</span>(<span class="fu">as.factor</span>(df.pm[,<span class="st">"bfs"</span>]))</span>
-<span id="cb46-249"><a href="#cb46-249" aria-hidden="true" tabindex="-1"></a>df.pm[,<span class="st">"year"</span>] <span class="ot">&lt;-</span> <span class="fu">as.integer</span>(<span class="fu">as.factor</span>(df.pm[,<span class="st">"year"</span>]))</span>
-<span id="cb46-250"><a href="#cb46-250" aria-hidden="true" tabindex="-1"></a>df.pm <span class="ot">&lt;-</span> df.pm[,<span class="fu">c</span>(<span class="st">"bfs"</span>,<span class="st">"year"</span>,<span class="st">"nat_rate_ord"</span>,<span class="st">"indirect"</span>)]</span>
+<span id="cb46-236"><a href="#cb46-236" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb46-237"><a href="#cb46-237" aria-hidden="true" tabindex="-1"></a><span class="co">#| message: false</span></span>
+<span id="cb46-238"><a href="#cb46-238" aria-hidden="true" tabindex="-1"></a><span class="co">#| warning: false</span></span>
+<span id="cb46-239"><a href="#cb46-239" aria-hidden="true" tabindex="-1"></a><span class="co">#| cache: true</span></span>
+<span id="cb46-240"><a href="#cb46-240" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb46-241"><a href="#cb46-241" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(PanelMatch)</span>
+<span id="cb46-242"><a href="#cb46-242" aria-hidden="true" tabindex="-1"></a>df.pm <span class="ot">&lt;-</span> <span class="fu">as.data.frame</span>(df.twfe)</span>
+<span id="cb46-243"><a href="#cb46-243" aria-hidden="true" tabindex="-1"></a><span class="co"># we need to convert the unit and time indicator to integer</span></span>
+<span id="cb46-244"><a href="#cb46-244" aria-hidden="true" tabindex="-1"></a>df.pm[,<span class="st">"bfs"</span>] <span class="ot">&lt;-</span> <span class="fu">as.integer</span>(<span class="fu">as.factor</span>(df.pm[,<span class="st">"bfs"</span>]))</span>
+<span id="cb46-245"><a href="#cb46-245" aria-hidden="true" tabindex="-1"></a>df.pm[,<span class="st">"year"</span>] <span class="ot">&lt;-</span> <span class="fu">as.integer</span>(<span class="fu">as.factor</span>(df.pm[,<span class="st">"year"</span>]))</span>
+<span id="cb46-246"><a href="#cb46-246" aria-hidden="true" tabindex="-1"></a>df.pm <span class="ot">&lt;-</span> df.pm[,<span class="fu">c</span>(<span class="st">"bfs"</span>,<span class="st">"year"</span>,<span class="st">"nat_rate_ord"</span>,<span class="st">"indirect"</span>)]</span>
+<span id="cb46-247"><a href="#cb46-247" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb46-248"><a href="#cb46-248" aria-hidden="true" tabindex="-1"></a><span class="co"># Create PanelData object (new API)</span></span>
+<span id="cb46-249"><a href="#cb46-249" aria-hidden="true" tabindex="-1"></a>pd <span class="ot">&lt;-</span> <span class="fu">PanelData</span>(df.pm, <span class="at">unit.id =</span> <span class="st">"bfs"</span>, <span class="at">time.id =</span> <span class="st">"year"</span>,</span>
+<span id="cb46-250"><a href="#cb46-250" aria-hidden="true" tabindex="-1"></a>                <span class="at">treatment =</span> <span class="st">"indirect"</span>, <span class="at">outcome =</span> <span class="st">"nat_rate_ord"</span>)</span>
 <span id="cb46-251"><a href="#cb46-251" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb46-252"><a href="#cb46-252" aria-hidden="true" tabindex="-1"></a><span class="co"># Create PanelData object (new API)</span></span>
-<span id="cb46-253"><a href="#cb46-253" aria-hidden="true" tabindex="-1"></a>pd <span class="ot">&lt;-</span> <span class="fu">PanelData</span>(df.pm, <span class="at">unit.id =</span> <span class="st">"bfs"</span>, <span class="at">time.id =</span> <span class="st">"year"</span>,</span>
-<span id="cb46-254"><a href="#cb46-254" aria-hidden="true" tabindex="-1"></a>                <span class="at">treatment =</span> <span class="st">"indirect"</span>, <span class="at">outcome =</span> <span class="st">"nat_rate_ord"</span>)</span>
-<span id="cb46-255"><a href="#cb46-255" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb46-256"><a href="#cb46-256" aria-hidden="true" tabindex="-1"></a>PM.results <span class="ot">&lt;-</span> <span class="fu">PanelMatch</span>(<span class="at">lag=</span><span class="dv">3</span>,</span>
-<span id="cb46-257"><a href="#cb46-257" aria-hidden="true" tabindex="-1"></a>                         <span class="at">panel.data =</span> pd,</span>
-<span id="cb46-258"><a href="#cb46-258" aria-hidden="true" tabindex="-1"></a>                         <span class="at">refinement.method =</span> <span class="st">"none"</span>,</span>
-<span id="cb46-259"><a href="#cb46-259" aria-hidden="true" tabindex="-1"></a>                         <span class="at">qoi =</span> <span class="st">"att"</span>,</span>
-<span id="cb46-260"><a href="#cb46-260" aria-hidden="true" tabindex="-1"></a>                         <span class="at">lead =</span> <span class="fu">c</span>(<span class="dv">0</span><span class="sc">:</span><span class="dv">3</span>),</span>
-<span id="cb46-261"><a href="#cb46-261" aria-hidden="true" tabindex="-1"></a>                         <span class="at">match.missing =</span> <span class="cn">TRUE</span>)</span>
-<span id="cb46-262"><a href="#cb46-262" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb46-263"><a href="#cb46-263" aria-hidden="true" tabindex="-1"></a><span class="do">## For pre-treatment dynamic effects</span></span>
-<span id="cb46-264"><a href="#cb46-264" aria-hidden="true" tabindex="-1"></a>PM.results.placebo <span class="ot">&lt;-</span> <span class="fu">PanelMatch</span>(<span class="at">lag=</span><span class="dv">3</span>,</span>
-<span id="cb46-265"><a href="#cb46-265" aria-hidden="true" tabindex="-1"></a>                         <span class="at">panel.data =</span> pd,</span>
-<span id="cb46-266"><a href="#cb46-266" aria-hidden="true" tabindex="-1"></a>                         <span class="at">refinement.method =</span> <span class="st">"none"</span>,</span>
-<span id="cb46-267"><a href="#cb46-267" aria-hidden="true" tabindex="-1"></a>                         <span class="at">qoi =</span> <span class="st">"att"</span>,</span>
-<span id="cb46-268"><a href="#cb46-268" aria-hidden="true" tabindex="-1"></a>                         <span class="at">lead =</span> <span class="fu">c</span>(<span class="dv">0</span><span class="sc">:</span><span class="dv">3</span>),</span>
-<span id="cb46-269"><a href="#cb46-269" aria-hidden="true" tabindex="-1"></a>                         <span class="at">match.missing =</span> <span class="cn">TRUE</span>,</span>
-<span id="cb46-270"><a href="#cb46-270" aria-hidden="true" tabindex="-1"></a>                         <span class="at">placebo.test =</span> <span class="cn">TRUE</span>)</span>
-<span id="cb46-271"><a href="#cb46-271" aria-hidden="true" tabindex="-1"></a>PE.results.pool <span class="ot">&lt;-</span> <span class="fu">PanelEstimate</span>(PM.results, <span class="at">panel.data =</span> pd, <span class="at">pooled =</span> <span class="cn">TRUE</span>)</span>
-<span id="cb46-272"><a href="#cb46-272" aria-hidden="true" tabindex="-1"></a><span class="fu">summary</span>(PE.results.pool)</span>
-<span id="cb46-273"><a href="#cb46-273" aria-hidden="true" tabindex="-1"></a>PE.results <span class="ot">&lt;-</span> <span class="fu">PanelEstimate</span>(PM.results, <span class="at">panel.data =</span> pd)</span>
-<span id="cb46-274"><a href="#cb46-274" aria-hidden="true" tabindex="-1"></a>PE.results.placebo <span class="ot">&lt;-</span> <span class="fu">placebo_test</span>(PM.results.placebo, <span class="at">panel.data =</span> pd, <span class="at">plot =</span> F)</span>
-<span id="cb46-275"><a href="#cb46-275" aria-hidden="true" tabindex="-1"></a>est_lead <span class="ot">&lt;-</span> <span class="fu">as.vector</span>(<span class="fu">estimates</span>(PE.results))</span>
-<span id="cb46-276"><a href="#cb46-276" aria-hidden="true" tabindex="-1"></a>est_lag <span class="ot">&lt;-</span> <span class="fu">tryCatch</span>(<span class="fu">as.vector</span>(<span class="fu">estimates</span>(PE.results.placebo)),</span>
-<span id="cb46-277"><a href="#cb46-277" aria-hidden="true" tabindex="-1"></a>                    <span class="at">error =</span> <span class="cf">function</span>(e) <span class="fu">as.vector</span>(PE.results.placebo<span class="sc">$</span>estimates))</span>
-<span id="cb46-278"><a href="#cb46-278" aria-hidden="true" tabindex="-1"></a>sd_lead <span class="ot">&lt;-</span> <span class="fu">tryCatch</span>(<span class="fu">apply</span>(PE.results<span class="sc">$</span>bootstrapped.estimates,<span class="dv">2</span>,sd),</span>
-<span id="cb46-279"><a href="#cb46-279" aria-hidden="true" tabindex="-1"></a>                    <span class="at">error =</span> <span class="cf">function</span>(e) <span class="fu">rep</span>(<span class="cn">NA</span>, <span class="fu">length</span>(est_lead)))</span>
-<span id="cb46-280"><a href="#cb46-280" aria-hidden="true" tabindex="-1"></a>sd_lag <span class="ot">&lt;-</span> <span class="fu">tryCatch</span>(<span class="fu">apply</span>(PE.results.placebo<span class="sc">$</span>bootstrapped.estimates,<span class="dv">2</span>,sd),</span>
-<span id="cb46-281"><a href="#cb46-281" aria-hidden="true" tabindex="-1"></a>                   <span class="at">error =</span> <span class="cf">function</span>(e) <span class="fu">rep</span>(<span class="cn">NA</span>, <span class="fu">length</span>(est_lag)))</span>
-<span id="cb46-282"><a href="#cb46-282" aria-hidden="true" tabindex="-1"></a>coef <span class="ot">&lt;-</span> <span class="fu">c</span>(est_lag, <span class="dv">0</span>, est_lead)</span>
+<span id="cb46-252"><a href="#cb46-252" aria-hidden="true" tabindex="-1"></a>PM.results <span class="ot">&lt;-</span> <span class="fu">PanelMatch</span>(<span class="at">lag=</span><span class="dv">3</span>,</span>
+<span id="cb46-253"><a href="#cb46-253" aria-hidden="true" tabindex="-1"></a>                         <span class="at">panel.data =</span> pd,</span>
+<span id="cb46-254"><a href="#cb46-254" aria-hidden="true" tabindex="-1"></a>                         <span class="at">refinement.method =</span> <span class="st">"none"</span>,</span>
+<span id="cb46-255"><a href="#cb46-255" aria-hidden="true" tabindex="-1"></a>                         <span class="at">qoi =</span> <span class="st">"att"</span>,</span>
+<span id="cb46-256"><a href="#cb46-256" aria-hidden="true" tabindex="-1"></a>                         <span class="at">lead =</span> <span class="fu">c</span>(<span class="dv">0</span><span class="sc">:</span><span class="dv">3</span>),</span>
+<span id="cb46-257"><a href="#cb46-257" aria-hidden="true" tabindex="-1"></a>                         <span class="at">match.missing =</span> <span class="cn">TRUE</span>)</span>
+<span id="cb46-258"><a href="#cb46-258" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb46-259"><a href="#cb46-259" aria-hidden="true" tabindex="-1"></a><span class="do">## For pre-treatment dynamic effects</span></span>
+<span id="cb46-260"><a href="#cb46-260" aria-hidden="true" tabindex="-1"></a>PM.results.placebo <span class="ot">&lt;-</span> <span class="fu">PanelMatch</span>(<span class="at">lag=</span><span class="dv">3</span>,</span>
+<span id="cb46-261"><a href="#cb46-261" aria-hidden="true" tabindex="-1"></a>                         <span class="at">panel.data =</span> pd,</span>
+<span id="cb46-262"><a href="#cb46-262" aria-hidden="true" tabindex="-1"></a>                         <span class="at">refinement.method =</span> <span class="st">"none"</span>,</span>
+<span id="cb46-263"><a href="#cb46-263" aria-hidden="true" tabindex="-1"></a>                         <span class="at">qoi =</span> <span class="st">"att"</span>,</span>
+<span id="cb46-264"><a href="#cb46-264" aria-hidden="true" tabindex="-1"></a>                         <span class="at">lead =</span> <span class="fu">c</span>(<span class="dv">0</span><span class="sc">:</span><span class="dv">3</span>),</span>
+<span id="cb46-265"><a href="#cb46-265" aria-hidden="true" tabindex="-1"></a>                         <span class="at">match.missing =</span> <span class="cn">TRUE</span>,</span>
+<span id="cb46-266"><a href="#cb46-266" aria-hidden="true" tabindex="-1"></a>                         <span class="at">placebo.test =</span> <span class="cn">TRUE</span>)</span>
+<span id="cb46-267"><a href="#cb46-267" aria-hidden="true" tabindex="-1"></a><span class="fu">set.seed</span>(<span class="dv">2101</span>)</span>
+<span id="cb46-268"><a href="#cb46-268" aria-hidden="true" tabindex="-1"></a>PE.results.pool <span class="ot">&lt;-</span> <span class="fu">PanelEstimate</span>(PM.results, <span class="at">panel.data =</span> pd, <span class="at">pooled =</span> <span class="cn">TRUE</span>)</span>
+<span id="cb46-269"><a href="#cb46-269" aria-hidden="true" tabindex="-1"></a><span class="fu">summary</span>(PE.results.pool)</span>
+<span id="cb46-270"><a href="#cb46-270" aria-hidden="true" tabindex="-1"></a><span class="fu">set.seed</span>(<span class="dv">2102</span>)</span>
+<span id="cb46-271"><a href="#cb46-271" aria-hidden="true" tabindex="-1"></a>PE.results <span class="ot">&lt;-</span> <span class="fu">PanelEstimate</span>(PM.results, <span class="at">panel.data =</span> pd)</span>
+<span id="cb46-272"><a href="#cb46-272" aria-hidden="true" tabindex="-1"></a><span class="fu">set.seed</span>(<span class="dv">2103</span>)</span>
+<span id="cb46-273"><a href="#cb46-273" aria-hidden="true" tabindex="-1"></a>PE.results.placebo <span class="ot">&lt;-</span> <span class="fu">placebo_test</span>(PM.results.placebo, <span class="at">panel.data =</span> pd, <span class="at">plot =</span> F)</span>
+<span id="cb46-274"><a href="#cb46-274" aria-hidden="true" tabindex="-1"></a>est_lead <span class="ot">&lt;-</span> <span class="fu">as.vector</span>(<span class="fu">estimates</span>(PE.results))</span>
+<span id="cb46-275"><a href="#cb46-275" aria-hidden="true" tabindex="-1"></a>est_lag <span class="ot">&lt;-</span> <span class="fu">tryCatch</span>(<span class="fu">as.vector</span>(<span class="fu">estimates</span>(PE.results.placebo)),</span>
+<span id="cb46-276"><a href="#cb46-276" aria-hidden="true" tabindex="-1"></a>                    <span class="at">error =</span> <span class="cf">function</span>(e) <span class="fu">as.vector</span>(PE.results.placebo<span class="sc">$</span>estimates))</span>
+<span id="cb46-277"><a href="#cb46-277" aria-hidden="true" tabindex="-1"></a>sd_lead <span class="ot">&lt;-</span> <span class="fu">tryCatch</span>(<span class="fu">apply</span>(PE.results<span class="sc">$</span>bootstrapped.estimates,<span class="dv">2</span>,sd),</span>
+<span id="cb46-278"><a href="#cb46-278" aria-hidden="true" tabindex="-1"></a>                    <span class="at">error =</span> <span class="cf">function</span>(e) <span class="fu">rep</span>(<span class="cn">NA</span>, <span class="fu">length</span>(est_lead)))</span>
+<span id="cb46-279"><a href="#cb46-279" aria-hidden="true" tabindex="-1"></a>sd_lag <span class="ot">&lt;-</span> <span class="fu">tryCatch</span>(<span class="fu">apply</span>(PE.results.placebo<span class="sc">$</span>bootstrapped.estimates,<span class="dv">2</span>,sd),</span>
+<span id="cb46-280"><a href="#cb46-280" aria-hidden="true" tabindex="-1"></a>                   <span class="at">error =</span> <span class="cf">function</span>(e) <span class="fu">rep</span>(<span class="cn">NA</span>, <span class="fu">length</span>(est_lag)))</span>
+<span id="cb46-281"><a href="#cb46-281" aria-hidden="true" tabindex="-1"></a><span class="co"># PanelMatch 3.1.3 reports baseline minus earlier. Plot earlier minus baseline.</span></span>
+<span id="cb46-282"><a href="#cb46-282" aria-hidden="true" tabindex="-1"></a>coef <span class="ot">&lt;-</span> <span class="fu">c</span>(<span class="sc">-</span>est_lag, <span class="dv">0</span>, est_lead)</span>
 <span id="cb46-283"><a href="#cb46-283" aria-hidden="true" tabindex="-1"></a>sd <span class="ot">&lt;-</span> <span class="fu">c</span>(sd_lag, <span class="dv">0</span>, sd_lead)</span>
 <span id="cb46-284"><a href="#cb46-284" aria-hidden="true" tabindex="-1"></a>pm.output <span class="ot">&lt;-</span> <span class="fu">cbind.data.frame</span>(<span class="at">ATT=</span>coef, <span class="at">se=</span>sd, <span class="at">t=</span><span class="fu">c</span>(<span class="sc">-</span><span class="dv">2</span><span class="sc">:</span><span class="dv">4</span>))</span>
 <span id="cb46-285"><a href="#cb46-285" aria-hidden="true" tabindex="-1"></a>p.pm <span class="ot">&lt;-</span> <span class="fu">esplot</span>(<span class="at">data =</span> pm.output,<span class="at">Period =</span> <span class="st">'t'</span>,</span>
@@ -2132,157 +2137,143 @@ Wooldridge, Jeffrey M. 2025. <span>“Two-Way Fixed Effects, the Two-Way <span>M
 <span id="cb46-288"><a href="#cb46-288" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb46-289"><a href="#cb46-289" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
 <span id="cb46-290"><a href="#cb46-290" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb46-291"><a href="#cb46-291" aria-hidden="true" tabindex="-1"></a><span class="fu">### Liu, Wang and Xu</span></span>
+<span id="cb46-291"><a href="#cb46-291" aria-hidden="true" tabindex="-1"></a>PanelMatch 3.1.3 subtracts each earlier outcome from the last untreated outcome. We reverse the two placebo signs to plot changes from that baseline. The standard errors stay the same.</span>
 <span id="cb46-292"><a href="#cb46-292" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb46-293"><a href="#cb46-293" aria-hidden="true" tabindex="-1"></a>@liu-wang-xu-2024 proposes a method for estimating the fixed effect counterfactual model by utilizing the untreated observations. It is essentially an imputation method that uses the untreated observations to estimate the counterfactual outcome for the treated.</span>
+<span id="cb46-293"><a href="#cb46-293" aria-hidden="true" tabindex="-1"></a>The three lags and leads 0–3 leave 346 eligible switches. We match on treatment history through adoption. At lead 3 alone, municipalities that have since adopted receive an average of 22.6% of the control weight.</span>
 <span id="cb46-294"><a href="#cb46-294" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb46-297"><a href="#cb46-297" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
-<span id="cb46-298"><a href="#cb46-298" aria-hidden="true" tabindex="-1"></a><span class="co">#| message: false</span></span>
-<span id="cb46-299"><a href="#cb46-299" aria-hidden="true" tabindex="-1"></a><span class="co">#| warning: false</span></span>
-<span id="cb46-300"><a href="#cb46-300" aria-hidden="true" tabindex="-1"></a><span class="co">#| cache: true</span></span>
+<span id="cb46-295"><a href="#cb46-295" aria-hidden="true" tabindex="-1"></a>Pooling equally over leads 0–3 gives 1.178 percentage points. For a sensitivity check we keep the same focal municipalities and restrict each matched set to controls untreated through lead 3. We renormalize their weights within the set and average over the same four leads. The pooled estimate rises to 1.368 percentage points. Selecting controls by future adoption changes the comparison group.</span>
+<span id="cb46-296"><a href="#cb46-296" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb46-297"><a href="#cb46-297" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb46-298"><a href="#cb46-298" aria-hidden="true" tabindex="-1"></a><span class="fu">### Liu, Wang and Xu</span></span>
+<span id="cb46-299"><a href="#cb46-299" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb46-300"><a href="#cb46-300" aria-hidden="true" tabindex="-1"></a>@liu-wang-xu-2024 use untreated observations to fit the counterfactual model. The call supplies the full panel in <span class="in">`df`</span>. The fitted object retains 926 municipalities, the same ones retained in <span class="in">`df.use`</span>. We check this using <span class="in">`out.fect$id`</span>.</span>
 <span id="cb46-301"><a href="#cb46-301" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb46-302"><a href="#cb46-302" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(fect)</span>
-<span id="cb46-303"><a href="#cb46-303" aria-hidden="true" tabindex="-1"></a>out.fect <span class="ot">&lt;-</span> <span class="fu">fect</span>(nat_rate_ord<span class="sc">~</span>indirect, <span class="at">data =</span> df,</span>
-<span id="cb46-304"><a href="#cb46-304" aria-hidden="true" tabindex="-1"></a>                 <span class="at">index =</span> <span class="fu">c</span>(<span class="st">"bfs"</span>,<span class="st">"year"</span>),</span>
-<span id="cb46-305"><a href="#cb46-305" aria-hidden="true" tabindex="-1"></a>                 <span class="at">method =</span> <span class="st">'fe'</span>, <span class="at">se =</span> <span class="cn">TRUE</span>)</span>
-<span id="cb46-306"><a href="#cb46-306" aria-hidden="true" tabindex="-1"></a><span class="fu">print</span>(out.fect<span class="sc">$</span>est.avg)</span>
-<span id="cb46-307"><a href="#cb46-307" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb46-308"><a href="#cb46-308" aria-hidden="true" tabindex="-1"></a>fect.output <span class="ot">&lt;-</span> <span class="fu">as.matrix</span>(out.fect<span class="sc">$</span>est.att)</span>
-<span id="cb46-309"><a href="#cb46-309" aria-hidden="true" tabindex="-1"></a><span class="fu">print</span>(fect.output)</span>
-<span id="cb46-310"><a href="#cb46-310" aria-hidden="true" tabindex="-1"></a>fect.output <span class="ot">&lt;-</span> <span class="fu">as.data.frame</span>(fect.output)</span>
-<span id="cb46-311"><a href="#cb46-311" aria-hidden="true" tabindex="-1"></a>fect.output<span class="sc">$</span>Time <span class="ot">&lt;-</span> <span class="fu">c</span>(<span class="sc">-</span><span class="dv">17</span><span class="sc">:</span><span class="dv">18</span>)</span>
-<span id="cb46-312"><a href="#cb46-312" aria-hidden="true" tabindex="-1"></a>p.fect <span class="ot">&lt;-</span> <span class="fu">esplot</span>(fect.output,<span class="at">Period =</span> <span class="st">'Time'</span>,<span class="at">Estimate =</span> <span class="st">'ATT'</span>,</span>
-<span id="cb46-313"><a href="#cb46-313" aria-hidden="true" tabindex="-1"></a>                   <span class="at">SE =</span> <span class="st">'S.E.'</span>,<span class="at">CI.lower =</span> <span class="st">"CI.lower"</span>,</span>
-<span id="cb46-314"><a href="#cb46-314" aria-hidden="true" tabindex="-1"></a>                   <span class="at">CI.upper =</span> <span class="st">'CI.upper'</span>,<span class="at">xlim =</span> <span class="fu">c</span>(<span class="sc">-</span><span class="dv">12</span>,<span class="dv">10</span>))</span>
-<span id="cb46-315"><a href="#cb46-315" aria-hidden="true" tabindex="-1"></a>p.fect</span>
-<span id="cb46-316"><a href="#cb46-316" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb46-317"><a href="#cb46-317" aria-hidden="true" tabindex="-1"></a>@borusyak-jaravel-spiess-2024 with package didimputation almost gives the same result as @liu-wang-xu-2024.</span>
-<span id="cb46-318"><a href="#cb46-318" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb46-319"><a href="#cb46-319" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb46-320"><a href="#cb46-320" aria-hidden="true" tabindex="-1"></a><span class="fu">### Wooldridge</span></span>
-<span id="cb46-321"><a href="#cb46-321" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb46-322"><a href="#cb46-322" aria-hidden="true" tabindex="-1"></a>@wooldridge-2021-etwfe, also called extended TWFE (ETWFE), is to allow more flexibility to make TWFE work properly.  The problem with TWFE is that we do not specify it flexibly enough.  If we allow heterogeneous treatment effect, then we cannot expect the canonical TWFE to work properly.</span>
-<span id="cb46-323"><a href="#cb46-323" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb46-326"><a href="#cb46-326" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
-<span id="cb46-327"><a href="#cb46-327" aria-hidden="true" tabindex="-1"></a><span class="co">#| message: false</span></span>
-<span id="cb46-328"><a href="#cb46-328" aria-hidden="true" tabindex="-1"></a><span class="co">#| warning: false</span></span>
-<span id="cb46-329"><a href="#cb46-329" aria-hidden="true" tabindex="-1"></a><span class="co">#| cache: true</span></span>
+<span id="cb46-304"><a href="#cb46-304" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb46-305"><a href="#cb46-305" aria-hidden="true" tabindex="-1"></a><span class="co">#| message: false</span></span>
+<span id="cb46-306"><a href="#cb46-306" aria-hidden="true" tabindex="-1"></a><span class="co">#| warning: false</span></span>
+<span id="cb46-307"><a href="#cb46-307" aria-hidden="true" tabindex="-1"></a><span class="co">#| cache: true</span></span>
+<span id="cb46-308"><a href="#cb46-308" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb46-309"><a href="#cb46-309" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(fect)</span>
+<span id="cb46-310"><a href="#cb46-310" aria-hidden="true" tabindex="-1"></a>out.fect <span class="ot">&lt;-</span> <span class="fu">fect</span>(nat_rate_ord<span class="sc">~</span>indirect, <span class="at">data =</span> df,</span>
+<span id="cb46-311"><a href="#cb46-311" aria-hidden="true" tabindex="-1"></a>                 <span class="at">index =</span> <span class="fu">c</span>(<span class="st">"bfs"</span>,<span class="st">"year"</span>),</span>
+<span id="cb46-312"><a href="#cb46-312" aria-hidden="true" tabindex="-1"></a>                 <span class="at">method =</span> <span class="st">'fe'</span>, <span class="at">se =</span> <span class="cn">TRUE</span>, <span class="at">cores =</span> <span class="dv">3</span>, <span class="at">seed =</span> <span class="dv">2104</span>)</span>
+<span id="cb46-313"><a href="#cb46-313" aria-hidden="true" tabindex="-1"></a><span class="fu">print</span>(out.fect<span class="sc">$</span>est.avg)</span>
+<span id="cb46-314"><a href="#cb46-314" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb46-315"><a href="#cb46-315" aria-hidden="true" tabindex="-1"></a>fect.output <span class="ot">&lt;-</span> <span class="fu">as.matrix</span>(out.fect<span class="sc">$</span>est.att)</span>
+<span id="cb46-316"><a href="#cb46-316" aria-hidden="true" tabindex="-1"></a><span class="fu">print</span>(fect.output)</span>
+<span id="cb46-317"><a href="#cb46-317" aria-hidden="true" tabindex="-1"></a>fect.output <span class="ot">&lt;-</span> <span class="fu">as.data.frame</span>(fect.output)</span>
+<span id="cb46-318"><a href="#cb46-318" aria-hidden="true" tabindex="-1"></a>fect.output<span class="sc">$</span>Time <span class="ot">&lt;-</span> <span class="fu">c</span>(<span class="sc">-</span><span class="dv">17</span><span class="sc">:</span><span class="dv">18</span>)</span>
+<span id="cb46-319"><a href="#cb46-319" aria-hidden="true" tabindex="-1"></a>p.fect <span class="ot">&lt;-</span> <span class="fu">esplot</span>(fect.output,<span class="at">Period =</span> <span class="st">'Time'</span>,<span class="at">Estimate =</span> <span class="st">'ATT'</span>,</span>
+<span id="cb46-320"><a href="#cb46-320" aria-hidden="true" tabindex="-1"></a>                   <span class="at">SE =</span> <span class="st">'S.E.'</span>,<span class="at">CI.lower =</span> <span class="st">"CI.lower"</span>,</span>
+<span id="cb46-321"><a href="#cb46-321" aria-hidden="true" tabindex="-1"></a>                   <span class="at">CI.upper =</span> <span class="st">'CI.upper'</span>,<span class="at">xlim =</span> <span class="fu">c</span>(<span class="sc">-</span><span class="dv">12</span>,<span class="dv">10</span>))</span>
+<span id="cb46-322"><a href="#cb46-322" aria-hidden="true" tabindex="-1"></a>p.fect</span>
+<span id="cb46-323"><a href="#cb46-323" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb46-324"><a href="#cb46-324" aria-hidden="true" tabindex="-1"></a>We also checked <span class="in">`didimputation`</span> 0.5.1 <span class="co">[</span><span class="ot">@borusyak-jaravel-spiess-2024</span><span class="co">]</span> with municipality and year effects on the same 926 municipalities. The overall estimate is 1.5064 and all 18 post-treatment estimates agree with the imputation fit above. Its municipality-clustered standard error for the average is 0.187. The fit above uses a bootstrap.</span>
+<span id="cb46-325"><a href="#cb46-325" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb46-326"><a href="#cb46-326" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb46-327"><a href="#cb46-327" aria-hidden="true" tabindex="-1"></a><span class="fu">### Wooldridge</span></span>
+<span id="cb46-328"><a href="#cb46-328" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb46-329"><a href="#cb46-329" aria-hidden="true" tabindex="-1"></a>@wooldridge-2021-etwfe, also called extended TWFE (ETWFE), is to allow more flexibility to make TWFE work properly.  The problem with TWFE is that we do not specify it flexibly enough.  If we allow heterogeneous treatment effect, then we cannot expect the canonical TWFE to work properly.</span>
 <span id="cb46-330"><a href="#cb46-330" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb46-331"><a href="#cb46-331" aria-hidden="true" tabindex="-1"></a>df.wool <span class="ot">&lt;-</span> df.twfe</span>
-<span id="cb46-332"><a href="#cb46-332" aria-hidden="true" tabindex="-1"></a>df.wool[<span class="fu">which</span>(<span class="fu">is.na</span>(df.wool<span class="sc">$</span>FirstTreat)),<span class="st">"FirstTreat"</span>] <span class="ot">&lt;-</span> <span class="dv">0</span> <span class="co"># replace NA with 0</span></span>
-<span id="cb46-333"><a href="#cb46-333" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb46-334"><a href="#cb46-334" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(etwfe)</span>
-<span id="cb46-335"><a href="#cb46-335" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb46-336"><a href="#cb46-336" aria-hidden="true" tabindex="-1"></a>model.wool <span class="ot">=</span> <span class="fu">etwfe</span>(</span>
-<span id="cb46-337"><a href="#cb46-337" aria-hidden="true" tabindex="-1"></a>  <span class="at">fml  =</span> nat_rate_ord <span class="sc">~</span> <span class="dv">1</span>, <span class="co"># outcome ~ controls</span></span>
-<span id="cb46-338"><a href="#cb46-338" aria-hidden="true" tabindex="-1"></a>  <span class="at">tvar =</span> year,        <span class="co"># time variable</span></span>
-<span id="cb46-339"><a href="#cb46-339" aria-hidden="true" tabindex="-1"></a>  <span class="at">gvar =</span> FirstTreat, <span class="co"># group variable</span></span>
-<span id="cb46-340"><a href="#cb46-340" aria-hidden="true" tabindex="-1"></a>  <span class="at">data =</span> df.wool,       <span class="co"># dataset</span></span>
-<span id="cb46-341"><a href="#cb46-341" aria-hidden="true" tabindex="-1"></a>  <span class="at">vcov =</span> <span class="sc">~</span>bfs,  <span class="co"># vcov adjustment (here: clustered)</span></span>
-<span id="cb46-342"><a href="#cb46-342" aria-hidden="true" tabindex="-1"></a>  <span class="at">cgroup =</span> <span class="st">"never"</span></span>
-<span id="cb46-343"><a href="#cb46-343" aria-hidden="true" tabindex="-1"></a>)</span>
-<span id="cb46-344"><a href="#cb46-344" aria-hidden="true" tabindex="-1"></a>model.wool</span>
-<span id="cb46-345"><a href="#cb46-345" aria-hidden="true" tabindex="-1"></a><span class="fu">emfx</span>(model.wool)</span>
-<span id="cb46-346"><a href="#cb46-346" aria-hidden="true" tabindex="-1"></a>mod_es <span class="ot">=</span> <span class="fu">emfx</span>(model.wool, <span class="at">type =</span> <span class="st">"event"</span>, <span class="at">post_only=</span><span class="cn">FALSE</span>)</span>
-<span id="cb46-347"><a href="#cb46-347" aria-hidden="true" tabindex="-1"></a>mod_es</span>
-<span id="cb46-348"><a href="#cb46-348" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb46-349"><a href="#cb46-349" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb46-350"><a href="#cb46-350" aria-hidden="true" tabindex="-1"></a>wool.output <span class="ot">&lt;-</span> mod_es <span class="sc">|&gt;</span></span>
-<span id="cb46-351"><a href="#cb46-351" aria-hidden="true" tabindex="-1"></a>  <span class="fu">filter</span>(event <span class="sc">!=</span> <span class="sc">-</span><span class="dv">1</span>) <span class="sc">|&gt;</span></span>
-<span id="cb46-352"><a href="#cb46-352" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="at">Time =</span> event <span class="sc">+</span> <span class="dv">1</span>) <span class="sc">|&gt;</span></span>
-<span id="cb46-353"><a href="#cb46-353" aria-hidden="true" tabindex="-1"></a>  <span class="fu">as.data.frame</span>()</span>
-<span id="cb46-354"><a href="#cb46-354" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb46-355"><a href="#cb46-355" aria-hidden="true" tabindex="-1"></a>p.wool <span class="ot">&lt;-</span> <span class="fu">esplot</span>(wool.output,<span class="at">Period =</span> <span class="st">'Time'</span>,<span class="at">Estimate =</span> <span class="st">'estimate'</span>,</span>
-<span id="cb46-356"><a href="#cb46-356" aria-hidden="true" tabindex="-1"></a>                 <span class="at">SE =</span> <span class="st">'std.error'</span>, <span class="at">xlim =</span> <span class="fu">c</span>(<span class="sc">-</span><span class="dv">12</span>,<span class="dv">10</span>))</span>
-<span id="cb46-357"><a href="#cb46-357" aria-hidden="true" tabindex="-1"></a>p.wool</span>
-<span id="cb46-358"><a href="#cb46-358" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb46-359"><a href="#cb46-359" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb46-360"><a href="#cb46-360" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb46-361"><a href="#cb46-361" aria-hidden="true" tabindex="-1"></a>Note that in order to get pre-event estimates, we need to set "cgroup=never" in the etwfe function.  Otherwise, ETWFE will only give us post-event estimates. Under the default setting, the control group comprises the “not-yet” treated units, therefore all pre-treatment effects are mechanistically set to zero.  By setting "cgroup=never", we only use never treated units as the control group.  This way we can get pre-treatment estimates, but we are not using all available information for the control group, therefore the estimates may not be as efficient as the default setting.  That cost is visible in the two runs below: the never-treated version gives an ATT of 1.33 with a standard error of 0.288, while the default not-yet-treated version gives 1.51 with a standard error of 0.188 --- a little over a third narrower.</span>
-<span id="cb46-362"><a href="#cb46-362" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb46-363"><a href="#cb46-363" aria-hidden="true" tabindex="-1"></a>Also we don't have control variable here.  If we have, it is very easy to incorporate into ETWFE.  Wooldridge used the Mundlak device to incorporate control variables, which is a very simple and intuitive way to do it.</span>
-<span id="cb46-364"><a href="#cb46-364" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb46-365"><a href="#cb46-365" aria-hidden="true" tabindex="-1"></a>If we do the default setting and plot only post-event estimates:</span>
-<span id="cb46-366"><a href="#cb46-366" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb46-369"><a href="#cb46-369" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
-<span id="cb46-370"><a href="#cb46-370" aria-hidden="true" tabindex="-1"></a><span class="co">#| message: false</span></span>
-<span id="cb46-371"><a href="#cb46-371" aria-hidden="true" tabindex="-1"></a><span class="co">#| warning: false</span></span>
-<span id="cb46-372"><a href="#cb46-372" aria-hidden="true" tabindex="-1"></a><span class="co">#| cache: true</span></span>
+<span id="cb46-333"><a href="#cb46-333" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb46-334"><a href="#cb46-334" aria-hidden="true" tabindex="-1"></a><span class="co">#| message: false</span></span>
+<span id="cb46-335"><a href="#cb46-335" aria-hidden="true" tabindex="-1"></a><span class="co">#| warning: false</span></span>
+<span id="cb46-336"><a href="#cb46-336" aria-hidden="true" tabindex="-1"></a><span class="co">#| cache: true</span></span>
+<span id="cb46-337"><a href="#cb46-337" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb46-338"><a href="#cb46-338" aria-hidden="true" tabindex="-1"></a>df.wool <span class="ot">&lt;-</span> df.twfe</span>
+<span id="cb46-339"><a href="#cb46-339" aria-hidden="true" tabindex="-1"></a>df.wool[<span class="fu">which</span>(<span class="fu">is.na</span>(df.wool<span class="sc">$</span>FirstTreat)),<span class="st">"FirstTreat"</span>] <span class="ot">&lt;-</span> <span class="dv">0</span> <span class="co"># replace NA with 0</span></span>
+<span id="cb46-340"><a href="#cb46-340" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb46-341"><a href="#cb46-341" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(etwfe)</span>
+<span id="cb46-342"><a href="#cb46-342" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb46-343"><a href="#cb46-343" aria-hidden="true" tabindex="-1"></a>model.wool <span class="ot">=</span> <span class="fu">etwfe</span>(</span>
+<span id="cb46-344"><a href="#cb46-344" aria-hidden="true" tabindex="-1"></a>  <span class="at">fml  =</span> nat_rate_ord <span class="sc">~</span> <span class="dv">1</span>, <span class="co"># outcome ~ controls</span></span>
+<span id="cb46-345"><a href="#cb46-345" aria-hidden="true" tabindex="-1"></a>  <span class="at">tvar =</span> year,        <span class="co"># time variable</span></span>
+<span id="cb46-346"><a href="#cb46-346" aria-hidden="true" tabindex="-1"></a>  <span class="at">gvar =</span> FirstTreat, <span class="co"># group variable</span></span>
+<span id="cb46-347"><a href="#cb46-347" aria-hidden="true" tabindex="-1"></a>  <span class="at">data =</span> df.wool,       <span class="co"># dataset</span></span>
+<span id="cb46-348"><a href="#cb46-348" aria-hidden="true" tabindex="-1"></a>  <span class="at">vcov =</span> <span class="sc">~</span>bfs,  <span class="co"># vcov adjustment (here: clustered)</span></span>
+<span id="cb46-349"><a href="#cb46-349" aria-hidden="true" tabindex="-1"></a>  <span class="at">cgroup =</span> <span class="st">"never"</span></span>
+<span id="cb46-350"><a href="#cb46-350" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb46-351"><a href="#cb46-351" aria-hidden="true" tabindex="-1"></a>model.wool</span>
+<span id="cb46-352"><a href="#cb46-352" aria-hidden="true" tabindex="-1"></a><span class="fu">emfx</span>(model.wool)</span>
+<span id="cb46-353"><a href="#cb46-353" aria-hidden="true" tabindex="-1"></a>mod_es <span class="ot">=</span> <span class="fu">emfx</span>(model.wool, <span class="at">type =</span> <span class="st">"event"</span>, <span class="at">post_only=</span><span class="cn">FALSE</span>)</span>
+<span id="cb46-354"><a href="#cb46-354" aria-hidden="true" tabindex="-1"></a>mod_es</span>
+<span id="cb46-355"><a href="#cb46-355" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb46-356"><a href="#cb46-356" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb46-357"><a href="#cb46-357" aria-hidden="true" tabindex="-1"></a>wool.output <span class="ot">&lt;-</span> mod_es <span class="sc">|&gt;</span></span>
+<span id="cb46-358"><a href="#cb46-358" aria-hidden="true" tabindex="-1"></a>  <span class="fu">filter</span>(event <span class="sc">!=</span> <span class="sc">-</span><span class="dv">1</span>) <span class="sc">|&gt;</span></span>
+<span id="cb46-359"><a href="#cb46-359" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="at">Time =</span> event <span class="sc">+</span> <span class="dv">1</span>) <span class="sc">|&gt;</span></span>
+<span id="cb46-360"><a href="#cb46-360" aria-hidden="true" tabindex="-1"></a>  <span class="fu">as.data.frame</span>()</span>
+<span id="cb46-361"><a href="#cb46-361" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb46-362"><a href="#cb46-362" aria-hidden="true" tabindex="-1"></a>p.wool <span class="ot">&lt;-</span> <span class="fu">esplot</span>(wool.output,<span class="at">Period =</span> <span class="st">'Time'</span>,<span class="at">Estimate =</span> <span class="st">'estimate'</span>,</span>
+<span id="cb46-363"><a href="#cb46-363" aria-hidden="true" tabindex="-1"></a>                 <span class="at">SE =</span> <span class="st">'std.error'</span>, <span class="at">xlim =</span> <span class="fu">c</span>(<span class="sc">-</span><span class="dv">12</span>,<span class="dv">10</span>))</span>
+<span id="cb46-364"><a href="#cb46-364" aria-hidden="true" tabindex="-1"></a>p.wool</span>
+<span id="cb46-365"><a href="#cb46-365" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb46-366"><a href="#cb46-366" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb46-367"><a href="#cb46-367" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb46-368"><a href="#cb46-368" aria-hidden="true" tabindex="-1"></a>With <span class="in">`cgroup="never"`</span> we can estimate the pre-event contrasts shown here. Under the default specification the pre-treatment effects are constrained to zero. In these runs the never-treated specification gives 1.331 (0.288) and the default gives about 1.51 (0.188). With the default, every treated cohort-year has a free interaction. The other rows identify the additive fit. Here the resulting post-treatment averages agree with those from imputing outcomes using untreated observations. The difference in two reported standard errors does not establish an efficiency ranking.</span>
+<span id="cb46-369"><a href="#cb46-369" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb46-370"><a href="#cb46-370" aria-hidden="true" tabindex="-1"></a>Also we don't have control variable here.  If we have, it is very easy to incorporate into ETWFE.  Wooldridge used the Mundlak device to incorporate control variables, which is a very simple and intuitive way to do it.</span>
+<span id="cb46-371"><a href="#cb46-371" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb46-372"><a href="#cb46-372" aria-hidden="true" tabindex="-1"></a>If we do the default setting and plot only post-event estimates:</span>
 <span id="cb46-373"><a href="#cb46-373" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb46-374"><a href="#cb46-374" aria-hidden="true" tabindex="-1"></a>model.wool2 <span class="ot">=</span> <span class="fu">etwfe</span>(</span>
-<span id="cb46-375"><a href="#cb46-375" aria-hidden="true" tabindex="-1"></a>  <span class="at">fml  =</span> nat_rate_ord <span class="sc">~</span> <span class="dv">1</span>, <span class="co"># outcome ~ controls</span></span>
-<span id="cb46-376"><a href="#cb46-376" aria-hidden="true" tabindex="-1"></a>  <span class="at">tvar =</span> year,        <span class="co"># time variable</span></span>
-<span id="cb46-377"><a href="#cb46-377" aria-hidden="true" tabindex="-1"></a>  <span class="at">gvar =</span> FirstTreat, <span class="co"># group variable</span></span>
-<span id="cb46-378"><a href="#cb46-378" aria-hidden="true" tabindex="-1"></a>  <span class="at">data =</span> df.wool,       <span class="co"># dataset</span></span>
-<span id="cb46-379"><a href="#cb46-379" aria-hidden="true" tabindex="-1"></a>  <span class="at">vcov =</span> <span class="sc">~</span>bfs  <span class="co"># vcov adjustment (here: clustered)</span></span>
-<span id="cb46-380"><a href="#cb46-380" aria-hidden="true" tabindex="-1"></a>)</span>
-<span id="cb46-381"><a href="#cb46-381" aria-hidden="true" tabindex="-1"></a>model.wool2</span>
-<span id="cb46-382"><a href="#cb46-382" aria-hidden="true" tabindex="-1"></a><span class="fu">emfx</span>(model.wool2)</span>
-<span id="cb46-383"><a href="#cb46-383" aria-hidden="true" tabindex="-1"></a>mod_es2 <span class="ot">=</span> <span class="fu">emfx</span>(model.wool2, <span class="at">type =</span> <span class="st">"event"</span>)</span>
-<span id="cb46-384"><a href="#cb46-384" aria-hidden="true" tabindex="-1"></a>mod_es2</span>
-<span id="cb46-385"><a href="#cb46-385" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb46-386"><a href="#cb46-386" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb46-387"><a href="#cb46-387" aria-hidden="true" tabindex="-1"></a>wool.output2 <span class="ot">&lt;-</span> mod_es2 <span class="sc">|&gt;</span></span>
-<span id="cb46-388"><a href="#cb46-388" aria-hidden="true" tabindex="-1"></a>  <span class="fu">filter</span>(event <span class="sc">!=</span> <span class="sc">-</span><span class="dv">1</span>) <span class="sc">|&gt;</span></span>
-<span id="cb46-389"><a href="#cb46-389" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="at">Time =</span> event <span class="sc">+</span> <span class="dv">1</span>) <span class="sc">|&gt;</span></span>
-<span id="cb46-390"><a href="#cb46-390" aria-hidden="true" tabindex="-1"></a>  <span class="fu">as.data.frame</span>()</span>
-<span id="cb46-391"><a href="#cb46-391" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb46-392"><a href="#cb46-392" aria-hidden="true" tabindex="-1"></a>p.wool2 <span class="ot">&lt;-</span> <span class="fu">esplot</span>(wool.output2, <span class="at">Period =</span> <span class="st">'Time'</span>,<span class="at">Estimate =</span> <span class="st">'estimate'</span>,</span>
-<span id="cb46-393"><a href="#cb46-393" aria-hidden="true" tabindex="-1"></a>                 <span class="at">SE =</span> <span class="st">'std.error'</span>, <span class="at">xlim =</span> <span class="fu">c</span>(<span class="dv">0</span>,<span class="dv">10</span>))</span>
-<span id="cb46-394"><a href="#cb46-394" aria-hidden="true" tabindex="-1"></a>p.wool2</span>
-<span id="cb46-395"><a href="#cb46-395" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb46-396"><a href="#cb46-396" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb46-397"><a href="#cb46-397" aria-hidden="true" tabindex="-1"></a><span class="fu">## Comparing the estimators</span></span>
+<span id="cb46-376"><a href="#cb46-376" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb46-377"><a href="#cb46-377" aria-hidden="true" tabindex="-1"></a><span class="co">#| message: false</span></span>
+<span id="cb46-378"><a href="#cb46-378" aria-hidden="true" tabindex="-1"></a><span class="co">#| warning: false</span></span>
+<span id="cb46-379"><a href="#cb46-379" aria-hidden="true" tabindex="-1"></a><span class="co">#| cache: true</span></span>
+<span id="cb46-380"><a href="#cb46-380" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb46-381"><a href="#cb46-381" aria-hidden="true" tabindex="-1"></a>model.wool2 <span class="ot">=</span> <span class="fu">etwfe</span>(</span>
+<span id="cb46-382"><a href="#cb46-382" aria-hidden="true" tabindex="-1"></a>  <span class="at">fml  =</span> nat_rate_ord <span class="sc">~</span> <span class="dv">1</span>, <span class="co"># outcome ~ controls</span></span>
+<span id="cb46-383"><a href="#cb46-383" aria-hidden="true" tabindex="-1"></a>  <span class="at">tvar =</span> year,        <span class="co"># time variable</span></span>
+<span id="cb46-384"><a href="#cb46-384" aria-hidden="true" tabindex="-1"></a>  <span class="at">gvar =</span> FirstTreat, <span class="co"># group variable</span></span>
+<span id="cb46-385"><a href="#cb46-385" aria-hidden="true" tabindex="-1"></a>  <span class="at">data =</span> df.wool,       <span class="co"># dataset</span></span>
+<span id="cb46-386"><a href="#cb46-386" aria-hidden="true" tabindex="-1"></a>  <span class="at">vcov =</span> <span class="sc">~</span>bfs  <span class="co"># vcov adjustment (here: clustered)</span></span>
+<span id="cb46-387"><a href="#cb46-387" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb46-388"><a href="#cb46-388" aria-hidden="true" tabindex="-1"></a>model.wool2</span>
+<span id="cb46-389"><a href="#cb46-389" aria-hidden="true" tabindex="-1"></a><span class="fu">emfx</span>(model.wool2)</span>
+<span id="cb46-390"><a href="#cb46-390" aria-hidden="true" tabindex="-1"></a>mod_es2 <span class="ot">=</span> <span class="fu">emfx</span>(model.wool2, <span class="at">type =</span> <span class="st">"event"</span>)</span>
+<span id="cb46-391"><a href="#cb46-391" aria-hidden="true" tabindex="-1"></a>mod_es2</span>
+<span id="cb46-392"><a href="#cb46-392" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb46-393"><a href="#cb46-393" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb46-394"><a href="#cb46-394" aria-hidden="true" tabindex="-1"></a>wool.output2 <span class="ot">&lt;-</span> mod_es2 <span class="sc">|&gt;</span></span>
+<span id="cb46-395"><a href="#cb46-395" aria-hidden="true" tabindex="-1"></a>  <span class="fu">filter</span>(event <span class="sc">!=</span> <span class="sc">-</span><span class="dv">1</span>) <span class="sc">|&gt;</span></span>
+<span id="cb46-396"><a href="#cb46-396" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="at">Time =</span> event <span class="sc">+</span> <span class="dv">1</span>) <span class="sc">|&gt;</span></span>
+<span id="cb46-397"><a href="#cb46-397" aria-hidden="true" tabindex="-1"></a>  <span class="fu">as.data.frame</span>()</span>
 <span id="cb46-398"><a href="#cb46-398" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb46-399"><a href="#cb46-399" aria-hidden="true" tabindex="-1"></a>It is worth collecting what all of these produced on the same data:</span>
-<span id="cb46-400"><a href="#cb46-400" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb46-401"><a href="#cb46-401" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> estimator <span class="pp">|</span> ATT <span class="pp">|</span> s.e. <span class="pp">|</span></span>
-<span id="cb46-402"><a href="#cb46-402" aria-hidden="true" tabindex="-1"></a><span class="pp">|---|---:|---:|</span></span>
-<span id="cb46-403"><a href="#cb46-403" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> TWFE (full panel) <span class="pp">|</span> 1.339 <span class="pp">|</span> 0.187 <span class="pp">|</span></span>
-<span id="cb46-404"><a href="#cb46-404" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> TWFE (without always-treated) <span class="pp">|</span> 1.609 <span class="pp">|</span> 0.195 <span class="pp">|</span></span>
-<span id="cb46-405"><a href="#cb46-405" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> Sun and Abraham <span class="pp">|</span> 1.331 <span class="pp">|</span> 0.288 <span class="pp">|</span></span>
-<span id="cb46-406"><a href="#cb46-406" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> Callaway and Sant'Anna (simple) <span class="pp">|</span> 1.331 <span class="pp">|</span> 0.302 <span class="pp">|</span></span>
-<span id="cb46-407"><a href="#cb46-407" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> Callaway and Sant'Anna (dynamic) <span class="pp">|</span> 1.221 <span class="pp">|</span> 0.631 <span class="pp">|</span></span>
-<span id="cb46-408"><a href="#cb46-408" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> Imai, Kim and Wang <span class="pp">|</span> 1.178 <span class="pp">|</span> 0.335 <span class="pp">|</span></span>
-<span id="cb46-409"><a href="#cb46-409" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> Liu, Wang and Xu <span class="pp">|</span> 1.506 <span class="pp">|</span> 0.204 <span class="pp">|</span></span>
-<span id="cb46-410"><a href="#cb46-410" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> Wooldridge ETWFE <span class="pp">|</span> 1.330 <span class="pp">|</span> 0.288 <span class="pp">|</span></span>
-<span id="cb46-411"><a href="#cb46-411" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb46-412"><a href="#cb46-412" aria-hidden="true" tabindex="-1"></a>Three things stand out. Sun-Abraham, Callaway-Sant'Anna and ETWFE agree to three</span>
-<span id="cb46-413"><a href="#cb46-413" aria-hidden="true" tabindex="-1"></a>digits at 1.33 — they are different routes to the same never-treated-control</span>
-<span id="cb46-414"><a href="#cb46-414" aria-hidden="true" tabindex="-1"></a>estimand, and they land on the same number. The spread across the six heterogeneity-robust estimators, 1.18 to 1.51, is</span>
-<span id="cb46-415"><a href="#cb46-415" aria-hidden="true" tabindex="-1"></a>smaller than their standard errors, so on this data the choice among them does</span>
-<span id="cb46-416"><a href="#cb46-416" aria-hidden="true" tabindex="-1"></a>not change the conclusion.</span>
-<span id="cb46-417"><a href="#cb46-417" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb46-418"><a href="#cb46-418" aria-hidden="true" tabindex="-1"></a>TWFE needs more care, because the two TWFE rows use different samples. On the</span>
-<span id="cb46-419"><a href="#cb46-419" aria-hidden="true" tabindex="-1"></a>full panel it gives 1.339, close to the robust estimators. But those estimators</span>
-<span id="cb46-420"><a href="#cb46-420" aria-hidden="true" tabindex="-1"></a>all use <span class="in">`df.use`</span>, which drops the 283 always-treated municipalities. On that same</span>
-<span id="cb46-421"><a href="#cb46-421" aria-hidden="true" tabindex="-1"></a>sample TWFE gives 1.609, about 0.28 above Sun-Abraham, Callaway-Sant'Anna and</span>
-<span id="cb46-422"><a href="#cb46-422" aria-hidden="true" tabindex="-1"></a>ETWFE, or about 1.4 of its standard errors. The full-panel TWFE lands near 1.33</span>
-<span id="cb46-423"><a href="#cb46-423" aria-hidden="true" tabindex="-1"></a>because its "later vs always treated" comparisons, 31% of the weight with an</span>
-<span id="cb46-424"><a href="#cb46-424" aria-hidden="true" tabindex="-1"></a>average of 0.75, pull it down. So the closeness says nothing</span>
-<span id="cb46-425"><a href="#cb46-425" aria-hidden="true" tabindex="-1"></a>about how small the contamination is. Compared on the same sample, TWFE is the</span>
-<span id="cb46-426"><a href="#cb46-426" aria-hidden="true" tabindex="-1"></a>outlier.</span>
+<span id="cb46-399"><a href="#cb46-399" aria-hidden="true" tabindex="-1"></a>p.wool2 <span class="ot">&lt;-</span> <span class="fu">esplot</span>(wool.output2, <span class="at">Period =</span> <span class="st">'Time'</span>,<span class="at">Estimate =</span> <span class="st">'estimate'</span>,</span>
+<span id="cb46-400"><a href="#cb46-400" aria-hidden="true" tabindex="-1"></a>                 <span class="at">SE =</span> <span class="st">'std.error'</span>, <span class="at">xlim =</span> <span class="fu">c</span>(<span class="dv">0</span>,<span class="dv">10</span>))</span>
+<span id="cb46-401"><a href="#cb46-401" aria-hidden="true" tabindex="-1"></a>p.wool2</span>
+<span id="cb46-402"><a href="#cb46-402" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb46-403"><a href="#cb46-403" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb46-404"><a href="#cb46-404" aria-hidden="true" tabindex="-1"></a><span class="fu">## Comparing the estimators</span></span>
+<span id="cb46-405"><a href="#cb46-405" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb46-406"><a href="#cb46-406" aria-hidden="true" tabindex="-1"></a>The following estimates differ in sample restrictions, comparisons or aggregation. The bootstrap standard errors shown for PanelMatch and imputation come from the fitted objects in this run.</span>
+<span id="cb46-407"><a href="#cb46-407" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb46-408"><a href="#cb46-408" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> estimator <span class="pp">|</span> ATT <span class="pp">|</span> s.e. <span class="pp">|</span></span>
+<span id="cb46-409"><a href="#cb46-409" aria-hidden="true" tabindex="-1"></a><span class="pp">|---|---:|---:|</span></span>
+<span id="cb46-410"><a href="#cb46-410" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> TWFE (full panel) <span class="pp">|</span> 1.339 <span class="pp">|</span> 0.187 <span class="pp">|</span></span>
+<span id="cb46-411"><a href="#cb46-411" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> TWFE (without always-treated) <span class="pp">|</span> 1.609 <span class="pp">|</span> 0.195 <span class="pp">|</span></span>
+<span id="cb46-412"><a href="#cb46-412" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> Sun and Abraham <span class="pp">|</span> 1.331 <span class="pp">|</span> 0.288 <span class="pp">|</span></span>
+<span id="cb46-413"><a href="#cb46-413" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> Callaway and Sant'Anna (simple) <span class="pp">|</span> 1.331 <span class="pp">|</span> 0.302 <span class="pp">|</span></span>
+<span id="cb46-414"><a href="#cb46-414" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> Callaway and Sant'Anna (dynamic) <span class="pp">|</span> 1.220 <span class="pp">|</span> 0.631 <span class="pp">|</span></span>
+<span id="cb46-415"><a href="#cb46-415" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> Imai, Kim and Wang (pooled leads 0–3) <span class="pp">|</span> 1.178 <span class="pp">|</span> <span class="in">`r sprintf("%.3f", PE.results.pool$standard.error)`</span> <span class="pp">|</span></span>
+<span id="cb46-416"><a href="#cb46-416" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> Liu, Wang and Xu <span class="pp">|</span> 1.506 <span class="pp">|</span> <span class="in">`r sprintf("%.3f", out.fect$est.avg[1, "S.E."])`</span> <span class="pp">|</span></span>
+<span id="cb46-417"><a href="#cb46-417" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> Wooldridge ETWFE (never-treated) <span class="pp">|</span> 1.331 <span class="pp">|</span> 0.288 <span class="pp">|</span></span>
+<span id="cb46-418"><a href="#cb46-418" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> Wooldridge ETWFE (default) <span class="pp">|</span> 1.51 <span class="pp">|</span> 0.188 <span class="pp">|</span></span>
+<span id="cb46-419"><a href="#cb46-419" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb46-420"><a href="#cb46-420" aria-hidden="true" tabindex="-1"></a>The never-treated comparisons recover the same simple average here. We compute 129 post-treatment cohort-year contrasts relative to each cohort's last untreated year and average them with cohort-size weights. This gives 1.3309. Averaging first within each event time and then equally over horizons gives 1.22047. There are 514 switchers at adoption and only two at horizon 17. The dynamic 95% interval includes zero.</span>
+<span id="cb46-421"><a href="#cb46-421" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb46-422"><a href="#cb46-422" aria-hidden="true" tabindex="-1"></a>The full-panel TWFE estimate is 1.339. Removing municipalities treated throughout changes the available comparisons and gives 1.609. The restricted estimate differs from the simple never-treated average by 0.278. Using the same municipality weights for both estimates, we get an estimated covariance of 0.0361 and an asymptotic standard error of 0.239 for the difference. This calculation treats municipalities as independent draws and estimates cohort shares. The corresponding 95% interval for the difference includes zero.</span>
+<span id="cb46-423"><a href="#cb46-423" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb46-424"><a href="#cb46-424" aria-hidden="true" tabindex="-1"></a><span class="fu">## Staggered DiD with treatment reversal</span></span>
+<span id="cb46-425"><a href="#cb46-425" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb46-426"><a href="#cb46-426" aria-hidden="true" tabindex="-1"></a>With treatment reversal, first adoption alone no longer describes a municipality's exposure. We need to specify the path, the comparison path, the horizon and any carryover assumptions. Methods such as <span class="in">`fect`</span>, <span class="in">`PanelMatch`</span> and <span class="in">`did_multiplegt_dyn`</span> allow different designs. Eligibility for a comparison depends on the treatment history over the relevant window. A unit that switches at some other date can still supply a comparison in an eligible window.</span>
 <span id="cb46-427"><a href="#cb46-427" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb46-428"><a href="#cb46-428" aria-hidden="true" tabindex="-1"></a><span class="fu">## Staggered DiD with treatment reversal</span></span>
+<span id="cb46-428"><a href="#cb46-428" aria-hidden="true" tabindex="-1"></a><span class="fu">## Summary</span></span>
 <span id="cb46-429"><a href="#cb46-429" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb46-430"><a href="#cb46-430" aria-hidden="true" tabindex="-1"></a>With treatment reversal (ie., the treated units go back to control), Wooldridge's method still works.  However, I don't think package "etwfe" has it implemented.</span>
+<span id="cb46-430"><a href="#cb46-430" aria-hidden="true" tabindex="-1"></a>In the Swiss panel, comparisons against already-treated municipalities receive 36.6% of the full TWFE weight. Dropping those treated throughout leaves 7.5% on later-versus-earlier comparisons. The estimates of 1.339 and 1.609 therefore summarize different comparisons. We report the control group, eligible cohorts and event-time weights alongside each result.</span>
 <span id="cb46-431"><a href="#cb46-431" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb46-432"><a href="#cb46-432" aria-hidden="true" tabindex="-1"></a>Several packages handle treatment reversal. Besides <span class="in">`fect`</span> and <span class="in">`PanelMatch`</span>, the estimator of @dechaisemartin-dhaultfoeuille-2020, implemented in <span class="in">`DIDmultiplegt`</span> and its successor <span class="in">`did_multiplegt_dyn`</span> (R and Stata), was designed for treatments that switch on and off. It compares units whose treatment changes between two periods with units whose treatment does not, so it never uses a switching unit as a control.</span>
-<span id="cb46-433"><a href="#cb46-433" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb46-434"><a href="#cb46-434" aria-hidden="true" tabindex="-1"></a>We can probably manually do ETWFE with treatment reversal.  See Wooldridge's dropbox for the code in Stata.  The basic idea is to treat cohorts as different treatment beginning time and exit time combinations.  Then do the same regression with interactions of cohort dummies with the time dummies.  It is very flexible.  The tricky part is to get the marginal effect and its standard error right.</span>
-<span id="cb46-435"><a href="#cb46-435" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb46-436"><a href="#cb46-436" aria-hidden="true" tabindex="-1"></a><span class="fu">## Summary</span></span>
-<span id="cb46-437"><a href="#cb46-437" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb46-438"><a href="#cb46-438" aria-hidden="true" tabindex="-1"></a>With staggered adoption and effects that vary across cohorts, a single TWFE coefficient mixes clean comparisons with forbidden ones that use already-treated units as controls. The Goodman-Bacon decomposition shows the mix. Sun-Abraham, Callaway-Sant'Anna, imputation (Borusyak et al., Liu-Wang-Xu), PanelMatch and Wooldridge's ETWFE all avoid the forbidden comparisons in different ways. ETWFE is the simplest: a TWFE regression flexible enough to give each cohort its own effect in each period.</span>
-<span id="cb46-439"><a href="#cb46-439" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb46-440"><a href="#cb46-440" aria-hidden="true" tabindex="-1"></a>On the Swiss naturalization data, TWFE on the full panel gives 1.339. The decomposition shows 37% of the weight on forbidden comparisons, which pull the estimate down from the clean comparisons' 1.61. Sun-Abraham, Callaway-Sant'Anna and ETWFE agree at 1.33, and the six robust estimators fall between 1.18 and 1.51. They drop the always-treated municipalities, and on that sample TWFE gives 1.609, so the full-panel agreement is a coincidence of samples. Treatment reversal needs <span class="in">`fect`</span>, PanelMatch or <span class="in">`did_multiplegt_dyn`</span>, or ETWFE built by hand with exit cohorts.</span>
-<span id="cb46-441"><a href="#cb46-441" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb46-442"><a href="#cb46-442" aria-hidden="true" tabindex="-1"></a>---</span>
-<span id="cb46-443"><a href="#cb46-443" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb46-444"><a href="#cb46-444" aria-hidden="true" tabindex="-1"></a>Changing from the full panel to the restricted panel changes the units and eligible comparisons. Comparing 1.339 with 1.609 alone cannot isolate the estimator change. The 37% in the Bacon decomposition is a share of comparison weights.</span>
-<span id="cb46-445"><a href="#cb46-445" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb46-446"><a href="#cb46-446" aria-hidden="true" tabindex="-1"></a><span class="co">&lt;!-- see-also-footer --&gt;</span></span>
-<span id="cb46-447"><a href="#cb46-447" aria-hidden="true" tabindex="-1"></a>*Systematic treatment: [R](https://xiangao.github.io/causal_econometrics_guide/did.html) · [Julia](https://xiangao.github.io/causal_econometrics_julia/did.html).*</span>
+<span id="cb46-432"><a href="#cb46-432" aria-hidden="true" tabindex="-1"></a><span class="co">&lt;!-- see-also-footer --&gt;</span></span>
+<span id="cb46-433"><a href="#cb46-433" aria-hidden="true" tabindex="-1"></a>*Systematic treatment: [R](https://xiangao.github.io/causal_econometrics_guide/did.html) · [Julia](https://xiangao.github.io/causal_econometrics_julia/did.html).*</span>
 </code></pre></div><button title="Copy to Clipboard" class="code-copy-button" data-in-quarto-modal=""><i class="bi"></i></button></div>
 </div></div></div></div></div>
 </div> <!-- /content -->

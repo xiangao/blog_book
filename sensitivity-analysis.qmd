@@ -12,21 +12,21 @@ $$ Y = \delta D + X \beta + \gamma Z + \epsilon $$ {#eq-sensitivity-analysis-1}
 
 If $Z$ is unobserved we estimate
 
-$$ Y = \delta D + X \beta + u $$ {#eq-sensitivity-analysis-2}
+$$ Y = \delta_{\text{short}} D + X \beta_{\text{short}} + u $$ {#eq-sensitivity-analysis-2}
 
 and face omitted variable bias (OVB). @cinelli-hazlett-2020 show that
 
 $$ |\widehat{\text{bias}}| = \sqrt{\frac{R^2_{Y \sim Z|D,X} R^2_{D \sim Z|X}}{1-R^2_{D \sim Z|X}}} (\frac{\hat \sigma_{y.dx}}{\hat \sigma_{d.x}})$$ {#eq-sensitivity-analysis-3}
 
-Bias is large only when the omitted variable is strongly associated with both $Y$ and $D$. The Cinelli and Hazlett framework yields three key quantities.
+Both partial $R^2$ values enter the bias. A small value on one side can be offset by a larger value on the other. The residual scale also matters.
 
-## Partial $R^2$ of treatment on outcome
+## Partial $R^2$ of the outcome with treatment
 
-This measures how much variation in the outcome the treatment explains after partialling out $X$. In the extreme case where the confounder explains all remaining outcome variance ($R^2_{Y \sim Z|D,X} = 1$), the treatment effect goes to zero only if $R^2_{D \sim Z|X} \ge R^2_{Y \sim D|X}$. In other words, the confounder's association with treatment must exceed the treatment's partial association with the outcome.
+This measures the share of the outcome variation left after adjusting for $X$ that treatment explains. In the extreme case $R^2_{Y\sim Z\mid D,X}=1$, removing the point estimate requires $R^2_{D\sim Z\mid X}\ge R^2_{Y\sim D\mid X}$. Equality suffices with the adverse sign.
 
-## Robust value
+## Robustness value
 
-$RV_{q,\alpha}$ is the minimum strength of association the confounder must have with both treatment and outcome for a $(1-\alpha)$ confidence interval to include a $q\%$ change from the current estimate. With $q=1$ this gives the threshold for the effect to include zero. Both the $Z$-$D$ and $Z$-$Y$ associations must exceed this threshold simultaneously.
+For a fractional reduction $q$, the point-estimate robustness value is the smallest common cap on the two partial $R^2$ values that permits that reduction. The equal-strength pair attains the boundary. For $q=1$ the target is zero. The confidence-interval version $RV_{q,\alpha}$ allows for the change in the standard error and degrees of freedom. Unequal pairs must be assessed jointly.
 
 
 ## Bounds using observed covariate(s)
@@ -39,6 +39,8 @@ where $X_{-j}$ represents all covariates other than the $j$th we pick as the ben
 
 $$ k_Y := \frac{R^2_{Y \sim Z|D,X_{-j}}}{R^2_{Y \sim X_j|D,X_{-j}}} $$ {#eq-sensitivity-analysis-5}
 
+
+These ratios are defined before we add the benchmark $X_j$ back to the regression. In the calculation below we use an omitted direction uncorrelated with $X_j$ after removing $X_{-j}$. We then bound the two partial $R^2$ values conditional on all of $X$. The outcome bound also allows for the association between $Z$ and $X_j$ that conditioning on $D$ can induce.
 
 ## Example
 
@@ -80,16 +82,14 @@ ovb_minimal_reporting(sensitivity,
 
 Let's see how to interpret this.  
 
-$RV_{q=1} = 13.9 \%$.  This means that unobserved confounders that explain 13.9% of the residual variance both of the treatment and of the outcome are sufficiently strong to explain away all the observed effect. On the other hand, unobserved confounders that do not explain at least 13.9% of the residual variance both of the treatment and of the outcome are not sufficiently strong to do so.    
+For the point estimate, $RV_{q=1}=13.9\%$. Equal partial $R^2$ values of that size suffice with the adverse sign. So do some unequal pairs. For instance, 10% on treatment and 25% on outcome can more than remove the estimate.
 
-The robustness value for testing the null hypothesis that the coefficient of "directlyharmed" is zero ($RV_{q=1,\alpha=0.05}$) is 7.6%. This means that unobserved confounders that explain 7.6% of the residual variance both of the treatment and of the outcome are sufficiently strong to bring the lower bound of the confidence interval to zero (at the chosen significance level of 5%).
+For a 5% test of zero, the robustness value is about 7.63%. Here the lower endpoint reaches zero at equal strengths, using the critical value for 782 residual degrees of freedom. This need not hold in general. A stronger outcome predictor also reduces the residual variance and can shorten the interval.
  
  
 The partial $R^2$ of `directlyharmed` with `peacefactor` is 2.2%. This means that, in an extreme scenario in which we assume that unobserved confounders explain all of the left-out variance of the outcome, these unobserved confounders would need to explain at least 2.2% of the residual variance of the treatment to fully explain away the observed effect.
 
-The above numbers are for the absolute strength the confounder needs to be to explain away the treatment effect.   The authors believe in this context, "female" is an important factor.  Suppose the confounder is as important as "female", what would the partial $R^2$ be?  It is shown that $R^2_{Y \sim Z|X,D} = 12.5 \%$ and $R^2_{D \sim Z|X} = 0.9 \%$, so a confounder as strong as "female" is not strong enough to explain away the treatment effect.
-
-It is worth being careful about *why*, because comparing each number to $RV_{q=1} = 13.9\%$ one at a time invites the wrong reading. The $RV$ is defined for a confounder of *equal* strength on both sides, so it is not a threshold that each partial $R^2$ must separately clear. Here the outcome-side association (12.5%) is in fact close to the $RV$, which on its own might look like a near miss --- but the treatment-side association is only 0.9%, more than an order of magnitude short. It is the treatment side that does the work: "female" predicts the outcome nearly well enough to matter, and barely predicts the treatment at all. The contour plot below is the honest check, since it evaluates the pair jointly rather than either coordinate alone.  
+Using `female` as the benchmark, we get a treatment strength of 0.92% and an outcome bound of 12.46%. Taken together, they allow the estimate to fall from 0.0973 to 0.0752. Even if the omitted variable explained all the remaining outcome variation, 0.92% on treatment would be below the 2.19% required to reach zero.
 
 
 ```{r}
@@ -99,7 +99,7 @@ plot(sensitivity)
 
 ```
 
-This plot shows that even 3 times as strong as "female", the confounder is not strong enough to explain away the treatment effect.  
+At three times the benchmark strength the adjusted estimate is still positive at 0.0304. Its 95% interval is $[-0.0063,0.0670]$. The benchmark can therefore remove statistical significance without reducing the point estimate to zero.
 
 ## Sensitivity analysis for IV
 
@@ -147,33 +147,13 @@ summary(card.sens)
 
 The basic idea is to run an IV regression, then apply sensemakr to that model.  In this case, the authors use "black" and "smsa" as benchmark covariates.  The authors believe these are important factors.
 
-The IV estimate is 0.132 with $t = 2.33$, $p = 0.02$, and an Anderson-Rubin
-confidence interval of $[0.025, 0.285]$ that excludes zero. Read the sensitivity
-statistics next to that, and the picture is not reassuring. The Robustness Value
-is 0.00667 — two-thirds of one percent. Compare the OLS example earlier in this
-chapter, where $RV_{q=1}$ was 13.9%. This IV result is roughly twenty times more
-fragile than that one.
+The IV estimate is 0.132. Testing zero with Anderson–Rubin gives $t=2.33$, $p=0.02$, and the inverted 95% interval is $[0.025,0.285]$. The robustness value for the test is 0.00667. In the OLS example the comparable 5% test threshold was 0.0763, while 0.139 concerned removal of the point estimate. The studies involve different outcomes, regressors and identifying assumptions.
 
-The benchmark bounds make it concrete, and they point the other way from what one
-might hope. A confounder as strong as `black` explains 0.22% of the residual
-variance of the instrument and 7.5% of the outcome, and under it the adjusted
-interval becomes $[-0.021, 0.402]$. For `smsa` the figures are 0.64% and 2.0%,
-giving $[-0.019, 0.396]$. **Both intervals contain zero.** A confounder no
-stronger than either benchmark covariate is enough to remove the significance of
-the estimate.
+For any proposed return $t$, we test the coefficient on `nearc4` in a regression of log wage minus $t$ times schooling. The IV calculation bounds the outcome association over all $t$. For `black` the instrument and outcome bounds are 0.22% and 7.50%, giving $[-0.021,0.402]$. For `smsa` they are 0.64% and 2.02%, giving $[-0.019,0.396]$. The two endpoints need not correspond to the same omitted variable.
 
-The `smsa` bound should not be read against the Robustness Value one coordinate at
-a time. The RV of 0.00667 is an equal-strength threshold: a confounder explaining
-0.667% of the residual variance of *both* the instrument and the untreated
-potential outcome brings the interval bound to zero. The `smsa` benchmark has an
-instrument-side partial $R^2$ of 0.00639, just under the RV, but an outcome-side
-partial $R^2$ of 0.0202, three times above it. The bias depends on both jointly,
-so the benchmark lies well past the critical contour, which is why its adjusted
-interval, $[-0.019, 0.396]$, contains zero.
+At $t=0$ we can check the reduced form directly. For `smsa` the outcome bound is then 1.97%. Together with 0.64% on the instrument this takes the test statistic below the 5% critical value. The instrument association alone is slightly below the common threshold of 0.67%.
 
-None of this says the Card estimate is wrong. It says the identification rests on
-the instrument being cleaner than `black` or `smsa` are as predictors, which is
-an assumption about college proximity that the data cannot check. We can also plot a contour plot to see how strong the confounder needs to be to explain away the treatment effect.
+The benchmarks describe scenarios that allow the interval to include zero. They do not establish the strength or direction of an actual confounder. The plot below shows the sensitivity of the reduced-form test.
 
 ```{r}
 #| results: 'asis'
@@ -181,13 +161,13 @@ an assumption about college proximity that the data cannot check. We can also pl
 plot(card.sens, parm = "rf", sensitivity.of = "t-value", lim = 0.08, kz = 1, ky = 1)
 ```
 
-Unfortunately the package currently only allows for one instrument.  Should not be too hard to modify it to be more general.
+The version used here accepts a single instrument.
 
 ## Summary
 
-Cinelli and Hazlett express omitted-variable bias through two partial $R^2$ values: the omitted confounder's association with the outcome and with the treatment. Three summaries follow. The partial $R^2$ of the treatment with the outcome bounds the extreme case. The robustness value is the equal strength on both sides that would change the conclusion. Benchmarks express a confounder's strength as a multiple of an observed covariate's. `sensemakr` computes all three, and `iv.sensemakr` does the same for an IV estimate.
+For a scalar omitted variable we measure the strength of two associations, one with treatment and one with the outcome. The treatment's partial $R^2$ with the outcome gives the extreme benchmark. The robustness value is the smallest common upper bound on both strengths that permits a specified change. We can also calibrate unequal strengths against a measured covariate.
 
-In the Darfur example, a confounder would need to explain 13.9% of the residual variance of both treatment and outcome to remove the effect. Even one three times as strong as "female" would not. Card's IV estimate of the return to schooling is much more fragile. Its robustness value is 0.67%, and a confounder no stronger than `black` or `smsa` would put zero inside the confidence interval. The estimate rests on the instrument being cleaner than those covariates, which the data cannot check.
+In Darfur, equal partial $R^2$ values of about 13.88% remove the point estimate and about 7.63% bring the 95% interval to zero. At three times the female benchmark the point estimate remains positive but the interval includes zero. For Card's IV estimate, the test threshold is 0.67%. Both benchmark intervals include zero.
 
 ---
 

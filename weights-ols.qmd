@@ -8,7 +8,7 @@ date: "2025-01-16"
 
 This chapter follows @shinkre-hazlett-2024.
 
-Under unconfoundedness, the identifying assumption holds at each level of $X$. When $X$ is discrete and low-dimensional, we can stratify and compute the ATE by the g-formula. In practice we usually run a linear regression
+Assume consistency, conditional mean exchangeability given $X$, and positive probability of each treatment in every stratum of positive mass. With a few discrete covariates, we can estimate the ATE by stratification. We also often run a linear regression
 
 $$ Y = \alpha + \beta D + \gamma X + \epsilon $$ {#eq-weights-ols-1}
 
@@ -33,7 +33,7 @@ $$ Y = \beta_0 + \beta_1 X + \tau_{reg} D + \epsilon $$ {#eq-weights-ols-3}
 
 We would hope $\hat\tau_{reg}$ is close to $\tau_{ATE}$, but we are not sure.
 
-OLS coefficients are:
+With full column rank the least-squares coefficients are
 
 $$ \hat \beta = (Z'Z)^{-1} Z'y $$ {#eq-weights-ols-4}
 
@@ -45,7 +45,7 @@ By FWL theorem,
 
 $$ \hat \tau_{reg} = \frac{\sum Y_i (D_i - \hat d(X_i)) }{\sum (D_i - \hat d(X_i))^2} $$ {#eq-weights-ols-6}
 
-Here $\hat d(X_i) = \hat p(D_i=1|X_i)$ which is the predicted value of linear regression of $D$ on $X$.  The numerator is the covariance between $Y$ and residualized $D$, the denominator is the variance of the residualized $D$.  Note that the original FWL would have residualized $Y$ here, but it turns out it works the same with the original $Y$.
+Here $\hat d(X_i)$ is the linear projection fitted by regressing $D$ on the controls, including an intercept. Dividing both sums by $n$ gives the empirical covariance of $Y$ and residualized $D$ over the empirical variance of residualized $D$. Orthogonality lets us use the original $Y$ in the numerator.
 
 Therefore the weights are
 
@@ -58,9 +58,9 @@ $$ {#eq-weights-ols-7}
 
 
 
-Note for the denominator, it's a constant.  It does *not* scale the weights to sum to one --- they sum to **zero**, because $D_i - \hat d(X_i)$ is an OLS residual from a regression that includes an intercept.  What the denominator normalizes is the contrast: since $\sum D_i(D_i - \hat d(X_i)) = \sum (D_i - \hat d(X_i))^2$ (the residual is orthogonal to the fitted values), we get $\sum_i \omega_i D_i = 1$, i.e. the weights on the treated sum to $+1$ and those on the control sum to $-1$.  That is what makes $\sum_i \omega_i Y_i$ a weighted *difference* of means.  The numerator for treated units are $1-\hat d(X_i)$, for control units it's $-\hat d(X_i)$ (negative).  It is similar to IPW weights, which are $1/\hat d(X_i)$ for treated and $1/(1-\hat d(X_i))$ for control.  These two sets of weights go the same direction.  For the treated, the higher probability of being treated, the lower weight; for the control, the higher probability of being treated, the larger the magnitude of the (negative) weight.
+The weights sum to zero because the treatment regression includes an intercept. Orthogonality to the fitted values gives $\sum_i D_i(D_i-\hat d_i)=\sum_i(D_i-\hat d_i)^2$. Provided this sum is positive, the weights total $+1$ on the treated and $-1$ on the controls.
 
-If these weights are the same as the IPW weights, then we'll get $\tau_{reg}=\tau_{ATE}$.  However, they are usually different.
+For fitted values strictly between zero and one, the absolute regression weights and inverse probability weights rank observations the same way within each arm. They generally give different weighted contrasts. Even identical sample weights would establish agreement between estimators only. A causal interpretation requires identification assumptions.
 
 Another way to write this as weighted difference in means:
 
@@ -70,28 +70,24 @@ where, with $c = \sum (D_i - \hat d(X_i))^2$, the per-arm weights are $\tilde \o
 
 Because $\hat d(X_i)$ is from a linear probability model, it's possible that it's not between 0 and 1.  In that case, we can have negative weights.  The negative weights are a sign that the fitted linear comparison extrapolates.  For example, $\hat d(X_i) > 1$ will cause the weight $(1-\hat d(X_i))/c$ to flip sign and become negative for a treated unit.  The linear probability model then predicts this unit to be treated with probability above one, which suggests it may have no close match among the controls.  It does not prove that: sampling noise and a misspecified linear model can also push $\hat d(X_i)$ outside $[0, 1]$, and conversely an in-range prediction does not establish common support.  The mirror image happens for a control unit with $\hat d(X_i) < 0$: its weight $-\hat d(X_i)/c$ flips to *positive*, so it enters the contrast on the same side as the treated.  Either way the unit contributes with the wrong sign.
 
-The negative weights are invisible unless we examine $\hat d(X_i)$ directly — which is to say, unless we look at the propensity score. A linear regression of $Y$ on $D$ and $X$ hides the extrapolation. So $\hat\tau_{\text{reg}}$ is a weighted average of outcomes with weights that differ from the ATE weights, and some of those weights may carry the wrong sign without the researcher knowing.
+We can check the signs by inspecting the linear fitted values from the treatment regression. The outcome regression table alone hides them.
 
 ##  Strata level weights
 
-@angrist-1998 has the strata-wise weights for OLS:
+With a full set of stratum indicators, @angrist-1998 gives the following weights. We sum over strata containing both treatment arms.
 
 $$ \hat \tau_{reg} = \frac{\sum_x \hat \tau_x \hat d(x) (1-\hat d(x)) \hat P(X=x)}{\sum_x  \hat d(x) (1-\hat d(x)) \hat P(X=x)} $$ {#eq-weights-ols-9}
 
-this shows that different from ATE, these weights are $\hat d(x) (1-\hat d(x)) \hat P(X=x)$.  The strata are weighted not only by $P(X_i=x)$, but also by the variance of treatment status.  When $\hat d(X_i)$ is close to .5, the weight is the largest.
+Each stratum receives weight proportional to its size times its treatment variance. Holding size fixed, the weight is largest at a treated share of one half. If all strata have a constant true effect, every normalized average of those effects agrees. The observed differences in means still contain sampling error.
 
-If there is no treatment effect heterogeneity, then it does not matter how you weight.  When there is treatment effect heterogeneity, this estimator could be very different from ATE.
-
-Shinkre and Hazlett show that Angrist's formula is a special case: it is exact when the probability of treatment is linear in $X$ (as in a saturated model with discrete $X$). They derive a more general formula, but the Angrist version suffices under linearity of $d(X)$.
+The analogous population formula holds when the conditional treatment probability lies in the span of the controls. The sample identity requires the fitted values to equal the realized stratum shares. A linear population propensity need not give exact equality in a sample.
 
 
 ## Recommended estimation approaches
 
-Under constant effects and linearity, $E[Y \mid X, D] = \beta_0 + \beta_1 X + \beta_2 D$, a regression of $Y$ on $D$ and $X$ recovers the ATE without further adjustment. When the linearity or constant-effects assumption fails, Shinkre and Hazlett suggest relaxing to *separate* linearity — allowing different intercepts for $Y(0)$ and $Y(1)$. Under that weaker assumption, several estimators are unbiased for the ATE.
+Assume consistency, unconfoundedness and overlap. When the conditional mean is linear with parallel slopes in both arms, the population coefficient on $D$ equals the ATE. Separate linearity allows each arm its own intercept and slopes.
 
-The interaction [@lin-2013] estimator regresses $Y$ on $D$, $\tilde X = X - \bar X$, and $D \tilde X$; the coefficient on $D$ is the ATE. The imputation estimator fits separate regressions for treated and control, predicts counterfactual outcomes for the other group, and takes the average difference — algebraically, it returns the same estimate. Stratification and g-computation do the same for discrete $X$: compute the stratum-level difference in means and weight by the stratum probability.
-
-All of these still rely on linearity within each arm. When that fails, matching (e.g. mean-balancing) or nonparametric estimation is needed.
+The interaction estimator [@lin-2013] uses $D$, $\tilde X = X - \bar X$ and $D\tilde X$. With full rank, the coefficient on $D$ equals the sample average of the predicted differences from separate arm regressions using the same controls and observations. Both estimate the ATE under the stated assumptions and correct arm models. For saturated discrete controls we average the observed stratum contrasts using sample stratum shares, provided both arms occur in each stratum.
 
 ## A worked example
 
@@ -141,16 +137,13 @@ Both give 2.084644, identical to seven digits, confirming
 $\hat\tau_{reg} = \sum \omega_i Y_i$. (Both sit a little above the true 2;
 with $n=500$ and a constant effect that is sampling noise, not weighting.)
 
-Plotting `omega_reg` against `ipw` for treated and control units separately shows
-the two weighting schemes move in the same direction but are not proportional.
+We plot the signed regression weights against the positive inverse probability weights, separately for treated and control observations.
 
-Be careful about what that does and does not establish. Non-proportional weights
-are *necessary* for $\hat\tau_{reg}$ to differ from the ATE, not sufficient. In
-this example the effect is constant at 2, so every unit's effect is the same
-number and any weights that form a difference of means return that number:
-$\hat\tau_{reg}$ and the ATE coincide here no matter how oddly the weights are
-distributed. A weighting problem needs two ingredients, and this design has only
-one. The section after next supplies the other.
+Every normalized average of the true effects equals 2. Regression weights act on observed outcomes. In this design they cancel the intercept and the term in $X$, giving
+
+$$\hat\tau_{reg} = 2 + \sum_i \omega_i \varepsilon_i.$$
+
+The weighted shocks contribute 0.084644 in this draw. That explains why we estimate 2.084644 even though the effect is 2 for everyone.
 
 ```{r}
 #| label: fwl-weights-plot
@@ -167,16 +160,9 @@ plot(ipw[dat$D == 0], omega_reg[dat$D == 0],
 par(mfrow = c(1, 1))
 ```
 
-Both panels slope upward and neither is a straight line through the origin: the
-two schemes rank units the same way but do not scale together, which is the
-whole content of $\hat\tau_{reg} \neq \hat\tau_{ATE}$.
+The treated panel slopes upward. The control panel slopes downward because we plot the signed control weights. Within each arm the absolute weights rank observations in the same order. Before the common rescaling of the IPW weights, the ratio of the absolute regression weight to the IPW weight is $\hat d_i(1-\hat d_i)/c$. The ratio varies across observations here. Different weights can still yield the same contrast.
 
-Note also what this example does *not* show. Here $\hat d(X_i)$ stays inside
-$[0.062, 0.994]$, so every weight keeps its expected sign and the negative-weight
-problem discussed above never materializes. That is a property of this particular
-design, not a reassurance. We now strengthen the selection from
-$\Lambda(0.5X)$ to $\Lambda(3X)$, holding everything else fixed, and the linear
-probability model starts predicting outside the unit interval:
+In the first draw, fitted values range from 0.0616 to 0.9940. Every weight has its expected sign. We now draw a new sample with seed 2 and strengthen selection from $\Lambda(0.5X)$ to $\Lambda(3X)$. The linear fit produces values outside the unit interval.
 
 ```{r}
 #| label: fwl-negative-weights
@@ -198,40 +184,23 @@ data.frame(
 )
 ```
 
-The fitted probabilities now run from $-0.367$ to $1.445$. Twenty-eight units
+The linear fitted values now run from $-0.367$ to $1.445$. Twenty-eight units
 fall below zero and 42 rise above one, and the wrong-sign counts match those two
 numbers exactly: 42 treated units carry a negative weight and 28 control units
-carry a positive one. That is not a coincidence but the mechanism described
-above — every unit with $\hat d > 1$ here is treated, every unit with
-$\hat d < 0$ is control, and each flips the sign of its own contribution. In
+carry a positive one. In this draw every observation with $\hat d>1$ is treated and every one with $\hat d<0$ is a control. The counts need not agree in other samples. In
 total 70 of 500 observations, 14% of the sample, enter the contrast on the wrong
 side.
 
-Those units are the ones with no counterpart in the other arm, and a plain
-regression of $Y$ on $D$ and $X$ gives you no indication that they are there.
-Nothing in the coefficient table changes appearance; only looking at
-$\hat d(X_i)$ reveals it.
+The true treatment probability is strictly between zero and one at every finite $X$. The sign reversals tell us about the linear fit. They do not establish a failure of population overlap.
 
-This is a property of the *regression* weights specifically, and the reason is
-worth being explicit about. $\hat d(X_i)$ here is not a propensity score we chose
-to estimate with a linear probability model; it is the object OLS implicitly
-uses, because the FWL residualisation of $D$ on $X$ *is* a linear regression.
-Linear fitted values are not confined to $[0,1]$, so out-of-range values, and
-with them wrong-sign weights, are always available to OLS. Genuine IPW weights
-built from a logit or probit propensity score cannot do this: $\hat\pi(X)$ lies
-strictly inside $(0,1)$ by construction, so $1/\hat\pi$ and $1/(1-\hat\pi)$ stay
-positive. IPW has its own failure mode when $\hat\pi$ approaches 0 or 1 — weights
-explode, and the estimate rests on a handful of observations — but it is a
-visible one. The `ipw` vector plotted above is deliberately built from the same
-linear $\hat d$ so that the two weighting schemes are comparable unit by unit; it
-is a diagnostic device, not the IPW estimator one would actually run.
+OLS uses the residual $D_i-\hat d_i$ from projecting treatment on the controls. Its sign reverses for a treated observation when $\hat d_i>1$ and for a control when $\hat d_i<0$. A saturated regression on strata fits the treatment share in each stratum. Those shares lie in $[0,1]$. A linear regression on the original covariates can give fitted values outside that interval.
+
+With a finite logit or probit index, the fitted propensity lies strictly between zero and one. Both inverse probabilities are positive, though they can be very large near the endpoints. We used the same linear fit in the `ipw` plot to compare the two formulas observation by observation.
 
 
 ## When the weights actually bite
 
-Neither example so far has shown $\hat\tau_{reg}$ miss the ATE, because neither
-had heterogeneous effects. This one does, and it is built on discrete $X$ so that
-every quantity in this chapter can be computed exactly rather than approximated.
+We now let the effect vary across three strata. This lets us calculate the population targets exactly and separate the weighting difference from sampling variation.
 
 Let $X \in \{0, 1, 2\}$ with probabilities $0.4, 0.3, 0.3$; let the treatment
 probability be $d(x) = 0.5, 0.1, 0.9$; and let the effect be
@@ -288,40 +257,26 @@ data.frame(population_ATE = sum(px * tx),
            lin_interaction = tau_lin, row.names = NULL)
 ```
 
-The OLS coefficient is 2.08 against a population ATE of 2.80. It is not a noisy
-estimate of the ATE; it is a precise estimate of something else. Angrist's
-formula predicts 2.052 from the population quantities alone, and the regression
-delivers 2.082 — the gap between those two is sampling noise, while the gap
-between either of them and 2.80 is the weighting problem. The regression is
-answering a question about the stratum where treatment happens to be most
-balanced, and nothing in its output says so.
+The population coefficient is 2.051948. The gap from the ATE of 2.80 reflects the different weights on the three strata. Using the sample sizes and treatment shares with the true stratum effects changes the coefficient by $-0.001145$. Outcome noise adds $0.031354$. The sample regression gives 2.082158.
 
 The example also bounds what can be said about ATT and ATU. Here the ATT and the
 ATU are 2.8 as well: $P(D=1) = 0.5$, and the ATT is
 $(0.2 \times 1 + 0.03 \times 4 + 0.27 \times 4)/0.5 = 2.8$, with the ATU the same by
-symmetry. So the OLS coefficient of 2.05 is not a weighted average of the ATT and
+symmetry. So the population OLS coefficient of 2.05 is not a weighted average of the ATT and
 ATU either. Unconfoundedness holds by construction. What fails is the linearity
 the ATT/ATU representation of @sloczynski-2022 needs: the stratum effects 1, 4, 4
 at propensities 0.5, 0.1, 0.9 are not linear in the propensity score.
 
-The two recommended estimators recover the ATE, and recover it identically:
-g-computation and Lin's interaction estimator both return 2.840, against a
-realised sample ATE of 2.814. That they agree to every printed digit is the
-algebraic equivalence noted in the previous section, not a coincidence of this
-draw. Both work here because the saturated model in a discrete $X$ satisfies
-separate linearity exactly — each arm's conditional mean is linear in the stratum
-dummies, since it is *saturated* in them.
+G-computation and the interaction estimator both give 2.840. The realised sample ATE is 2.814. The two estimators agree because they average the same fitted contrasts with the same sample shares.
 
-The practical reading is that the weighting problem needs heterogeneity and
-non-proportional weights together. The first two examples had the weights; this
-one adds the heterogeneity, and the cost appears immediately. Since one rarely
-knows in advance whether effects are heterogeneous, the cheap insurance is to run
-the interaction or imputation estimator by default: under constant effects it
-returns what OLS would have returned, and under heterogeneity it returns the ATE
-that OLS would have missed.
+With $v(X)=d(X)(1-d(X))$, the population gap under the saturated model is
+
+$$\tau_{reg}-\tau_{ATE}=\frac{\operatorname{Cov}(v(X),\tau(X))}{E[v(X)]}.$$
+
+Variation in both quantities is necessary for a gap. Their covariance can still be zero. For example, with three equally likely strata, propensities $(0.5,0.1,0.9)$ and effects $(2,1,3)$, both targets equal 2.
 
 ## Summary
 
-The OLS coefficient on a treatment dummy, with covariates entered linearly, is a weighted sum of outcomes. The weights come from residualizing treatment on the covariates. With a saturated set of stratum indicators, OLS weights each stratum’s treatment contrast by the variance of treatment in it, $d(x)(1-d(x))$, as well as by its size. That gives most weight to strata where treatment is close to 50-50. Because the implicit propensity is linear, it can leave $[0,1]$, and then units with no counterpart in the other group enter with the wrong sign, invisibly. The OLS coefficient differs from the ATE when these weights are not proportional to the ATE's weights and effects vary across strata.
+With saturated stratum indicators, OLS weights the contrasts by stratum size times treatment variance. In our example the population regression coefficient is 2.052 and the ATE is 2.80. The sample regression gives 2.082. G-computation and the interaction estimator each give 2.840.
 
-In the constant-effect example the weights reproduce the OLS coefficient of 2.08. Stronger selection puts 14% of the sample on the wrong side. In the heterogeneous discrete example the ATE is 2.80, and OLS gives 2.08, as Angrist's formula predicts, because it overweights the balanced stratum with the small effect. G-computation and Lin's interaction estimator both give 2.840. Running those by default costs nothing when effects are constant.
+With a linear treatment fit that is not saturated, the fitted values can leave the unit interval. Under stronger selection, 14% of the observations carry the wrong sign. With constant effects, even correctly specified regressions can yield different estimates in a given sample. In our first draw the centered interaction gives 2.086502 and additive OLS gives 2.084644. Allowing separate slopes can cost precision when parallel slopes are correct.

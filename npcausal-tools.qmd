@@ -10,13 +10,11 @@ In other posts, I have discussed some methods involving machine learning, such a
 
 ## Identification
 
-First suppose we have a "target" parameter in mind, which is some function of the some unknown distribution $P^*$, called a functional, say $\psi^*(P^*)$. For example ATE, $E(Y^1- Y^0)$.
+Identification expresses a causal target as a functional of the observed law. Under consistency, conditional exchangeability and positivity, write $\mu_a(x)=E[Y\mid X=x,A=a]$. Then
 
-The goal is to have $\psi^*(P^*)$ estimated by $\psi(\hat P)$, where $P$ is some observational distribution, and $\psi$ is some known function. This is called identification.
+$$ E[Y^a]=E[\mu_a(X)],\qquad E[Y^1-Y^0]=E[\mu_1(X)-\mu_0(X)]. $$
 
-For example, suppose we are interested in the ATE, $E[Y^1 - Y^0]$. The identification is done by deriving from $E(Y^a | X) = E(Y | X, A=a)$; basically from the target parameter, which is counterfactual, to something estimable from the observed variables in the sample. This identification can only be done with assumptions such as ignorability, positivity and consistency.
-
-In this case, $\psi^* = E(Y^a)$, and $\psi = E \{ E(Y | X) \}$.
+We average the arm-specific regression over the common covariate distribution. Replacing it with $E[Y\mid X]$ would average over the observed treatment assignment. Estimation comes after this identification step.
 
 ## Nonparametric estimation in a nutshell
 
@@ -24,25 +22,26 @@ After identification, we then need to find a way to construct a good estimator $
 
 Suppose we have a sample $Z$, which can be ${A,W,Y}$ (treatment, covariates, and outcome) in causal inference situation.
 
-We can use a parametric model, assuming we know what kind of distribution $P$ is. We assume $P=P_\theta$. Then we can use MLE to get $\psi(P_\theta)$. This is what we do in parametric modeling. But this can be too restrictive, we usually have no way of knowing how good $P_\theta$ is; in other words, the model can be misspecified thus the target parameter is estimated with bias.
+We can fit a parametric regression or learn the conditional means more flexibly. A plug-in estimate averages fitted responses. A one-step estimator adds an empirical influence-function correction. Under suitable assumptions the corrected estimator admits the following expansion.
 
-If we don't make any assumptions about the distribution, then we are in nonparametric world. The natural way to approximate $P$ is to use the empirical distribution $\hat P$. Then $\psi^*(\hat P)$ is the "plug-in" estimator. For example we can use sample mean to estimate the population mean, etc. The plug-in is often not the best choice *when the nuisance functions are estimated flexibly* (e.g. with machine learning): the plug-in then inherits the slow convergence rate of those nuisance estimates and carries a first-order regularization ("plug-in") bias, so it is generally not $\sqrt n$ consistent in that regime. (This is not a universal indictment of plug-in estimators: with a correctly specified, smooth parametric model a plug-in / g-computation estimator can itself be $\sqrt n$ efficient. The problem is specifically the flexible / high-dimensional nuisance case.)
+$$ \sqrt n(\hat\psi-\psi)=\sqrt n P_n(\phi)+o_P(1)\ \overset{d}{\longrightarrow}\ N(0,\operatorname{Var}(\phi)) $$ {#eq-npcausal-tools-1}
 
-Another choice is nonparametric estimator based on influence function. The nice thing about this type of estimators based on efficient influence function is that they are often $\sqrt n$ consistent, meaning they converge to the truth as fast as $\sqrt n$ rate. This means $\hat \psi - \psi$ not only goes to 0 with $n$ goes to infinity, but also as fast as $1/ \sqrt n$ goes to 0. Why does this matter? Because we have limited sample size, when we are based on asymptotics, the faster the bias goes to 0 the smaller sample size we need.
-
-If we have an estimator such that $$ \sqrt n (\hat \psi - \psi) = \sqrt n P_n(\phi) + o_P(1) \rightarrow N(0, var(\phi))$$ {#eq-npcausal-tools-1}
-
-Then this estimator is $\sqrt n$ consistent and asymptotically normal; and $\phi$ is the influence function. The efficient influence function is the one with variance at the lower bound (similar to parametric case for Cramer-Rao lower bound).
+Here $\phi$ has mean zero and finite variance, and we assume independent identically distributed observations. Efficiency requires the efficient influence function for the model.
 
 Consider the mean of the treated potential outcome, $\psi = E \{ E(Y | X, A=1) \} = E[Y^1]$.  Its efficient influence function is $$\phi_1 (Z; P) = \frac{A}{\pi (X)} \{ Y - \mu_1 (X) \} + \mu_1(X) - \psi$$ {#eq-npcausal-tools-2} where $\pi (X) = P(A=1 | X)$ the propensity score model, $\mu_1 (X) = E(Y |X, A=1)$, the outcome model.  The ATE $E[Y^1 - Y^0]$ has efficient influence function $\phi_1 - \phi_0$, where $\phi_0$ is the analogous control-arm term $\frac{1-A}{1-\pi(X)} \{ Y - \mu_0(X) \} + \mu_0(X) - E[Y^0]$ with $\mu_0(X) = E(Y|X,A=0)$.
 
-The idea of IF-based estimator is to use so called "one-step correction" to estimate the "plug-in" bias. The bias is approximated by first deriving the influence function; then based on the influence function, the bias can be estimated by using the influence function as a slope to the path from "plug-in" estimate to true parameter. This path can be non-linear; therefore this one-step correction may not be perfect, but it should be closer to the truth than the original estimate.
+The one-step correction removes a first-order bias term. It need not improve a particular estimate. For example, take a single stratum with treated mean 0.5 and treatment probability 0.75. If we fit a mean of 0.6 and a probability of 0.25, the expected corrected value is $0.6+(0.75/0.25)(0.5-0.6)=0.3$. The absolute error doubles.
 
-For example, an IF-based bias-corrected estimator $$\hat \psi = P_n [ \frac{A}{\hat \pi (X)} \{ Y - \hat \mu (X) \} + \hat \mu(X) ]$$ {#eq-npcausal-tools-3} where $P_n$ means sample mean. This is the familiar AIPW estimator. It is known to be doubly robust. Since we know the influence function, we can calculate its variance. Under asymptotic linearity, $\hat\psi - \psi \approx \frac1n \sum_i \phi_1(Z_i)$, so the variance of the estimator is approximately $\text{Var}(\phi_1)/n$; the influence function and the estimator do not have the same variance. We estimate the nuisance parameters, form $\hat\psi$, and divide the sample variance of the estimated influence values by $n$. This estimator is the treated-arm mean $E[Y^1]$; the ATE subtracts the analogous control-arm estimator, and its influence function is $\phi_1 - \phi_0$.
+The one-step estimator of the treated mean is
+$$
+\hat\psi_1=P_n\left[\hat\mu_1(X)+\frac{A}{\hat\pi(X)}\{Y-\hat\mu_1(X)\}\right].
+$$ {#eq-npcausal-tools-3}
 
-In this estimator, both $\hat \mu$ and $\hat \pi$ can be done using any estimator, such as machine learning.
+Here $P_n$ averages observations. To estimate the ATE, subtract the corresponding control-arm score before averaging. Under @eq-npcausal-tools-1 and mean-square consistency of the scores, we estimate the asymptotic variance of the estimator by dividing the sample variance of the row scores by $n$.
 
-The IF based estimator only works if either $\phi(P)$ is not too complex (empirical processes theory involved, a lot of difficult situations won't apply), or we separate $\hat P$ and $P_n$ to prevent overfitting. The latter is by sample splitting. Sample splitting is usually preferred because it needs less assumption than empirical processes. The idea is to split the sample, do estimation of nuisance parameters (such as $\mu$ and $\pi$) in one sample, and construct estimator in the other. Cross-fitting controls the empirical-process term. It does not remove the other requirements: the nuisance errors must shrink fast enough that their product is $o_p(n^{-1/2})$, and overlap must hold. Under those conditions the EIF-based estimator is $\sqrt n$ consistent and asymptotically normal, with variance $\text{Var}(\phi)/n$.
+For fixed fitted functions the conditional mean error of the corrected treated-arm score is $(\hat\pi-\pi)(\hat\mu-\mu)/\hat\pi$. With fitted probabilities bounded away from zero, a sufficient rate for negligible drift is $\|\hat\pi-\pi\|_2\|\hat\mu-\mu\|_2=o_P(n^{-1/2})$. The control arm requires the corresponding bound for $1-\hat\pi$.
+
+Cross-fitting evaluates each score on rows left out of its nuisance fits. With iid rows, a fixed number of folds independent of the observations, finite second moments and conditional mean-square convergence of the fitted scores, the centered estimation error within each fold is negligible on the root-$n$ scale. The training sets can overlap. We still need to control the conditional drift, for example by the product rate above. For a normal interval we also need positive limiting variance.
 
 Unfortunately influence function is hard to derive for different situations. Ed Kennedy has done a lot of work on using IF on causal inference <http://www.ehkennedy.com/>. Here we use his "npcausal" package.
 
@@ -57,9 +56,7 @@ $A \sim \text{Bernoulli}(\Lambda(-0.4 + 0.2w_2 + 0.15w_3 + 0.2w_4 + 0.15w_2w_4))
 and both potential outcomes are Bernoulli with the same logit index shifted by
 the treatment,
 $Y(d) \sim \text{Bernoulli}(\Lambda(-1 + d - 0.1w_1 + 0.3w_2 + 0.25w_3 + 0.2w_4 + 0.15w_2w_4))$.
-Both nuisance functions are nonlinear in the covariates, which is what makes
-flexible estimation worthwhile. Since both potential outcomes are simulated, the
-realized-sample effect is known: 0.203.
+We round the two uniform draws to three decimals. The realized mean of $Y(1)-Y(0)$ is 0.203. Averaging the two conditional probabilities' difference over these same covariates gives 0.19545. The former includes the Bernoulli draws.
 
 ```{r}
 #| label: chunk1
@@ -150,7 +147,7 @@ SL.plugin<-mean(SL.outcome.1-SL.outcome.0)
 SL.plugin
 ```
 
-The plug-in estimate is 0.2050 against the realized 0.203. It's not too far from the truth in this case — but this calculation supplies no standard error, and the regularisation bias of the SuperLearner passes straight into the average with nothing to correct it.
+The plug-in estimate is 0.2050. Its error relative to the mean conditional effect includes the average of the two fitted regression errors with opposite signs. This calculation supplies no standard error.
 
 ```{r}
 #| label: chunk5.1
@@ -214,7 +211,7 @@ The manual AIPW gives 0.2123 with a 95% interval of $[0.1511, 0.2735]$, and
 interval of $[0.1552, 0.2730]$. It also reports the two arm means separately,
 $E[Y(0)] = 0.5720$ and $E[Y(1)] = 0.7861$.
 
-The results from "npcausal" are almost the same as the manual results. Two clarifications. First, the manual estimator above *is* bias-corrected in the relevant sense: AIPW is exactly the one-step correction of the plug-in estimator using the efficient influence function. What we did *not* do is **cross-fitting** (sample splitting), which is a separate device. Second, that matters for inference: because the manual example fits the SuperLearner nuisances on the *full* sample and then uses `sd(IF)/sqrt(n)`, the resulting confidence interval is only valid under empirical-process (Donsker) conditions that flexible ML learners typically violate. With cross-fitting, the influence-function variance is valid without those conditions. "npcausal" does the cross-fitting for you when you set `nsplits > 1` (here `nsplits = 1` turns it off, for comparison with the manual full-sample version).
+The manual calculation uses the full-sample ensemble predictions. Its internal cross-validation chooses ensemble weights. The `IF` vector holds uncentered effect scores. Subtracting their mean gives the empirical influence values. With `nsplits=1`, `npcausal` also reuses the training rows for evaluation, but fits separate outcome regressions by arm. In version 0.1.0 it requests a binomial model for assignment and leaves SuperLearner at its Gaussian default for outcomes. The manual fit requests a binomial outcome model with treatment included as a predictor. The name `SL.ranger` also refers to different functions. Inside `npcausal` it fits a regression forest to the numeric response. The manual propensity ensemble uses the probability forest in `SuperLearner`.
 
 ```{r}
 #| label: chunk8
@@ -227,9 +224,7 @@ The results from "npcausal" are almost the same as the manual results. Two clari
 aipw2<- ate(y=Y, a=A, x=W, nsplits=10, sl.lib=SL.library)
 ```
 
-With `nsplits=10` the cross-fitted estimate is essentially unchanged, 0.2146 against 0.2141. That is
-the reassuring case: cross-fitting is insurance against overfitting bias, and
-when the nuisance models are not badly overfitted it costs nothing.
+Ten-fold cross-fitting gives 0.2146 with a standard error of 0.0333. The estimate changes little and the estimated standard error rises from 0.0300. One example cannot establish the cost of splitting.
 
 ### TMLE
 
@@ -249,9 +244,7 @@ TMLE<- tmle(Y=data$Y,A=data$A,W=W, family="binomial", Q.SL.library=SL.library, g
 TMLE$estimates$ATE
 ```
 
-TMLE gives 0.2118 with a 95% interval of $[0.1492, 0.2744]$ — within 0.003 of
-both AIPW versions, as it should be, since all three solve the same efficient
-influence-function equation and differ only in how.
+TMLE gives 0.2118 with a 95% interval of [0.1492, 0.2744]. It updates the fitted means and averages their contrast. AIPW adds a residual correction directly. They use related estimating equations with different fitted functions. Their agreement here is empirical.
 
 ### DoubleML
 
@@ -263,11 +256,11 @@ $$ y_i = \theta d_i + g_0(x_i) + \eta_i $$ {#eq-npcausal-tools-4}
 
 $$ d_i = m_0(x_i) + v_i $$ {#eq-npcausal-tools-5}
 
-This model is quite general, except it does not allow interaction of $d$ and $x$; therefore no heterogeneous treatment effect across $x$. But "DoubleML" implements more than partially linear model, it actually allows for heterogeneous treatment effects, in models such as interactive regression model.
+With $E[\eta\mid D,X]=0$ and $E[v\mid X]=0$, the first equation specifies a constant conditional mean contrast. Under conditional exchangeability and consistency this is a constant conditional treatment effect on the outcome scale. The partialling-out coefficient remains a well-defined projection under heterogeneity if the treatment residual has positive variance.
 
-The basic idea of doubleML is to use any machine learning algorithm to estimate outcome equation ($l_0(X) = E(Y | X)$) and treatment equation ($m_0(X) = E(D | X)$). Then get the residuals, namely $\hat W=Y-\hat l_0(X)$ and $\hat V = D - \hat m_0(X)$.
+Use other folds to estimate $l_0(X)=E[Y\mid X]$ and $m_0(X)=E[D\mid X]$. On the held-out rows, form $\hat W=Y-\hat l(X)$ and $\hat V=D-\hat m(X)$.
 
-Then regress $\hat W$ on $\hat V$. Based on FWL theorem, you get $\hat \theta$.
+Regress the held-out outcome residuals on the corresponding treatment residuals without an intercept. The partialling-out score below gives this coefficient directly.
 
 An important component here is to specify a Neyman-orthogonal score function. For the regression of $\hat W$ on $\hat V$ just described, it is the partialling-out score of @robinson-1988, the product of the outcome residual net of $\theta$ times the treatment residual and the treatment residual:
 
@@ -275,9 +268,9 @@ $$\psi (W; \theta, l, m) = \bigl((Y - l(X)) - \theta (D - m(X))\bigr)(D-m(X)) $$
 
 This is `DoubleMLPLR`'s default, `score = "partialling out"`. The alternative `"IV-type"` score, $(Y - D\theta - g(X))(D - m(X))$, uses the nuisance $g_0(X) = E[Y - D\theta_0 \mid X]$ in place of $l_0(X)$.
 
-The estimator $\hat \theta$ is obtained by solving the equation that sets the sample mean of this score function to 0.
+At fixed $\theta$, replacing the true regressions by $l_0+r$ and $m_0+s$ changes the conditional mean of @eq-npcausal-tools-6 by $s(r-\theta s)$. There is no first-order term. Solving the sample equation gives $\hat\theta=\sum_i\hat W_i\hat V_i/\sum_i\hat V_i^2$.
 
-And the variance of this score function is used as the variance of the doubleML estimator's variance.
+For score $\psi_i$ and sample derivative $J=-P_n[(D-\hat m(X))^2]\ne0$, the estimated variance is $P_n[\psi_i^2]/(nJ^2)$ for this independent sample and one partition. The derivative rescales the score.
 
 ```{r}
 #| label: chunk10
@@ -309,29 +302,23 @@ library(mlr3learners)
 # suppress messages from mlr3 package during fitting
 lgr::get_logger("mlr3")$set_threshold("warn")
 
-learner = lrn("regr.ranger", num.trees=500,  max.depth=5, min.node.size=2)
-ml_g = learner$clone()
+learner = lrn("regr.ranger", num.trees=500, max.depth=5, min.node.size=2, num.threads=1)
+ml_l = learner$clone()
 ml_m = learner$clone()
 
-learner = lrn("regr.glmnet")
-ml_g_sim = learner$clone()
-ml_m_sim = learner$clone()
-
 set.seed(3141)
-obj_dml_plr = DoubleMLPLR$new(dml_data, ml_g=ml_g, ml_m=ml_m)
-obj_dml_plr$fit()
+obj_dml_plr = DoubleMLPLR$new(dml_data, ml_l=ml_l, ml_m=ml_m)
+obj_dml_plr$fit(store_predictions=TRUE)
 print(obj_dml_plr)
 ```
 
-Note: this example (and the EAGeR example below) both have a **binary** treatment `A` and outcome `Y`, but `DoubleMLPLR` assumes a partially linear model with a single constant effect `theta` and continuous-style regression learners (`ml_g`, `ml_m`) for both nuisance functions. The more appropriate DoubleML estimator for a binary treatment/outcome is the Interactive Regression Model, `DoubleMLIRM`, which uses classification learners for the propensity score and allows heterogeneous treatment effects. `DoubleMLPLR` will still run and often gives a reasonable ATE-like summary, but `DoubleMLIRM` is the estimator actually designed for this setting.
+With binary treatment and heterogeneous risk differences, the population partialling-out target is $E[e(X)(1-e(X))\tau(X)]/E[e(X)(1-e(X))]$. Summing over the rounded covariate distribution gives a population ATE of 0.19584 and a projection of 0.20441. Substituting the true propensities and conditional risk differences at our sample covariates gives 0.20385 for the projection. The fitted PLR coefficient is 0.23271. For the marginal ATE we can use an interactive regression score such as `DoubleMLIRM`. The choice depends on the target.
 
 ## EAGeR trial simulation (AIPW package)
 
 This simulation is based on a package "AIPW", which has a simulation data "eager_sim_rct". $A$ denotes the binary treatment assignment, $Y$ is the binary outcome, and $W_g$ represents the covariate that affects the treatment assignment, which in our case was deemed to be the eligibility stratum indicator, sampled with replacement from the EAGeR Trial. Similarly, $W_Q$ is a set of baseline prognostic covariates, which were also sampled with replacement from the EAGeR Trial, and includes the number of prior pregnancy losses, age, number of months of trying to conceive prior to randomization, body mass index (weight (kg)/height (m)2), and mean arterial blood pressure (denoted W1...5 , respectively).
 
-Data and the true risk difference. Unlike the simulation above, this example uses simulated trial data: 1,228 observations with a binary treatment and outcome, and the
-package records the risk difference used to generate it, so we again have a
-target to check against.
+We have 1,228 observations with binary treatment and outcome. The package records a risk difference of 0.13246.
 
 ```{r}
 #| label: chunk12
@@ -434,7 +421,7 @@ library(npcausal)
 aipw<- ate(y=data$Y, a=data$A, x=W, nsplits=1, sl.lib=SL.library)
 ```
 
-The results from "npcausal" are almost the same as the manual results. Two clarifications. First, the manual estimator above *is* bias-corrected in the relevant sense: AIPW is exactly the one-step correction of the plug-in estimator using the efficient influence function. What we did *not* do is **cross-fitting** (sample splitting), which is a separate device. Second, that matters for inference: because the manual example fits the SuperLearner nuisances on the *full* sample and then uses `sd(IF)/sqrt(n)`, the resulting confidence interval is only valid under empirical-process (Donsker) conditions that flexible ML learners typically violate. With cross-fitting, the influence-function variance is valid without those conditions. "npcausal" does the cross-fitting for you when you set `nsplits > 1` (here `nsplits = 1` turns it off, for comparison with the manual full-sample version).
+The manual estimate is 0.13104 and the result with one fold is 0.12975. Both use training observations in the final score average.
 
 ```{r}
 #| label: chunk17
@@ -446,6 +433,8 @@ The results from "npcausal" are almost the same as the manual results. Two clari
 
 aipw2<- ate(y=data$Y, a=data$A, x=W, nsplits=10, sl.lib=SL.library)
 ```
+
+The ten-fold estimate is 0.12957 with standard error 0.03322.
 
 ### DoubleML
 
@@ -479,27 +468,21 @@ library(mlr3learners)
 # suppress messages from mlr3 package during fitting
 lgr::get_logger("mlr3")$set_threshold("warn")
 
-learner = lrn("regr.ranger", num.trees=500,  max.depth=5, min.node.size=2)
-ml_g = learner$clone()
+learner = lrn("regr.ranger", num.trees=500, max.depth=5, min.node.size=2, num.threads=1)
+ml_l = learner$clone()
 ml_m = learner$clone()
 
-learner = lrn("regr.glmnet")
-ml_g_sim = learner$clone()
-ml_m_sim = learner$clone()
-
 set.seed(3141)
-obj_dml_plr = DoubleMLPLR$new(dml_data, ml_g=ml_g, ml_m=ml_m)
-obj_dml_plr$fit()
+obj_dml_plr = DoubleMLPLR$new(dml_data, ml_l=ml_l, ml_m=ml_m)
+obj_dml_plr$fit(store_predictions=TRUE)
 print(obj_dml_plr)
 ```
 
-Note: as with the earlier PLR example, `A` and `Y` here are **binary** (this is the simulated EAGeR trial data), so `DoubleMLIRM` (which uses classification learners for the propensity score and allows heterogeneous effects) would be the more appropriate DoubleML estimator than `DoubleMLPLR`'s partially linear, constant-effect model — see the note above.
+Here PLR gives 0.12505 with a standard error of 0.03292. With constant assignment probability the overlap weights would be constant. The simulated trial uses eligibility in the assignment mechanism. The observed treatment shares are 138/566 and 516/662 in the two strata. We cannot infer equality of the projection and the ATE from randomization alone.
 
 ## Summary
 
-Identification turns a causal target, such as $E(Y^1 - Y^0)$, into a functional of the observed distribution. A plug-in estimate of that functional from machine-learning nuisance fits inherits their regularization bias and the calculation here supplies no standard error. In a randomized trial the plug-in difference of arm means has the usual two-sample standard error. Influence-function estimators correct the bias with a one-step term. AIPW from `npcausal`, TMLE and DoubleML are all of this kind, and sample splitting keeps overfitting out of the correction. DoubleML's partially linear model assumes a constant effect, so with a binary treatment and outcome its interactive model is the better fit.
-
-In the simulation with a realized effect of 0.203, the plug-in gives 0.2050, AIPW 0.2123 by hand and 0.2141 from `npcausal`, and TMLE 0.2118, a range of 0.0023 across the two AIPW estimates and TMLE. Cross-fitting barely changes the estimate here. In the simulated EAGeR trial data the plug-in gives 0.1186 against a true risk difference of 0.1325, and the one-step corrections move it toward the truth: 0.1310 by hand, 0.1297 from `npcausal` and 0.1296 with 10-fold cross-fitting.
+The manual one-step correction, the package implementation and targeting all depend on fitted nuisance functions. We report how we partitioned the data and which population contrast each score identifies. The estimates in these two simulations do not establish a general ranking.
 
 ---
 

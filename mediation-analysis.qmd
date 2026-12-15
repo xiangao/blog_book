@@ -11,7 +11,7 @@ The traditional mediation model has two equations:
 $$ Y = a X + b M + \epsilon_1 $$ {#eq-mediation-analysis-1}
 $$ M = c X + \epsilon_2 $$ {#eq-mediation-analysis-2}
 
-The effect of $X$ on $Y$ decomposes into a direct effect and an indirect effect through $M$. The classical approach is [Baron and Kenny's](http://davidakenny.net/cm/mediate.htm) four-step procedure. Modern implementations use SEM to estimate both equations jointly, as in R's `lavaan` and Stata's `sem`.
+Substituting the second linear equation into the first gives a reduced-form slope $a+bc$ when the combined disturbance is orthogonal to $X$. A causal interpretation of the two paths requires additional assumptions. We fit both equations using R's `lavaan` and Stata's `sem`.
 
 ```{r}
 #| echo: true
@@ -80,12 +80,12 @@ R's "mediation" package is for causal mediation analysis.  It uses simulation to
 
 Before reading the `mediate()` output causally, the following must hold (this is "sequential ignorability" plus the standard support and link conditions):
 
-1. **Treatment ignorability** — no unmeasured treatment–outcome confounding given covariates $W$.
-2. **Mediator ignorability** — no unmeasured mediator–outcome confounding given $W$ and treatment.
-3. **No treatment-induced confounding** — no variable affected by the treatment confounds the mediator–outcome relationship (this is the strong, often-violated condition).
-4. **Positivity** — both treatment and mediator have positive probability across $W$.
-5. **Consistency** — observed outcomes equal the corresponding potential outcomes.
-6. **Cross-world independence** — the condition underlying natural effects, which no single experiment can test.
+1. Conditional on baseline $W$, treatment is independent of the potential mediator and outcome responses.
+2. Given $W$ and treatment, there is no unmeasured mediator–outcome confounding.
+3. There is no treatment-induced mediator–outcome confounder in this identification argument.
+4. Both treatment levels under comparison have support at the relevant $W$. For each nested mean the mediator values generated under one treatment must have support in the outcome model under the other. For continuous variables we use densities and appropriate continuity.
+5. Observed mediator and outcome values agree with the corresponding potential values under the actions received.
+6. We need an assumption linking the potential response at $t$ to the mediator under $t'$. One sufficient condition is that, given $W$, the entire response function $m\mapsto Y(t,m)$ is independent of $M(t')$ for each pair of treatment levels. Randomizing treatment alone cannot verify it.
 
 Mediator ignorability and the no-treatment-induced-confounding condition are the ones that usually break, because the mediator is rarely randomized.
 :::
@@ -106,11 +106,11 @@ $$\eta_i(t) = Y_i(1, M_i(t)) - Y_i(0, M_i(t)) $$ {#eq-mediation-analysis-5}
 
 for treatment status $t=0,1$.  This is to say, given mediator status for each treatment status, what's the direct effect?
 
-Therefore there are four quantities estimated, direct and mediation effect for treated and control.
+The indices designate hypothetical treatment levels. They do not select subgroups by observed treatment. The two decompositions pair opposite reference levels,
 
-R's "mediation" needs users to feed two models, outcome model and mediation model.
+$$\tau_i=\delta_i(0)+\eta_i(1)=\delta_i(1)+\eta_i(0).$$
 
-If we study the same data, we would expect it returns the same estimates as the traditional methods.  However, the causal mediation models can be much more flexible in outcome and mediation models.
+In the continuous simulation we compare $X=1$ with $X=0$. The linear models have no interaction, so both indirect effects are $bc$ and both direct effects are $a$. We supply these regressions to `mediate()`.
 
 ```{r}
 #| echo: true
@@ -133,15 +133,11 @@ produced. `mediate()` then reports ACME 0.35684 (against a true 0.35), ADE
 0.28540 (against 0.30) and a total effect of 0.64224 (against 0.65), with the
 proportion mediated at 0.555. The simulation-based intervals all exclude zero.
 
-The point is that on this data the causal machinery adds nothing — which is the
-right outcome for a DGP with no confounding, a linear outcome model and no
-treatment-mediator interaction. Its value appears when those conditions fail.
+The fitted path product is 0.35716 and the fitted total is 0.64274. The small differences reflect simulation of the regression parameters. Agreement between implementations cannot establish the causal assumptions.
 
 ## Binary outcome
 
-For example, in the case of binary outcome, the traditional approach will have difficulties.  We can estimate the outcome model and mediator model jointly, but the total effects are not easy to decompose into direct and indirect effect [see @imai-keele-tingley-2010, p. 320].
-
-The causal mediation analysis framework is much more general.
+Even with an additive probit index, a given change in the mediator can have different effects on the probability scale at the two treatment levels [@imai-keele-tingley-2010, p. 320]. We compute the nested response probabilities before taking differences.
 
 
 ```{r}
@@ -160,40 +156,21 @@ summary(med.out)
 
 ```
 
-Here the decomposition does something the linear example could not. The
-`framing` data has a binary outcome (`cong_mesg`, whether the subject sent a
-message to Congress) modelled by probit, with anxiety (`emo`) as the mediator.
-ACME comes out at 0.0813 under control and 0.0824 under treatment, both
-significant, while the direct effects are 0.0183 and 0.0194 with $p = 0.72$ and
-the total effect is 0.1007 with $p = 0.24$.
+In the 265 framing observations the mediator is anxiety and the binary outcome records sending a message to Congress. The two decompositions of the total risk difference agree,
 
-Read that pattern carefully: the *total* effect is not distinguishable from
-zero, and neither is the direct effect, yet the mediated effect clearly is. A
-study reporting only the total effect would have concluded the framing treatment
-did nothing. The proportion mediated is reported as 0.63, but note its interval
-runs from $-13.7$ to $4.3$ — a ratio whose denominator is indistinguishable from
-zero is not a usable quantity, and this is the standard reason not to lean on
-"proportion mediated".
+$$0.081341+0.019375=0.082417+0.018299=0.100716.$$
 
-"mediation" package has more functionalities, such as multilevel, interaction of treatment and mediator, etc.
+The simulation intervals for both indirect effects exclude zero. The direct intervals and the total interval [−0.0280, 0.2591] include zero. This leaves substantial uncertainty about the total. With only 100 draws the two-sided sign calculation moves in steps of 0.02. The value printed below $2\times10^{-16}$ means all simulated indirect effects had the same sign. Under the fitted normal coefficient simulation the two-sided sign probability is about 0.0004. In this additive probit model the sign of the indirect effect is the sign of the product of the two path coefficients.
 
-Stata's sem and gsem commands can model different situations, but the direct effect and indirect effects are not easy to compute, especially when you have binary outcome, or other non-continuous outcome situations.  They are not designed for causal mediation analysis.
+The control-reference proportion of 0.633 is the median of the simulated ratios. Dividing the reported point estimates gives 0.808. In 12 of the 100 draws the denominator is negative, and the ratio interval runs from −13.71 to 4.31. We report the risk differences.
 
 ## Going further: formal causal mediation
 
-The `mediation` package above implements sequential ignorability — a specific
-set of identifying assumptions. The [causal mediation chapter](causal-mediation.qmd)
-covers the assumptions more formally, introduces the controlled direct effect
-(CDE) and natural direct/indirect effects (NDE/NIE) using potential-outcome
-notation, and discusses identification with unmeasured mediator–outcome
-confounding. If your setting involves a non-binary outcome, treatment–mediator
-interaction, or you need a doubly-robust estimator, start there.
+The [causal mediation chapter](causal-mediation.qmd) discusses controlled and natural effects and the assumptions needed to identify them. Estimation with `mediate()` takes the identifying assumptions as given.
 
 ## Summary
 
-Classical mediation splits the effect of a treatment into a direct path and an indirect path through a mediator, estimated by two regressions or by SEM. Causal mediation defines the indirect and direct effects with potential outcomes. It needs sequential ignorability, meaning no unmeasured confounding of treatment or mediator, and no confounder of the mediator and outcome that treatment affects. The `mediation` package estimates these effects by simulation from an outcome model and a mediator model.
-
-In the linear simulation, `lavaan` and `mediation` agree: the indirect effect is about 0.357 against a true 0.35, and the direct effect 0.286 against 0.3. With no confounding and a linear model, the causal machinery adds nothing. With the binary outcome in the `framing` data, the mediated effect through anxiety is about 0.08 and significant, while the total effect is not. A study that reported only the total effect would have missed it. The proportion mediated is unusable there, because its denominator cannot be told apart from zero.
+Linear path products and potential-outcome contrasts agree in our additive simulation. For a binary outcome we compute both reference levels on the risk scale. We report the separate effects and their uncertainty, especially when the total may be near zero.
 
 ---
 

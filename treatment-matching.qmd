@@ -6,7 +6,7 @@ date: "2019-01-10"
 
 ## Treatment effects in observational studies
 
-Most economic data are observational. With unobserved confounders we need instrumental variables, but instruments are hard to find and harder to justify. Under conditional independence — no unobserved confounders given the covariates — we can proceed without them.
+Under consistency, conditional exchangeability and adequate overlap we can estimate causal contrasts by comparing outcomes at the same covariate values. Unmeasured confounding calls for additional assumptions or a different design. An instrumental variable is one possibility.
 
 Stata's `teffects` suite implements the standard estimators under conditional independence. (The companion `eteffects` handles endogenous treatment via a control-function approach with instruments.) This chapter walks through how `teffects` works.
 
@@ -29,7 +29,7 @@ margins r.mbsmoke
 
 The data here are `bweightex`, a 60-observation extract with birthweight as the outcome and maternal smoking as the treatment.
 
-`teffects ra` returns the same ATE as `margins r.mbsmoke` after the interacted regression: both give $-389.3099$ grams. The standard errors differ slightly, 37.01 against 36.14, because `teffects` accounts for the estimation of the outcome model differently from `margins`' delta method. The point estimate is the same object computed two ways.
+Both routes give $-389.3099$ grams. The standard errors are 37.01 and 36.14. The joint equations in `teffects ra` allow for heteroskedasticity and for variation in the covariate distribution over which we average. After the displayed `reg` command, `margins` uses the conventional OLS covariance matrix and holds the averaging covariates fixed.
 
 For the ATET (average treatment effect on the treated):
 
@@ -46,7 +46,7 @@ reg bweight i.mbsmoke##c.(prenatal1 mmarried mage fbaby)
 margins r.mbsmoke, subpop(mbsmoke)
 ```
 
-The ATET compares potential outcomes for the treated subpopulation, hence the `subpop(mbsmoke)` option in `margins`. Both routes give $-437.4721$, again identical, and again with slightly different standard errors (53.44 against 51.10). Note the ATET is 48 grams larger in magnitude than the ATE of $-389.31$: smoking mothers are drawn disproportionately from the groups where smoking does most damage.
+The ATET averages the fitted contrast over smoking mothers. Both routes give $-437.4721$, with standard errors of 53.44 and 51.10. The ATET is about 48 grams more negative than the ATE of $-389.31$. The fitted contrasts vary with the covariates, and the two averages use different covariate distributions.
 
 
 ### Inverse Probability Weighting (IPW)
@@ -54,9 +54,7 @@ The ATET compares potential outcomes for the treated subpopulation, hence the `s
 
 IPW has two steps. First, estimate the treatment model (typically logit) to obtain the propensity score. Second, use inverse-probability weights to compute the outcome difference between treated and control units.
 
-These steps produce consistent estimates of the effect parameters
-because the treatment is assumed to be independent of the potential
-outcomes after conditioning on the covariates.
+For consistency we also need a sufficiently accurate propensity model, overlap on the target population and regularity conditions for the weighted averages.
 
 We can manually conduct the two steps, but the nice thing about using Stata's teffects is that it takes account of the noise of estimating probability in the first step when calculating standard errors in the second step.
 
@@ -87,11 +85,17 @@ RA models the outcome; IPW models the treatment assignment. Doubly-robust estima
 
 Stata implements the AIPW combination of @robins-rotnitzky-1995 and the IPWRA combination of @wooldridge-2010-crosssection.
 
-The AIPW estimator augments the IPW estimator with a correction term built from the outcome model. Double robustness is best stated as a **consistency** property: AIPW is consistent if *either* the treatment model *or* the outcome model is correctly specified (not necessarily both). It is *not* that the correction term literally "goes to zero" when the treatment model is right and the outcome model is wrong — with a misspecified outcome model the correction term does not generally vanish. Rather, the two pieces are constructed so that the estimator's bias cancels in the limit as long as one of the two models is right.
+For one arm, write $D$ for its indicator, $e$ for its fitted probability and $a$ for its predicted mean. Its AIPW contribution has two equivalent forms,
 
-The IPWRA estimator uses IPW probability weights when performing RA. The weights do not affect the accuracy of the RA estimator if the treatment model is wrong and the outcome model is correct. The weights correct the RA estimator if the treatment model is correct and the outcome model is wrong.
+$$
+a+D(Y-a)/e=DY/e+(1-D/e)a.
+$$
 
-Here we run the two commands, then manually replicate both as a two-step ("plug-in") procedure. `teffects` estimates the treatment and outcome models jointly by GMM/ML, using the joint estimation to get standard errors that account for first-stage estimation noise; the manual two-step version below gets essentially the same point estimate but not the correct standard errors (for the same reason noted above for IPW).
+If the probability model is correct, the adjustment $(1-D/e)a$ to unnormalized IPW averages to zero in the limit. The residual correction $D(Y-a)/e$ to the predicted mean can have a nonzero limit when the outcome model is wrong. With overlap and suitable convergence and moment conditions, the difference between the two arm averages consistently estimates the ATE if either the probabilities or both outcome means are correct.
+
+IPWRA fits weighted outcome regressions within each arm and averages the predicted contrasts. With a correctly specified outcome mean, positive covariate-dependent weights preserve the population regression equations but can change precision. With correct inverse weights and an intercept in each regression, the population residual corrections average to zero.
+
+We compare the commands with manual fits using the same estimating equations. Both routes should agree on point estimates up to numerical accuracy. The joint estimating equations also account for first-stage estimation in the variance calculation.
 
 ```{r}
 #| label: stata-chunk4
@@ -152,36 +156,25 @@ gen aipw_i = mbsmoke*(bweight-mu1_aipw)/ps + mu1_aipw - (1-mbsmoke)*(bweight-mu0
 sum aipw_i
 ```
 
-The mean of `aipw_i` is $-239.0294$, matching `teffects aipw`'s ATE to four
-decimals. (One might expect a small gap, since `teffects` estimates the
-treatment and outcome models jointly while this is a two-step plug-in; here the
-point estimates coincide, and only the standard errors would differ.)
+The mean of `aipw_i` is $-239.0294$, matching the `teffects aipw` estimate to four decimals. The individual contributions use unweighted outcome fits. If we substitute the IPWRA fits, their weighted intercept equations make the two residual corrections sum to zero.
 
-The two doubly-robust estimators land within 0.3 grams of each other,
-$-238.77$ for IPWRA and $-239.03$ for AIPW, both about 8 grams away from plain
-IPW's $-230.69$.
+IPWRA and AIPW differ by about 0.26 grams. Both are about 8 grams below plain IPW. The IPW fit also uses a different link and covariate list, so this comparison changes more than the estimator.
 
-The unit-level `aipw_i` values are worth a glance before trusting the mean. They
-have a standard deviation of 1,618.6 and run from $-29{,}389$ to $+16{,}313$ —
-two orders of magnitude wider than the estimate itself. That spread comes from
-dividing residuals by $\hat p$ or $1-\hat p$ for units with extreme propensity
-scores. The average is well behaved, but it is an average over some very large
-individual terms, which is exactly why AIPW can be unstable when overlap is
-poor.
+The `aipw_i` contributions have a standard deviation of 1,618.6 grams and range from $-29{,}389$ to $+16{,}313$. Both extremes come from smokers with large outcome residuals and fitted smoking probabilities near 0.09. Small denominators can magnify the effect of a few observations.
 
 ## Matching
 
 Matching does not solve the endogeneity problem. It addresses selection on observables only; with unobserved confounders it does not help.
 
-What matching does is balance the covariate distributions across treatment and control groups. Regression does this too, but matching makes the lack of overlap visible — a plain regression can extrapolate far outside the support without warning. Running regression on a matched sample combines the strengths of both approaches.
+Matching aims to improve comparability on observed covariates. We still need to inspect balance and support after matching.
 
 Below we cover three matching methods in Stata: propensity score matching, nearest-neighbor matching, and coarsened exact matching.
 
 ### Propensity score matching
 
-Exact matching on all covariates is ideal but infeasible in high dimensions. @rosenbaum-rubin-1983 showed that the propensity score provides a scalar sufficient statistic, reducing the matching problem to one dimension.
+Exact matches on every covariate can be sparse. In the population, treated and control units have the same covariate distribution conditional on the true propensity score wherever both arms occur [@rosenbaum-rubin-1983]. Matching on a fitted score can leave substantial imbalance.
 
-Stata's `teffects psmatch` and `psmatch2` both estimate the propensity score, match, and compute the treatment effect with correct standard errors in one step.
+We compare two matching implementations. We use `psmatch2` to obtain match weights for a separate outcome regression. Its weighted regression standard error need not account for donor reuse and score estimation.
 
 ```{r}
 #| label: stata-chunk5
@@ -197,7 +190,7 @@ reg bweight mbsmoke   [aweight=_weight]
 
 ```
 
-`teffects psmatch` gives the ATT of smoking on birthweight, $-236.7848$ with a standard error of 26.58. The manual replication uses `psmatch2` with `logit` and `ties` (by default `teffects` includes all tied matches, while `psmatch2` keeps only one), then runs a weighted regression, and gives $-236.7848$ — the same to four decimals. Point estimates match; standard errors should be taken from `teffects`. The nearest-neighbour ATT sits close to the two doubly-robust ATEs above, $-238.8$ and $-239.0$, though it is a different estimand on a different subpopulation.
+With `logit` and `ties`, the weighted regression after `psmatch2` and the `teffects psmatch` command both give $-236.7848$ grams. The corresponding standard errors are 19.21 and 26.58. We use the matching procedure's reported standard error. This contrast averages over smokers, whereas the two augmented estimates above average over everyone.
 
 ### Nearest neighbor matching
 
@@ -216,7 +209,7 @@ teffects nnmatch  (bweight mmarried mage fbaby medu) (mbsmoke) , atet
 teffects psmatch (bweight) (mbsmoke mmarried mage fbaby medu), atet
 
 ```
-Note the specification difference: `nnmatch` lists covariates in the outcome parentheses, `psmatch` lists them in the treatment parentheses.
+The Mahalanobis match uses the four listed covariates directly. The second command uses them to estimate a logit score. This logit omits the quadratic age term in the previous match.
 
 ### Coarsened Exact Matching (CEM)
 
@@ -238,7 +231,7 @@ reg bweight mbsmoke   [aweight=cem_weights]
 
 ```
 
-CEM creates exact-match strata on coarsened covariates and generates weights for the final regression. The standard errors do not account for the matching step.
+Both arms occur in 135 of the 274 strata. We retain 827 smokers and 3,421 controls. The weighted contrast averages the within-stratum differences over retained smokers. It excludes 37 smokers. We get $-246.80$ grams with a regression standard error of 22.43 that holds the weights fixed.
 
 ## Modern matching in R: balance diagnostics and entropy weighting
 
@@ -269,7 +262,7 @@ m_out <- matchit(treat ~ age + educ + race + married + nodegree +
                  data = lalonde, method = "nearest", distance = "glm",
                  ratio = 1)
 
-# Balance table: standardized mean differences before and after matching
+# Continuous variables use standardized gaps and binary indicators use proportion gaps
 bal.tab(m_out, stats = c("mean.diffs", "variance.ratios"), thresholds = c(m = 0.1))
 
 # Love plot: visualize balance improvement
@@ -277,29 +270,13 @@ love.plot(m_out, stats = "mean.diffs", threshold = 0.1,
           abs = TRUE, var.order = "unadjusted")
 ```
 
-The love plot shows each covariate's standardized mean difference (SMD)
-before matching (open circles) and after (filled circles). The vertical line
-at SMD = 0.1 is the conventional threshold for "balanced." If post-matching
-points stay to the right of the line, the matching has not achieved adequate
-balance on those covariates, even if it reduced the imbalance, and a different
-specification is needed.
+The plot uses standardized mean differences for continuous variables and raw differences in proportions for binary indicators. A vertical line marks the chosen threshold of 0.1. We examine the covariates that exceed it.
 
-That is what happens here, which is why it is worth running the diagnostic
-rather than assuming. Matching does reduce the largest imbalances: `re74` falls to
-$-0.05$ and the black indicator to 0.37, from unadjusted SMDs of $-0.72$ and 0.64
-(printed in the matching chapter's balance table). It does not bring them all
-below 0.1. 1:1 nearest-neighbour matching on the
-propensity score leaves four of the nine covariates *above* the 0.1 threshold,
-`race` worst of all (an adjusted SMD of 0.37 for the black indicator), while
-discarding 244 of the 429 controls. Matching on a propensity score balances the
-score, not necessarily the covariates that went into it.
+For `re74` the standardized difference falls in magnitude from 0.721 to 0.050. The Black indicator's proportion difference falls from 0.640 to 0.373. Four of nine covariate contrasts remain above 0.1 in absolute value, and we drop 244 of 429 controls. Even the score differs by 0.974 standard deviations after this match.
 
 ### Entropy balancing
 
-Propensity score matching discards unmatched units and can reduce effective
-sample size substantially. **Entropy balancing** [@hainmueller-2012] keeps all
-units and reweights the control group so that weighted covariate moments
-exactly match the treatment group — without discarding anyone.
+Entropy balancing [@hainmueller-2012] chooses weights subject to specified moment constraints. Exact balance depends on feasibility. Even with positive weights on every observation, concentrated weights can reduce effective sample size.
 
 ```{r}
 #| echo: true
@@ -310,7 +287,7 @@ exactly match the treatment group — without discarding anyone.
 library(WeightIt)
 library(cobalt)
 
-# Entropy balancing: exact balance on means, variances, and covariances
+# Entropy balancing on the listed first moments
 w_out <- weightit(treat ~ age + educ + race + married + nodegree +
                     re74 + re75,
                   data = lalonde, method = "ebal", estimand = "ATT",
@@ -331,31 +308,26 @@ m_eb <- lm(re78 ~ treat + age + educ + race + married + nodegree +
 coeftest(m_eb, vcov = vcovHC(m_eb, type = "HC3"))["treat", ]
 ```
 
-Entropy balancing delivers on its promise here: the largest absolute
-standardized mean difference after weighting is **exactly zero**, since the
-weights are chosen to satisfy the mean-balance constraints as equalities. All
-429 controls are retained.
+All nine absolute differences round to zero at three decimals. All 429 controls retain positive weight. Their effective sample size is about 98.5. We balance the specified means. Variances and covariances require additional constraints.
 
 | Method | Pros | Cons |
 |---|---|---|
-| PSM (nearest neighbor) | Intuitive; respects overlap | Discards units; balance not guaranteed |
+| PSM (nearest neighbor) | Simple distance on a fitted score | Can pair distant units and leave imbalance |
 | CEM | Exact balance in bins | Requires discretizing continuous vars |
-| Entropy balancing | Exact mean balance; keeps all units | Weights can be extreme; no variance balance by default |
+| Entropy balancing | Targets selected moments when feasible | Weights can be extreme |
 | IPW (logistic) | Simple; relies only on the treatment model | Not doubly robust on its own; extreme weights if overlap is poor |
 | AIPW / IPWRA | Doubly robust: consistent if *either* the treatment or outcome model is correct | Needs both models specified; more moving parts |
 
-For most applications, entropy balancing or IPW with trimmed weights (via
-`WeightIt`'s `trim()`) is preferred over PSM: better effective sample size,
-guaranteed balance, and easy integration with doubly-robust estimators.
+Choose the target before comparing methods. Check the remaining imbalance and weight concentration. Capping weights can disturb balance and change the population represented by the weighted controls.
 
 See also the [weighting chapter](weighting-part2.qmd) for IPW estimators and
 the [OLS-ATE chapter](ols-ate.qmd) for regression-based approaches.
 
 ## Summary
 
-Under conditional independence, Stata's `teffects` estimates treatment effects by regression adjustment, inverse probability weighting, and the doubly robust AIPW and IPWRA, which are consistent if either model is right. It also offers propensity-score and nearest-neighbour matching. Each estimator can be reproduced by hand. The point estimates match exactly, and `teffects` adds standard errors that account for the first-stage estimation. Matching only handles selection on observables. Its value is to make the lack of overlap visible.
+We can estimate causal effects under consistency, conditional exchangeability and overlap, with additional model and sampling conditions for each estimator. AIPW and IPWRA allow either the propensity model or both outcome means to be correct. Reproducing a point estimate by hand does not establish that a second-stage regression gives its sampling uncertainty. Check support, balance and donor reuse after matching.
 
-In the birth-weight data, IPW gives $-230.7$ g, IPWRA $-238.8$ g and AIPW $-239.0$ g. The individual AIPW terms range over tens of thousands of grams, a warning about poor overlap. In R, 1:1 nearest-neighbour matching on the propensity score leaves four of nine covariates above the 0.1 balance threshold. Entropy balancing hits mean balance exactly and keeps every control.
+In the birth-weight data, IPW gives $-230.7$ g, IPWRA $-238.8$ g and AIPW $-239.0$ g. The AIPW terms include large residual corrections. In R, nearest-neighbor matching leaves four of nine covariate contrasts above 0.1 in magnitude. Entropy balancing matches the specified means to numerical precision.
 
 ---
 
