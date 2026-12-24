@@ -164,3 +164,5 @@ order of the fits matters for reproducing the random forest. Chapter 43
 now distinguishes the realized effect from the population average and
 uses the saved results of both ten-sample experiments. Chapter 44
 distinguishes the effect conditional on covariates from its group mean.
+
+> **2026-12-24.** In causal-mediation we require a finite absolute first moment in each arm, derive the controlled effect for a discrete mediator and show why pointwise independence can fail to identify a continuous intervention. The simulation still uses the original binary mediator.

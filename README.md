@@ -55,3 +55,7 @@ Revision history for the book — review passes, audits, and corrections — is 
 ## Published at
 
 <https://xiangao.github.io/blog_book/>
+
+The December 24 revision of the mediation chapter distinguishes identification at a discrete level from the assumptions needed at a continuous level.
+
+The [Lean proofs and build instructions](lean/README.md) accompany the book.
