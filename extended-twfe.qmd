@@ -93,8 +93,7 @@ ggplot(df_bacon) +
    geom_point()
 ```
 
-The decomposition sums to 1.339325, reproducing the TWFE estimate exactly. It
-splits into four kinds of 2x2 comparison:
+Weight the four types of 2x2 comparisons and add. We get 1.339325, exactly what we got from TWFE.
 
 | comparison | weight | average estimate |
 |---|---:|---:|
@@ -103,7 +102,7 @@ splits into four kinds of 2x2 comparison:
 | Earlier vs Later Treated | 0.176 | 1.978 |
 | Later vs Earlier Treated | 0.052 | 0.323 |
 
-Comparisons with never-treated municipalities carry 45.8% of the weight. Earlier adopters compared with later adopters before the latter switch carry 17.6%. Both require parallel untreated trends and no anticipation. The other 36.6% use already-treated municipalities as controls. With parallel untreated trends and no anticipation, a later adopter's contrast subtracts the change in the earlier adopter's treatment effect. That change can have either sign.
+Comparisons with municipalities that never switched get 45.8% of the weight. Another 17.6% goes to comparisons with municipalities that will switch but haven’t yet. For either comparison we need parallel untreated trends and no anticipation. Suppose we have both. What do we estimate in the remaining 36.6%, where the controls have switched already? Take the later adopter’s effect and subtract the change in the earlier adopter’s effect over the same period. We could be subtracting a negative number or a positive one.
 
 TWFE with event history type of graph.
 
@@ -152,7 +151,7 @@ summary(model_twfe_use)
 
 ### Sun and Abraham
 
-The @sun-abraham-2021 estimator is a weighted average of the average treatment effect (ATT) estimates for each cohort, obtained from a TWFE regression that includes cohort dummies fully interacted with indicators of relative time to the treatment’s onset. The iw estimator is robust to heterogeneous treatment effects (HTE) and can be implemented using the command sunab in the package fixest.
+Suppose the effect in the first year after switching differs for municipalities that switched in different years. In the TWFE regression of @sun-abraham-2021 we interact the cohort dummies with a full set of indicators for time relative to adoption. The interaction-weighted (iw) estimator averages the cohort ATT estimates and allows this heterogeneity in treatment effects (HTE). We use sunab in fixest.
 
 ```{r}
 #| message: false
@@ -172,7 +171,7 @@ p.sa <- esplot(sa.output,Period = 'Time',Estimate = 'Estimate',
 p.sa
 ```
 
-The event plots label the last untreated year 0 and adoption 1. TWFE and Sun–Abraham omit the last untreated year. With heterogeneous effects even a TWFE coefficient before adoption can load on differences in later effects across cohorts.
+Watch the labels in the event plots. Year 0 is the last untreated year, omitted in both TWFE and Sun–Abraham. Year 1 is when the municipality switches. Differences in later effects across cohorts can even show up in a TWFE coefficient for a year before the switch.
 
 ## Callaway and Sant’Anna
 
@@ -213,7 +212,7 @@ For the pre-treatment estimates here, `att_gt` uses the change from the precedin
 
 ### Imai, Kim, and Wang
 
-PanelMatch is an R package implementing a set of methodological tools proposed by @imai-2023 that enables researchers to apply matching methods for causal inference on time-series cross-sectional data with binary treatments. The package includes implementations of matching methods based on propensity scores and Mahalanobis distance, as well as weighting methods. PanelMatch enables users to easily calculate a variety of possible quantities of interest, along with standard errors. The software is flexible, allowing users to tune the matching, refinement, and estimation procedures with a large number of parameters. The package also offers a variety of visualization and diagnostic tools for researchers to better understand their data and assess their results.
+Say a municipality switches this year. Which municipalities would we be willing to compare it with? @imai-2023 show how to match in panel data when the treatment is binary. Their R package PanelMatch lets us decide how to form and refine the matched sets and how to estimate the quantity we want. We can use propensity scores, Mahalanobis distance or weighting, for example. We can get several different estimates along with their standard errors and use the plots and diagnostics to see how well we’ve matched.
 
 ```{r}
 #| message: false
@@ -270,11 +269,11 @@ p.pm
 
 ```
 
-PanelMatch 3.1.3 subtracts each earlier outcome from the last untreated outcome. We reverse the two placebo signs to plot changes from that baseline. The standard errors stay the same.
+Notice I changed the signs of the two placebo estimates. PanelMatch 3.1.3 subtracts the earlier outcome from the last untreated outcome. I want to use the last untreated year as the base in the graph. The standard errors are the same.
 
-The three lags and leads 0–3 leave 346 eligible switches. We match on treatment history through adoption. At lead 3 alone, municipalities that have since adopted receive an average of 22.6% of the control weight.
+With three lags and leads 0–3 I have 346 eligible switches. We match on treatment history through adoption. This doesn’t mean the controls stay untreated. For example at lead 3, on average 22.6% of the weight goes to controls that have switched already.
 
-Pooling equally over leads 0–3 gives 1.178 percentage points. For a sensitivity check we keep the same focal municipalities and restrict each matched set to controls untreated through lead 3. We renormalize their weights within the set and average over the same four leads. The pooled estimate rises to 1.368 percentage points. Selecting controls by future adoption changes the comparison group.
+I get 1.178 percentage points by giving the same weight to leads 0–3. What if we use only controls that stay untreated through lead 3? I kept the same focal municipalities, dropped the other controls from each matched set and rescaled the remaining weights to sum to one in that set. Averaging over the same four leads I get 1.368 percentage points. I use this as a sensitivity check since I am using future treatment to determine the comparison group.
 
 
 ### Liu, Wang and Xu
@@ -306,7 +305,7 @@ We also checked `didimputation` 0.5.1 [@borusyak-jaravel-spiess-2024] with munic
 
 ### Wooldridge
 
-@wooldridge-2021-etwfe, also called extended TWFE (ETWFE), is to allow more flexibility to make TWFE work properly.  The problem with TWFE is that we do not specify it flexibly enough.  If we allow heterogeneous treatment effect, then we cannot expect the canonical TWFE to work properly.
+The problem with the usual TWFE is that we are using the same coefficient for everybody at all times. With heterogeneous treatment effects this is too restrictive. @wooldridge-2021-etwfe uses a more flexible specification called extended TWFE (ETWFE).
 
 ```{r}
 #| message: false
@@ -345,9 +344,9 @@ p.wool
 
 With `cgroup="never"` we can estimate the pre-event contrasts shown here. Under the default specification the pre-treatment effects are constrained to zero. In these runs the never-treated specification gives 1.331 (0.288) and the default gives about 1.51 (0.188). With the default, every treated cohort-year has a free interaction. The other rows identify the additive fit. Here the resulting post-treatment averages agree with those from imputing outcomes using untreated observations. The difference in two reported standard errors does not establish an efficiency ranking.
 
-Also we don't have control variable here.  If we have, it is very easy to incorporate into ETWFE.  Wooldridge used the Mundlak device to incorporate control variables, which is a very simple and intuitive way to do it.
+I don’t have any other control variables here. We can include them using the Mundlak device as Wooldridge does.
 
-If we do the default setting and plot only post-event estimates:
+Here I use the default and plot only the post-event estimates.
 
 ```{r}
 #| message: false
@@ -379,7 +378,7 @@ p.wool2
 
 ## Comparing the estimators
 
-The following estimates differ in sample restrictions, comparisons or aggregation. The bootstrap standard errors shown for PanelMatch and imputation come from the fitted objects in this run.
+I put the estimates together in the following table. Notice the samples, comparison groups and the way we average the effects are not all the same. For PanelMatch and imputation I report the bootstrap standard errors from this run.
 
 | estimator | ATT | s.e. |
 |---|---:|---:|
@@ -393,9 +392,9 @@ The following estimates differ in sample restrictions, comparisons or aggregatio
 | Wooldridge ETWFE (never-treated) | 1.331 | 0.288 |
 | Wooldridge ETWFE (default) | 1.51 | 0.188 |
 
-The never-treated comparisons recover the same simple average here. We compute 129 post-treatment cohort-year contrasts relative to each cohort's last untreated year and average them with cohort-size weights. This gives 1.3309. Averaging first within each event time and then equally over horizons gives 1.22047. There are 514 switchers at adoption and only two at horizon 17. The dynamic 95% interval includes zero.
+We get the same simple average using the never-treated as controls. We can also do the calculation directly. For each cohort I use its last untreated year as the base. This gives 129 post-treatment cohort-year contrasts. Weighting them by cohort size I get 1.3309. If I average within each event time first, then take a simple average across event times, I get 1.22047. Now we are giving the same weight to the year of adoption with 514 switchers and horizon 17 with only two. The dynamic 95% interval includes zero.
 
-The full-panel TWFE estimate is 1.339. Removing municipalities treated throughout changes the available comparisons and gives 1.609. The restricted estimate differs from the simple never-treated average by 0.278. Using the same municipality weights for both estimates, we get an estimated covariance of 0.0361 and an asymptotic standard error of 0.239 for the difference. This calculation treats municipalities as independent draws and estimates cohort shares. The corresponding 95% interval for the difference includes zero.
+I get 1.339 from TWFE with the entire sample. Dropping the municipalities treated throughout changes the comparisons and gives 1.609. This last estimate differs from the simple average using the never-treated by 0.278. Using the same municipality weights for both estimates I get 0.0361 for the estimated covariance and 0.239 for the asymptotic standard error of the difference. Here we treat municipalities as independent draws and estimate the cohort shares. The 95% interval for the difference covers zero.
 
 ## Staggered DiD with treatment reversal
 
@@ -403,7 +402,7 @@ With treatment reversal, first adoption alone no longer describes a municipality
 
 ## Summary
 
-In the Swiss panel, comparisons against already-treated municipalities receive 36.6% of the full TWFE weight. Dropping those treated throughout leaves 7.5% on later-versus-earlier comparisons. The estimates of 1.339 and 1.609 therefore summarize different comparisons. We report the control group, eligible cohorts and event-time weights alongside each result.
+In our Swiss example 36.6% of the full TWFE weight is for comparisons with already-treated municipalities. After dropping those treated throughout we still have 7.5% for later versus earlier adopters. So the comparisons for the two estimates, 1.339 and 1.609, are different. For each estimate we report the control group, the eligible cohorts and how we weight the event times.
 
 <!-- see-also-footer -->
 *Systematic treatment: [R](https://xiangao.github.io/causal_econometrics_guide/did.html) · [Julia](https://xiangao.github.io/causal_econometrics_julia/did.html).*

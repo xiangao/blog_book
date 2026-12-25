@@ -1018,7 +1018,7 @@ Epoch 1000: loss 1.4970, loss1 2.9272, loss2 2.8603</code></pre>
 <li>
 <code>DoubleML</code>: the interactive regression model (<code>DoubleMLIRM</code>) with <code>ranger</code>, the doubly robust ATE estimator for a binary treatment</li>
 </ul>
-<p>These methods are built for ATE estimation. They should usually be better for this specific estimand. The comparison is still useful because frengression is trying to learn much more than the ATE.</p>
+<p>I would expect the methods designed for estimating the ATE to do better for this particular parameter. It is interesting to see how well frengression does since we are estimating much more than the ATE.</p>
 <div class="cell">
 <details open="" class="code-fold"><summary>Code</summary><div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb37"><pre class="downlit sourceCode r code-with-copy"><code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html">library</a></span><span class="op">(</span><span class="va">npcausal</span><span class="op">)</span></span>
 <span><span class="kw"><a href="https://rdrr.io/r/base/library.html">library</a></span><span class="op">(</span><span class="va"><a href="https://CRAN.R-project.org/package=tmle">tmle</a></span><span class="op">)</span></span>
@@ -1232,8 +1232,8 @@ Epoch 1000: loss 1.4970, loss1 2.9272, loss2 2.8603</code></pre>
 </table>
 </div>
 </div>
-<p>The estimates range from 0.1806 to 0.1916. All three reported intervals contain the realized effect and the population average. For frengression, the SD of 200 repeated predictions is 0.0278 with 500 draws per arm. It measures integration error for that draw count with the network held fixed. The point estimate above uses 2,000 draws per arm.</p>
-<p>The table shows estimation errors on one sample. Bias requires averaging over repeated samples from the same design.</p>
+<p>We get estimates between 0.1806 and 0.1916. All three intervals cover both the sample and population effects. For frengression we repeated the prediction 200 times with 500 draws per arm and got an SD of 0.0278. This is the integration error with the network fixed and 500 draws per arm. We used 2,000 per arm for the estimate above.</p>
+<p>We can see by how much we missed the answer in this sample. To estimate bias we have to average the errors over samples drawn the same way.</p>
 </section><section id="monte-carlo-benchmarking-simulated-dgp" class="level3" data-number="43.8.2"><h3 data-number="43.8.2" class="anchored" data-anchor-id="monte-carlo-benchmarking-simulated-dgp">
 <span class="header-section-number">43.8.2</span> Monte Carlo Benchmarking (Simulated DGP)</h3>
 <p>We use the network fitted above and the outcome rule from <code><a href="https://rdrr.io/pkg/Rfrengression/man/specify_causal.html">specify_causal()</a></code>. For each of ten samples of 2,000 observations, we estimate the contrast by all four methods. The first benchmark uses independent standard normal noise as the reference. The LaLonde benchmark below holds the latent draw fixed.</p>
@@ -1338,7 +1338,7 @@ Epoch 1000: loss 1.4970, loss1 2.9272, loss2 2.8603</code></pre>
 <span><span class="op">}</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 </div>
-<p>In both tables, Mean is the average estimate across successful fits. Cover is the fraction of reported 95% intervals containing the reference. Fits counts the estimates. We leave interval results missing for frengression.</p>
+<p>Read Mean as the average over the runs that worked and Fits as the number of estimates we got. In both tables we count how often the reported 95% intervals include the reference value and give the fraction under Cover. We have no interval to check for frengression and leave those entries blank.</p>
 <div class="cell">
 <details open="" class="code-fold"><summary>Code</summary><div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb56"><pre class="downlit sourceCode r code-with-copy"><code class="sourceCode R"><span><span class="va">bench_summary</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html">data.frame</a></span><span class="op">(</span></span>
 <span>  Method <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/colnames.html">colnames</a></span><span class="op">(</span><span class="va">ate_mat</span><span class="op">)</span>,</span>
@@ -1643,11 +1643,11 @@ Epoch 1000: loss 1.4970, loss1 2.9272, loss2 2.8603</code></pre>
 </div>
 </div>
 </div>
-<p>Relative to 0.0793, frengression has the smallest RMSE in the first ten replications. The interval methods cover that reference in five, four and two draws for TMLE, DoubleML and npcausal. The generated treatment rate is about 90%. In the LaLonde example it is about 3%. These rates show imbalance. To assess overlap we also need the conditional treatment probabilities.</p>
-<p>The LaLonde estimates differ considerably from the specified 0.3. Low coverage can reflect bias, a mismatch between targets, or poor variance estimation. For instance, in the first experiment TMLE’s mean reported standard error is 0.0273 and the empirical standard deviation is 0.0848. Ten replications give little precision for either a coverage rate or a ranking.</p>
+<p>In the first ten runs frengression comes closest to 0.0793 by RMSE. Count how often the intervals include 0.0793 and we get five for TMLE, four for DoubleML and two for npcausal. About 90% receive treatment in this simulation. In the LaLonde exercise only about 3% do. We can see the imbalance immediately, but to judge overlap we would want the probability of treatment given the covariates.</p>
+<p>We are quite far from 0.3 in the LaLonde example. We may have bias, we may be estimating a different parameter or we may have a problem with the variance estimate. For example, in the first experiment the average standard error for TMLE is 0.0273 and the SD of the estimates is 0.0848. Ten replications are too few to say much about coverage or to rank the methods.</p>
 </section></section><section id="summary" class="level2" data-number="43.9"><h2 data-number="43.9" class="anchored" data-anchor-id="summary">
 <span class="header-section-number">43.9</span> Summary</h2>
-<p>We can use a fitted generator to stress-test an estimator. We need to specify the intervention, check the simulated treatment and outcome distributions and compare estimators for the same target. A good fit to observed data alone cannot identify a causal effect.</p>
+<p>We can use the fitted model to generate data and see when a method has trouble. We have to specify the intervention, check the treatment and outcome distributions we generate and compare estimates of the same effect. Fitting the observed distribution well by itself does not identify a causal effect.</p>
 <p>All four methods returned ten fits in the LaLonde exercise. Coverage was 1/10 for npcausal, 1/10 for DoubleML and 0/10 for TMLE. Frengression supplied no interval.</p>
 <hr>
 <!-- see-also-footer --><p><em>Systematic treatment: <a href="https://xiangao.github.io/causal_econometrics_julia/distributional-effects.html">Julia</a>.</em></p>
@@ -2475,7 +2475,7 @@ Yang, Linying, Jens Magelund Tarp, Robin J. Evans, and Xinwei Shen. 2025. <span>
 <span id="cb67-361"><a href="#cb67-361" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span><span class="in">`tmle`</span>: targeted minimum loss-based estimation with SuperLearner</span>
 <span id="cb67-362"><a href="#cb67-362" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span><span class="in">`DoubleML`</span>: the interactive regression model (<span class="in">`DoubleMLIRM`</span>) with <span class="in">`ranger`</span>, the doubly robust ATE estimator for a binary treatment</span>
 <span id="cb67-363"><a href="#cb67-363" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb67-364"><a href="#cb67-364" aria-hidden="true" tabindex="-1"></a>These methods are built for ATE estimation. They should usually be better for this specific estimand. The comparison is still useful because frengression is trying to learn much more than the ATE.</span>
+<span id="cb67-364"><a href="#cb67-364" aria-hidden="true" tabindex="-1"></a>I would expect the methods designed for estimating the ATE to do better for this particular parameter. It is interesting to see how well frengression does since we are estimating much more than the ATE.</span>
 <span id="cb67-365"><a href="#cb67-365" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb67-368"><a href="#cb67-368" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
 <span id="cb67-369"><a href="#cb67-369" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: bench_libs</span></span>
@@ -2605,9 +2605,9 @@ Yang, Linying, Jens Magelund Tarp, Robin J. Evans, and Xinwei Shen. 2025. <span>
 <span id="cb67-503"><a href="#cb67-503" aria-hidden="true" tabindex="-1"></a>      <span class="at">caption =</span> <span class="st">"Estimates and errors relative to the realized sample effect"</span>)</span>
 <span id="cb67-504"><a href="#cb67-504" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
 <span id="cb67-505"><a href="#cb67-505" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb67-506"><a href="#cb67-506" aria-hidden="true" tabindex="-1"></a>The estimates range from 0.1806 to 0.1916. All three reported intervals contain the realized effect and the population average. For frengression, the SD of 200 repeated predictions is 0.0278 with 500 draws per arm. It measures integration error for that draw count with the network held fixed. The point estimate above uses 2,000 draws per arm.</span>
+<span id="cb67-506"><a href="#cb67-506" aria-hidden="true" tabindex="-1"></a>We get estimates between 0.1806 and 0.1916. All three intervals cover both the sample and population effects. For frengression we repeated the prediction 200 times with 500 draws per arm and got an SD of 0.0278. This is the integration error with the network fixed and 500 draws per arm. We used 2,000 per arm for the estimate above.</span>
 <span id="cb67-507"><a href="#cb67-507" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb67-508"><a href="#cb67-508" aria-hidden="true" tabindex="-1"></a>The table shows estimation errors on one sample. Bias requires averaging over repeated samples from the same design.</span>
+<span id="cb67-508"><a href="#cb67-508" aria-hidden="true" tabindex="-1"></a>We can see by how much we missed the answer in this sample. To estimate bias we have to average the errors over samples drawn the same way.</span>
 <span id="cb67-509"><a href="#cb67-509" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb67-510"><a href="#cb67-510" aria-hidden="true" tabindex="-1"></a><span class="fu">### Monte Carlo Benchmarking (Simulated DGP)</span></span>
 <span id="cb67-511"><a href="#cb67-511" aria-hidden="true" tabindex="-1"></a></span>
@@ -2719,7 +2719,7 @@ Yang, Linying, Jens Magelund Tarp, Robin J. Evans, and Xinwei Shen. 2025. <span>
 <span id="cb67-619"><a href="#cb67-619" aria-hidden="true" tabindex="-1"></a>}</span>
 <span id="cb67-620"><a href="#cb67-620" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
 <span id="cb67-621"><a href="#cb67-621" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb67-622"><a href="#cb67-622" aria-hidden="true" tabindex="-1"></a>In both tables, Mean is the average estimate across successful fits. Cover is the fraction of reported 95% intervals containing the reference. Fits counts the estimates. We leave interval results missing for frengression.</span>
+<span id="cb67-622"><a href="#cb67-622" aria-hidden="true" tabindex="-1"></a>Read Mean as the average over the runs that worked and Fits as the number of estimates we got. In both tables we count how often the reported 95% intervals include the reference value and give the fraction under Cover. We have no interval to check for frengression and leave those entries blank.</span>
 <span id="cb67-623"><a href="#cb67-623" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb67-626"><a href="#cb67-626" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
 <span id="cb67-627"><a href="#cb67-627" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: benchmark_results</span></span>
@@ -2918,13 +2918,13 @@ Yang, Linying, Jens Magelund Tarp, Robin J. Evans, and Xinwei Shen. 2025. <span>
 <span id="cb67-828"><a href="#cb67-828" aria-hidden="true" tabindex="-1"></a>  <span class="fu">theme</span>(<span class="at">legend.position =</span> <span class="st">"none"</span>)</span>
 <span id="cb67-829"><a href="#cb67-829" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
 <span id="cb67-830"><a href="#cb67-830" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb67-831"><a href="#cb67-831" aria-hidden="true" tabindex="-1"></a>Relative to 0.0793, frengression has the smallest RMSE in the first ten replications. The interval methods cover that reference in five, four and two draws for TMLE, DoubleML and npcausal. The generated treatment rate is about 90%. In the LaLonde example it is about 3%. These rates show imbalance. To assess overlap we also need the conditional treatment probabilities.</span>
+<span id="cb67-831"><a href="#cb67-831" aria-hidden="true" tabindex="-1"></a>In the first ten runs frengression comes closest to 0.0793 by RMSE. Count how often the intervals include 0.0793 and we get five for TMLE, four for DoubleML and two for npcausal. About 90% receive treatment in this simulation. In the LaLonde exercise only about 3% do. We can see the imbalance immediately, but to judge overlap we would want the probability of treatment given the covariates.</span>
 <span id="cb67-832"><a href="#cb67-832" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb67-833"><a href="#cb67-833" aria-hidden="true" tabindex="-1"></a>The LaLonde estimates differ considerably from the specified 0.3. Low coverage can reflect bias, a mismatch between targets, or poor variance estimation. For instance, in the first experiment TMLE's mean reported standard error is 0.0273 and the empirical standard deviation is 0.0848. Ten replications give little precision for either a coverage rate or a ranking.</span>
+<span id="cb67-833"><a href="#cb67-833" aria-hidden="true" tabindex="-1"></a>We are quite far from 0.3 in the LaLonde example. We may have bias, we may be estimating a different parameter or we may have a problem with the variance estimate. For example, in the first experiment the average standard error for TMLE is 0.0273 and the SD of the estimates is 0.0848. Ten replications are too few to say much about coverage or to rank the methods.</span>
 <span id="cb67-834"><a href="#cb67-834" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb67-835"><a href="#cb67-835" aria-hidden="true" tabindex="-1"></a><span class="fu">## Summary</span></span>
 <span id="cb67-836"><a href="#cb67-836" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb67-837"><a href="#cb67-837" aria-hidden="true" tabindex="-1"></a>We can use a fitted generator to stress-test an estimator. We need to specify the intervention, check the simulated treatment and outcome distributions and compare estimators for the same target. A good fit to observed data alone cannot identify a causal effect.</span>
+<span id="cb67-837"><a href="#cb67-837" aria-hidden="true" tabindex="-1"></a>We can use the fitted model to generate data and see when a method has trouble. We have to specify the intervention, check the treatment and outcome distributions we generate and compare estimates of the same effect. Fitting the observed distribution well by itself does not identify a causal effect.</span>
 <span id="cb67-838"><a href="#cb67-838" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb67-839"><a href="#cb67-839" aria-hidden="true" tabindex="-1"></a>All four methods returned ten fits in the LaLonde exercise. Coverage was 1/10 for npcausal, 1/10 for DoubleML and 0/10 for TMLE. Frengression supplied no interval.</span>
 <span id="cb67-840"><a href="#cb67-840" aria-hidden="true" tabindex="-1"></a></span>

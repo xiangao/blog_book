@@ -635,11 +635,11 @@ window.Quarto = {
 
 </header><section id="treatment-effects-in-observational-studies" class="level2" data-number="11.1"><h2 data-number="11.1" class="anchored" data-anchor-id="treatment-effects-in-observational-studies">
 <span class="header-section-number">11.1</span> Treatment effects in observational studies</h2>
-<p>Under consistency, conditional exchangeability and adequate overlap we can estimate causal contrasts by comparing outcomes at the same covariate values. Unmeasured confounding calls for additional assumptions or a different design. An instrumental variable is one possibility.</p>
+<p>Here we are interested in the effect of smoking during pregnancy on birth weight. We can compare smokers and nonsmokers with the same covariates under consistency, conditional exchangeability and adequate overlap. With unobserved confounding we need additional assumptions or a different design, for example an instrumental variable.</p>
 <p>Stata’s <code>teffects</code> suite implements the standard estimators under conditional independence. (The companion <code>eteffects</code> handles endogenous treatment via a control-function approach with instruments.) This chapter walks through how <code>teffects</code> works.</p>
 <section id="regression-adjustment-ra" class="level3" data-number="11.1.1"><h3 data-number="11.1.1" class="anchored" data-anchor-id="regression-adjustment-ra">
 <span class="header-section-number">11.1.1</span> Regression adjustment (RA)</h3>
-<p>RA allows all covariate effects to differ between treatment and control — equivalent to an outcome model with treatment interacted with all covariates.</p>
+<p>In RA we allow all the slopes to differ for smokers and nonsmokers. Equivalently we can interact smoking with all the covariates.</p>
 <div class="cell">
 <details open="" class="code-fold"><summary>Code</summary><div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb1"><pre class="sourceCode stata code-with-copy"><code class="sourceCode stata"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="kw">clear</span></span>
 <span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="kw">webuse</span> bweightex</span>
@@ -844,9 +844,9 @@ Expression: Linear prediction, predict()
 <p>The ATET averages the fitted contrast over smoking mothers. Both routes give <span class="math inline">\(-437.4721\)</span>, with standard errors of 53.44 and 51.10. The ATET is about 48 grams more negative than the ATE of <span class="math inline">\(-389.31\)</span>. The fitted contrasts vary with the covariates, and the two averages use different covariate distributions.</p>
 </section><section id="inverse-probability-weighting-ipw" class="level3" data-number="11.1.2"><h3 data-number="11.1.2" class="anchored" data-anchor-id="inverse-probability-weighting-ipw">
 <span class="header-section-number">11.1.2</span> Inverse Probability Weighting (IPW)</h3>
-<p>IPW has two steps. First, estimate the treatment model (typically logit) to obtain the propensity score. Second, use inverse-probability weights to compute the outcome difference between treated and control units.</p>
+<p>For IPW we first estimate each mother’s probability of smoking, usually by logit. We then compare birth weights using inverse probability weights for the smokers and the nonsmokers.</p>
 <p>For consistency we also need a sufficiently accurate propensity model, overlap on the target population and regularity conditions for the weighted averages.</p>
-<p>We can manually conduct the two steps, but the nice thing about using Stata’s teffects is that it takes account of the noise of estimating probability in the first step when calculating standard errors in the second step.</p>
+<p>We can do both steps manually. The advantage of Stata’s teffects is that the second-step standard error takes into account the estimation of the probabilities in the first step.</p>
 <section id="example" class="level4" data-number="11.1.2.1"><h4 data-number="11.1.2.1" class="anchored" data-anchor-id="example">
 <span class="header-section-number">11.1.2.1</span> example</h4>
 <div class="cell">
@@ -947,15 +947,15 @@ Linear regression                               Number of obs     =      4,642
 <p><code>teffects ipw</code> gives an ATE of <span class="math inline">\(-230.6886\)</span> with a standard error of 25.82. The manual two-step replication matches the point estimate exactly, <span class="math inline">\(-230.6886\)</span>; the only difference is the standard error (the manual version does not account for first-stage estimation noise). Note this is well short of the <span class="math inline">\(-389\)</span> found by RA above — but on different data and a different covariate set, so the two are not comparable.</p>
 </section></section><section id="doubly-robust-estimators" class="level3" data-number="11.1.3"><h3 data-number="11.1.3" class="anchored" data-anchor-id="doubly-robust-estimators">
 <span class="header-section-number">11.1.3</span> Doubly robust estimators</h3>
-<p>RA models the outcome; IPW models the treatment assignment. Doubly-robust estimators model both, requiring only one to be correctly specified.</p>
+<p>With RA we model birth weight. With IPW we model smoking. Doubly robust estimators use both models and require only one to be correctly specified.</p>
 <p>Stata implements the AIPW combination of <span class="citation" data-cites="robins-rotnitzky-1995">Robins and Rotnitzky (<a href="references.html#ref-robins-rotnitzky-1995" role="doc-biblioref">1995</a>)</span> and the IPWRA combination of <span class="citation" data-cites="wooldridge-2010-crosssection">Wooldridge (<a href="references.html#ref-wooldridge-2010-crosssection" role="doc-biblioref">2010</a>)</span>.</p>
 <p>For one arm, write <span class="math inline">\(D\)</span> for its indicator, <span class="math inline">\(e\)</span> for its fitted probability and <span class="math inline">\(a\)</span> for its predicted mean. Its AIPW contribution has two equivalent forms,</p>
 <p><span class="math display">\[
 a+D(Y-a)/e=DY/e+(1-D/e)a.
 \]</span></p>
 <p>If the probability model is correct, the adjustment <span class="math inline">\((1-D/e)a\)</span> to unnormalized IPW averages to zero in the limit. The residual correction <span class="math inline">\(D(Y-a)/e\)</span> to the predicted mean can have a nonzero limit when the outcome model is wrong. With overlap and suitable convergence and moment conditions, the difference between the two arm averages consistently estimates the ATE if either the probabilities or both outcome means are correct.</p>
-<p>IPWRA fits weighted outcome regressions within each arm and averages the predicted contrasts. With a correctly specified outcome mean, positive covariate-dependent weights preserve the population regression equations but can change precision. With correct inverse weights and an intercept in each regression, the population residual corrections average to zero.</p>
-<p>We compare the commands with manual fits using the same estimating equations. Both routes should agree on point estimates up to numerical accuracy. The joint estimating equations also account for first-stage estimation in the variance calculation.</p>
+<p>In IPWRA we weight each of the two outcome regressions and average the differences in predictions. If we have the conditional mean right, weighting by any positive function of the covariates leaves the population regression equations satisfied, though precision can change. If we have the inverse weights right, the intercept in each regression makes the corresponding residual correction zero on average in the population.</p>
+<p>Here we use the same estimating equations to reproduce the Stata estimates by hand. The point estimates should agree up to numerical error. Stata uses the joint equations to account for first-stage estimation in calculating the variance.</p>
 <div class="cell">
 <details open="" class="code-fold"><summary>Code</summary><div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb7"><pre class="sourceCode stata code-with-copy"><code class="sourceCode stata"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="kw">clear</span></span>
 <span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a><span class="kw">webuse</span> cattaneo2</span>
@@ -1230,16 +1230,16 @@ Log likelihood = -2082.3879                             Pseudo R2     = 0.0665
 </div>
 </div>
 <p>The mean of <code>aipw_i</code> is <span class="math inline">\(-239.0294\)</span>, matching the <code>teffects aipw</code> estimate to four decimals. The individual contributions use unweighted outcome fits. If we substitute the IPWRA fits, their weighted intercept equations make the two residual corrections sum to zero.</p>
-<p>IPWRA and AIPW differ by about 0.26 grams. Both are about 8 grams below plain IPW. The IPW fit also uses a different link and covariate list, so this comparison changes more than the estimator.</p>
+<p>I get a difference of about 0.26 grams between the IPWRA and AIPW estimates. Both are about 8 grams below the IPW estimate. Notice in doing IPW I used a different link as well as different covariates.</p>
 <p>The <code>aipw_i</code> contributions have a standard deviation of 1,618.6 grams and range from <span class="math inline">\(-29{,}389\)</span> to <span class="math inline">\(+16{,}313\)</span>. Both extremes come from smokers with large outcome residuals and fitted smoking probabilities near 0.09. Small denominators can magnify the effect of a few observations.</p>
 </section></section><section id="matching" class="level2" data-number="11.2"><h2 data-number="11.2" class="anchored" data-anchor-id="matching">
 <span class="header-section-number">11.2</span> Matching</h2>
-<p>Matching does not solve the endogeneity problem. It addresses selection on observables only; with unobserved confounders it does not help.</p>
-<p>Matching aims to improve comparability on observed covariates. We still need to inspect balance and support after matching.</p>
-<p>Below we cover three matching methods in Stata: propensity score matching, nearest-neighbor matching, and coarsened exact matching.</p>
+<p>We still have an endogeneity problem if, for example, there is something we didn’t observe that affects both smoking and birth weight. We can only match on observables.</p>
+<p>The purpose of matching here is to make the two groups more comparable on these variables. We’ll check support and see how well we balanced them after matching.</p>
+<p>Here I use three methods in Stata, propensity score matching, nearest-neighbor matching and coarsened exact matching.</p>
 <section id="propensity-score-matching" class="level3" data-number="11.2.1"><h3 data-number="11.2.1" class="anchored" data-anchor-id="propensity-score-matching">
 <span class="header-section-number">11.2.1</span> Propensity score matching</h3>
-<p>Exact matches on every covariate can be sparse. In the population, treated and control units have the same covariate distribution conditional on the true propensity score wherever both arms occur <span class="citation" data-cites="rosenbaum-rubin-1983">(<a href="references.html#ref-rosenbaum-rubin-1983" role="doc-biblioref">Rosenbaum and Rubin 1983</a>)</span>. Matching on a fitted score can leave substantial imbalance.</p>
+<p>Suppose we match on the mother’s age, education, marital status, etc. It may be hard to find somebody in the other group with exactly the same values. The nice thing about the propensity score is that, given the true score, the two groups have the same distribution of these variables in the population wherever both groups occur <span class="citation" data-cites="rosenbaum-rubin-1983">(<a href="references.html#ref-rosenbaum-rubin-1983" role="doc-biblioref">Rosenbaum and Rubin 1983</a>)</span>. Of course we are matching on an estimated score. We can still have quite a bit of imbalance.</p>
 <p>We compare two matching implementations. We use <code>psmatch2</code> to obtain match weights for a separate outcome regression. Its weighted regression standard error need not account for donor reuse and score estimation.</p>
 <div class="cell">
 <details open="" class="code-fold"><summary>Code</summary><div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb13"><pre class="sourceCode stata code-with-copy"><code class="sourceCode stata"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a><span class="kw">clear</span></span>
@@ -1365,7 +1365,7 @@ ATET         |
 . </code></pre>
 </div>
 </div>
-<p>The Mahalanobis match uses the four listed covariates directly. The second command uses them to estimate a logit score. This logit omits the quadratic age term in the previous match.</p>
+<p>In the first command I use the four variables directly to calculate the Mahalanobis distance. In the second I put them in a logit. I didn’t include age squared in this logit as I did in the previous one.</p>
 </section><section id="coarsened-exact-matching-cem" class="level3" data-number="11.2.3"><h3 data-number="11.2.3" class="anchored" data-anchor-id="coarsened-exact-matching-cem">
 <span class="header-section-number">11.2.3</span> Coarsened Exact Matching (CEM)</h3>
 <p>CEM is available as a separate Stata package.</p>
@@ -1490,11 +1490,11 @@ Unmatched     244       0</code></pre>
 </div>
 </div>
 </div>
-<p>The plot uses standardized mean differences for continuous variables and raw differences in proportions for binary indicators. A vertical line marks the chosen threshold of 0.1. We examine the covariates that exceed it.</p>
+<p>I use 0.1 as the cutoff in the graph. We’ll look at the variables to the right of the vertical line. For a continuous variable the difference in means is standardized and for a dummy I just use the difference in proportions.</p>
 <p>For <code>re74</code> the standardized difference falls in magnitude from 0.721 to 0.050. The Black indicator’s proportion difference falls from 0.640 to 0.373. Four of nine covariate contrasts remain above 0.1 in absolute value, and we drop 244 of 429 controls. Even the score differs by 0.974 standard deviations after this match.</p>
 </section><section id="entropy-balancing" class="level3" data-number="11.3.2"><h3 data-number="11.3.2" class="anchored" data-anchor-id="entropy-balancing">
 <span class="header-section-number">11.3.2</span> Entropy balancing</h3>
-<p>Entropy balancing <span class="citation" data-cites="hainmueller-2012">(<a href="references.html#ref-hainmueller-2012" role="doc-biblioref">Hainmueller 2012</a>)</span> chooses weights subject to specified moment constraints. Exact balance depends on feasibility. Even with positive weights on every observation, concentrated weights can reduce effective sample size.</p>
+<p>In entropy balancing <span class="citation" data-cites="hainmueller-2012">(<a href="references.html#ref-hainmueller-2012" role="doc-biblioref">Hainmueller 2012</a>)</span> we specify which moments we would like to balance. We can balance them exactly if there is a feasible solution for the weights. One problem is we may end up with a small effective sample size even if everybody gets a positive weight, if a few people get large weights.</p>
 <div class="cell">
 <details open="" class="code-fold"><summary>Code</summary><div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb22"><pre class="downlit sourceCode r code-with-copy"><code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html">library</a></span><span class="op">(</span><span class="va"><a href="https://ngreifer.github.io/WeightIt/">WeightIt</a></span><span class="op">)</span></span>
 <span><span class="kw"><a href="https://rdrr.io/r/base/library.html">library</a></span><span class="op">(</span><span class="va"><a href="https://ngreifer.github.io/cobalt/">cobalt</a></span><span class="op">)</span></span>
@@ -1582,7 +1582,7 @@ Adjusted     98.46     185</code></pre>
 1273.2618139  820.1848528    1.5524083    0.1210883 </code></pre>
 </div>
 </div>
-<p>All nine absolute differences round to zero at three decimals. All 429 controls retain positive weight. Their effective sample size is about 98.5. We balance the specified means. Variances and covariances require additional constraints.</p>
+<p>Notice I still have all 429 controls. None of them has a zero weight. In terms of effective sample size I have only about 98.5. All nine absolute differences are zero to three decimal places. I only asked for balance on the means. To balance variances and covariances too we’d have to add those constraints.</p>
 <table class="caption-top table">
 <colgroup>
 <col style="width: 33%">
@@ -1622,11 +1622,11 @@ Adjusted     98.46     185</code></pre>
 </tr>
 </tbody>
 </table>
-<p>Choose the target before comparing methods. Check the remaining imbalance and weight concentration. Capping weights can disturb balance and change the population represented by the weighted controls.</p>
+<p>We can put an upper limit on the weights, but then we may lose the balance we just got and change the population the controls represent. I would first specify the population of interest, then compare the methods in terms of balance and how concentrated the weights are.</p>
 <p>See also the <a href="./weighting-part2.html">weighting chapter</a> for IPW estimators and the <a href="./ols-ate.html">OLS-ATE chapter</a> for regression-based approaches.</p>
 </section></section><section id="summary" class="level2" data-number="11.4"><h2 data-number="11.4" class="anchored" data-anchor-id="summary">
 <span class="header-section-number">11.4</span> Summary</h2>
-<p>We can estimate causal effects under consistency, conditional exchangeability and overlap, with additional model and sampling conditions for each estimator. AIPW and IPWRA allow either the propensity model or both outcome means to be correct. Reproducing a point estimate by hand does not establish that a second-stage regression gives its sampling uncertainty. Check support, balance and donor reuse after matching.</p>
+<p>I did the calculations manually to see how Stata gets the point estimates. This doesn’t mean we can use the standard errors from the second regression. We estimated the weights. With matching we need to check balance, support and how many times we’ve used the same person as a control. For a causal interpretation I assumed consistency, conditional exchangeability and overlap, in addition to the model and sampling assumptions for each method. For AIPW and IPWRA we need to get either the smoking probabilities or both conditional means of birth weight right.</p>
 <p>In the birth-weight data, IPW gives <span class="math inline">\(-230.7\)</span> g, IPWRA <span class="math inline">\(-238.8\)</span> g and AIPW <span class="math inline">\(-239.0\)</span> g. The AIPW terms include large residual corrections. In R, nearest-neighbor matching leaves four of nine covariate contrasts above 0.1 in magnitude. Entropy balancing matches the specified means to numerical precision.</p>
 <hr>
 <!-- see-also-footer --><p><em>Systematic treatment: <a href="https://xiangao.github.io/causal_econometrics_guide/matching.html">R</a> · <a href="https://xiangao.github.io/causal_econometrics_julia/matching.html">Julia</a>.</em></p>
@@ -2117,13 +2117,13 @@ Wooldridge, Jeffrey M. 2010. <em>Econometric Analysis of Cross Section and Panel
 <span id="cb29-6"><a href="#cb29-6" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb29-7"><a href="#cb29-7" aria-hidden="true" tabindex="-1"></a><span class="fu">## Treatment effects in observational studies</span></span>
 <span id="cb29-8"><a href="#cb29-8" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb29-9"><a href="#cb29-9" aria-hidden="true" tabindex="-1"></a>Under consistency, conditional exchangeability and adequate overlap we can estimate causal contrasts by comparing outcomes at the same covariate values. Unmeasured confounding calls for additional assumptions or a different design. An instrumental variable is one possibility.</span>
+<span id="cb29-9"><a href="#cb29-9" aria-hidden="true" tabindex="-1"></a>Here we are interested in the effect of smoking during pregnancy on birth weight. We can compare smokers and nonsmokers with the same covariates under consistency, conditional exchangeability and adequate overlap. With unobserved confounding we need additional assumptions or a different design, for example an instrumental variable.</span>
 <span id="cb29-10"><a href="#cb29-10" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb29-11"><a href="#cb29-11" aria-hidden="true" tabindex="-1"></a>Stata's <span class="in">`teffects`</span> suite implements the standard estimators under conditional independence. (The companion <span class="in">`eteffects`</span> handles endogenous treatment via a control-function approach with instruments.) This chapter walks through how <span class="in">`teffects`</span> works.</span>
 <span id="cb29-12"><a href="#cb29-12" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb29-13"><a href="#cb29-13" aria-hidden="true" tabindex="-1"></a><span class="fu">### Regression adjustment (RA)</span></span>
 <span id="cb29-14"><a href="#cb29-14" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb29-15"><a href="#cb29-15" aria-hidden="true" tabindex="-1"></a>RA allows all covariate effects to differ between treatment and control — equivalent to an outcome model with treatment interacted with all covariates.</span>
+<span id="cb29-15"><a href="#cb29-15" aria-hidden="true" tabindex="-1"></a>In RA we allow all the slopes to differ for smokers and nonsmokers. Equivalently we can interact smoking with all the covariates.</span>
 <span id="cb29-16"><a href="#cb29-16" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb29-19"><a href="#cb29-19" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
 <span id="cb29-20"><a href="#cb29-20" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: stata-chunk1</span></span>
@@ -2163,11 +2163,11 @@ Wooldridge, Jeffrey M. 2010. <em>Econometric Analysis of Cross Section and Panel
 <span id="cb29-56"><a href="#cb29-56" aria-hidden="true" tabindex="-1"></a><span class="fu">### Inverse Probability Weighting (IPW)</span></span>
 <span id="cb29-57"><a href="#cb29-57" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb29-58"><a href="#cb29-58" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb29-59"><a href="#cb29-59" aria-hidden="true" tabindex="-1"></a>IPW has two steps. First, estimate the treatment model (typically logit) to obtain the propensity score. Second, use inverse-probability weights to compute the outcome difference between treated and control units.</span>
+<span id="cb29-59"><a href="#cb29-59" aria-hidden="true" tabindex="-1"></a>For IPW we first estimate each mother’s probability of smoking, usually by logit. We then compare birth weights using inverse probability weights for the smokers and the nonsmokers.</span>
 <span id="cb29-60"><a href="#cb29-60" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb29-61"><a href="#cb29-61" aria-hidden="true" tabindex="-1"></a>For consistency we also need a sufficiently accurate propensity model, overlap on the target population and regularity conditions for the weighted averages.</span>
 <span id="cb29-62"><a href="#cb29-62" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb29-63"><a href="#cb29-63" aria-hidden="true" tabindex="-1"></a>We can manually conduct the two steps, but the nice thing about using Stata's teffects is that it takes account of the noise of estimating probability in the first step when calculating standard errors in the second step.</span>
+<span id="cb29-63"><a href="#cb29-63" aria-hidden="true" tabindex="-1"></a>We can do both steps manually. The advantage of Stata’s teffects is that the second-step standard error takes into account the estimation of the probabilities in the first step.</span>
 <span id="cb29-64"><a href="#cb29-64" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb29-65"><a href="#cb29-65" aria-hidden="true" tabindex="-1"></a><span class="fu">#### example</span></span>
 <span id="cb29-68"><a href="#cb29-68" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
@@ -2192,7 +2192,7 @@ Wooldridge, Jeffrey M. 2010. <em>Econometric Analysis of Cross Section and Panel
 <span id="cb29-87"><a href="#cb29-87" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb29-88"><a href="#cb29-88" aria-hidden="true" tabindex="-1"></a><span class="at">### Doubly robust estimators</span></span>
 <span id="cb29-89"><a href="#cb29-89" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb29-90"><a href="#cb29-90" aria-hidden="true" tabindex="-1"></a><span class="at">RA models the outcome; IPW models the treatment assignment. Doubly-robust estimators model both, requiring only one to be correctly specified.</span></span>
+<span id="cb29-90"><a href="#cb29-90" aria-hidden="true" tabindex="-1"></a><span class="at">With RA we model birth weight. With IPW we model smoking. Doubly robust estimators use both models and require only one to be correctly specified.</span></span>
 <span id="cb29-91"><a href="#cb29-91" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb29-92"><a href="#cb29-92" aria-hidden="true" tabindex="-1"></a><span class="at">Stata implements the AIPW combination of @robins-rotnitzky-1995 and the IPWRA combination of @wooldridge-2010-crosssection.</span></span>
 <span id="cb29-93"><a href="#cb29-93" aria-hidden="true" tabindex="-1"></a></span>
@@ -2204,9 +2204,9 @@ Wooldridge, Jeffrey M. 2010. <em>Econometric Analysis of Cross Section and Panel
 <span id="cb29-99"><a href="#cb29-99" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb29-100"><a href="#cb29-100" aria-hidden="true" tabindex="-1"></a><span class="at">If the probability model is correct, the adjustment $(1-D/e)a$ to unnormalized IPW averages to zero in the limit. The residual correction $D(Y-a)/e$ to the predicted mean can have a nonzero limit when the outcome model is wrong. With overlap and suitable convergence and moment conditions, the difference between the two arm averages consistently estimates the ATE if either the probabilities or both outcome means are correct.</span></span>
 <span id="cb29-101"><a href="#cb29-101" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb29-102"><a href="#cb29-102" aria-hidden="true" tabindex="-1"></a><span class="at">IPWRA fits weighted outcome regressions within each arm and averages the predicted contrasts. With a correctly specified outcome mean, positive covariate-dependent weights preserve the population regression equations but can change precision. With correct inverse weights and an intercept in each regression, the population residual corrections average to zero.</span></span>
+<span id="cb29-102"><a href="#cb29-102" aria-hidden="true" tabindex="-1"></a><span class="at">In IPWRA we weight each of the two outcome regressions and average the differences in predictions. If we have the conditional mean right, weighting by any positive function of the covariates leaves the population regression equations satisfied, though precision can change. If we have the inverse weights right, the intercept in each regression makes the corresponding residual correction zero on average in the population.</span></span>
 <span id="cb29-103"><a href="#cb29-103" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb29-104"><a href="#cb29-104" aria-hidden="true" tabindex="-1"></a><span class="at">We compare the commands with manual fits using the same estimating equations. Both routes should agree on point estimates up to numerical accuracy. The joint estimating equations also account for first-stage estimation in the variance calculation.</span></span>
+<span id="cb29-104"><a href="#cb29-104" aria-hidden="true" tabindex="-1"></a><span class="at">Here we use the same estimating equations to reproduce the Stata estimates by hand. The point estimates should agree up to numerical error. Stata uses the joint equations to account for first-stage estimation in calculating the variance.</span></span>
 <span id="cb29-105"><a href="#cb29-105" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb29-108"><a href="#cb29-108" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
 <span id="cb29-109"><a href="#cb29-109" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: stata-chunk4</span></span>
@@ -2269,21 +2269,21 @@ Wooldridge, Jeffrey M. 2010. <em>Econometric Analysis of Cross Section and Panel
 <span id="cb29-170"><a href="#cb29-170" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb29-171"><a href="#cb29-171" aria-hidden="true" tabindex="-1"></a><span class="at">The mean of </span><span class="st">`</span>aipw_i<span class="st">`</span><span class="at"> is $-239.0294$, matching the </span><span class="st">`</span>teffects aipw<span class="st">`</span><span class="at"> estimate to four decimals. The individual contributions use unweighted outcome fits. If we substitute the IPWRA fits, their weighted intercept equations make the two residual corrections sum to zero.</span></span>
 <span id="cb29-172"><a href="#cb29-172" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb29-173"><a href="#cb29-173" aria-hidden="true" tabindex="-1"></a><span class="at">IPWRA and AIPW differ by about 0.26 grams. Both are about 8 grams below plain IPW. The IPW fit also uses a different link and covariate list, so this comparison changes more than the estimator.</span></span>
+<span id="cb29-173"><a href="#cb29-173" aria-hidden="true" tabindex="-1"></a><span class="at">I get a difference of about 0.26 grams between the IPWRA and AIPW estimates. Both are about 8 grams below the IPW estimate. Notice in doing IPW I used a different link as well as different covariates.</span></span>
 <span id="cb29-174"><a href="#cb29-174" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb29-175"><a href="#cb29-175" aria-hidden="true" tabindex="-1"></a><span class="at">The </span><span class="st">`</span>aipw_i<span class="st">`</span><span class="at"> contributions have a standard deviation of 1,618.6 grams and range from $-29{,}389$ to $+16{,}313$. Both extremes come from smokers with large outcome residuals and fitted smoking probabilities near 0.09. Small denominators can magnify the effect of a few observations.</span></span>
 <span id="cb29-176"><a href="#cb29-176" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb29-177"><a href="#cb29-177" aria-hidden="true" tabindex="-1"></a><span class="at">## Matching</span></span>
 <span id="cb29-178"><a href="#cb29-178" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb29-179"><a href="#cb29-179" aria-hidden="true" tabindex="-1"></a><span class="at">Matching does not solve the endogeneity problem. It addresses selection on observables only; with unobserved confounders it does not help.</span></span>
+<span id="cb29-179"><a href="#cb29-179" aria-hidden="true" tabindex="-1"></a><span class="at">We still have an endogeneity problem if, for example, there is something we didn’t observe that affects both smoking and birth weight. We can only match on observables.</span></span>
 <span id="cb29-180"><a href="#cb29-180" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb29-181"><a href="#cb29-181" aria-hidden="true" tabindex="-1"></a><span class="at">Matching aims to improve comparability on observed covariates. We still need to inspect balance and support after matching.</span></span>
+<span id="cb29-181"><a href="#cb29-181" aria-hidden="true" tabindex="-1"></a><span class="at">The purpose of matching here is to make the two groups more comparable on these variables. We’ll check support and see how well we balanced them after matching.</span></span>
 <span id="cb29-182"><a href="#cb29-182" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb29-183"><a href="#cb29-183" aria-hidden="true" tabindex="-1"></a><span class="at">Below we cover three matching methods in Stata: propensity score matching, nearest-neighbor matching, and coarsened exact matching.</span></span>
+<span id="cb29-183"><a href="#cb29-183" aria-hidden="true" tabindex="-1"></a><span class="at">Here I use three methods in Stata, propensity score matching, nearest-neighbor matching and coarsened exact matching.</span></span>
 <span id="cb29-184"><a href="#cb29-184" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb29-185"><a href="#cb29-185" aria-hidden="true" tabindex="-1"></a><span class="at">### Propensity score matching</span></span>
 <span id="cb29-186"><a href="#cb29-186" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb29-187"><a href="#cb29-187" aria-hidden="true" tabindex="-1"></a><span class="at">Exact matches on every covariate can be sparse. In the population, treated and control units have the same covariate distribution conditional on the true propensity score wherever both arms occur [@rosenbaum-rubin-1983]. Matching on a fitted score can leave substantial imbalance.</span></span>
+<span id="cb29-187"><a href="#cb29-187" aria-hidden="true" tabindex="-1"></a><span class="at">Suppose we match on the mother’s age, education, marital status, etc. It may be hard to find somebody in the other group with exactly the same values. The nice thing about the propensity score is that, given the true score, the two groups have the same distribution of these variables in the population wherever both groups occur [@rosenbaum-rubin-1983]. Of course we are matching on an estimated score. We can still have quite a bit of imbalance.</span></span>
 <span id="cb29-188"><a href="#cb29-188" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb29-189"><a href="#cb29-189" aria-hidden="true" tabindex="-1"></a><span class="at">We compare two matching implementations. We use </span><span class="st">`</span>psmatch2<span class="st">`</span><span class="at"> to obtain match weights for a separate outcome regression. Its weighted regression standard error need not account for donor reuse and score estimation.</span></span>
 <span id="cb29-190"><a href="#cb29-190" aria-hidden="true" tabindex="-1"></a></span>
@@ -2320,7 +2320,7 @@ Wooldridge, Jeffrey M. 2010. <em>Econometric Analysis of Cross Section and Panel
 <span id="cb29-225"><a href="#cb29-225" aria-hidden="true" tabindex="-1"></a>teffects <span class="fu">psmatch</span> (bweight) (mbsmoke mmarried mage fbaby medu), atet</span>
 <span id="cb29-226"><a href="#cb29-226" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb29-227"><a href="#cb29-227" aria-hidden="true" tabindex="-1"></a><span class="st">```</span></span>
-<span id="cb29-228"><a href="#cb29-228" aria-hidden="true" tabindex="-1"></a><span class="at">The Mahalanobis match uses the four listed covariates directly. The second command uses them to estimate a logit score. This logit omits the quadratic age term in the previous match.</span></span>
+<span id="cb29-228"><a href="#cb29-228" aria-hidden="true" tabindex="-1"></a><span class="at">In the first command I use the four variables directly to calculate the Mahalanobis distance. In the second I put them in a logit. I didn’t include age squared in this logit as I did in the previous one.</span></span>
 <span id="cb29-229"><a href="#cb29-229" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb29-230"><a href="#cb29-230" aria-hidden="true" tabindex="-1"></a><span class="at">### Coarsened Exact Matching (CEM)</span></span>
 <span id="cb29-231"><a href="#cb29-231" aria-hidden="true" tabindex="-1"></a></span>
@@ -2381,13 +2381,13 @@ Wooldridge, Jeffrey M. 2010. <em>Econometric Analysis of Cross Section and Panel
 <span id="cb29-290"><a href="#cb29-290" aria-hidden="true" tabindex="-1"></a><span class="at">          abs = TRUE, var.order = "unadjusted")</span></span>
 <span id="cb29-291"><a href="#cb29-291" aria-hidden="true" tabindex="-1"></a><span class="st">```</span></span>
 <span id="cb29-292"><a href="#cb29-292" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb29-293"><a href="#cb29-293" aria-hidden="true" tabindex="-1"></a>The plot uses standardized mean differences <span class="cf">for</span> continuous variables and raw differences <span class="cf">in</span> proportions <span class="cf">for</span> binary indicators. A vertical line marks the chosen threshold of <span class="dv">0</span>.<span class="fl">1.</span> We examine the covariates that exceed it.</span>
+<span id="cb29-293"><a href="#cb29-293" aria-hidden="true" tabindex="-1"></a>I use <span class="fl">0.1</span> as the cutoff <span class="cf">in</span> the graph. We’ll look at the variables to the right of the vertical line. For a continuous variable the difference <span class="cf">in</span> means is standardized and <span class="cf">for</span> a dummy I just use the difference <span class="cf">in</span> proportions.</span>
 <span id="cb29-294"><a href="#cb29-294" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb29-295"><a href="#cb29-295" aria-hidden="true" tabindex="-1"></a>For <span class="st">`</span><span class="at">re74</span><span class="st">`</span> the standardized difference falls <span class="cf">in</span> magnitude from <span class="fl">0.721</span> to <span class="dv">0</span>.<span class="fl">050.</span> The Black indicator<span class="st">'s proportion difference falls from 0.640 to 0.373. Four of nine covariate contrasts remain above 0.1 in absolute value, and we drop 244 of 429 controls. Even the score differs by 0.974 standard deviations after this match.</span></span>
 <span id="cb29-296"><a href="#cb29-296" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb29-297"><a href="#cb29-297" aria-hidden="true" tabindex="-1"></a><span class="st">### Entropy balancing</span></span>
 <span id="cb29-298"><a href="#cb29-298" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb29-299"><a href="#cb29-299" aria-hidden="true" tabindex="-1"></a><span class="st">Entropy balancing [@hainmueller-2012] chooses weights subject to specified moment constraints. Exact balance depends on feasibility. Even with positive weights on every observation, concentrated weights can reduce effective sample size.</span></span>
+<span id="cb29-299"><a href="#cb29-299" aria-hidden="true" tabindex="-1"></a><span class="st">In entropy balancing [@hainmueller-2012] we specify which moments we would like to balance. We can balance them exactly if there is a feasible solution for the weights. One problem is we may end up with a small effective sample size even if everybody gets a positive weight, if a few people get large weights.</span></span>
 <span id="cb29-300"><a href="#cb29-300" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb29-303"><a href="#cb29-303" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
 <span id="cb29-304"><a href="#cb29-304" aria-hidden="true" tabindex="-1"></a><span class="st">#| echo: true</span></span>
@@ -2419,7 +2419,7 @@ Wooldridge, Jeffrey M. 2010. <em>Econometric Analysis of Cross Section and Panel
 <span id="cb29-330"><a href="#cb29-330" aria-hidden="true" tabindex="-1"></a><span class="st">coeftest(m_eb, vcov = vcovHC(m_eb, type = "HC3"))["treat", ]</span></span>
 <span id="cb29-331"><a href="#cb29-331" aria-hidden="true" tabindex="-1"></a><span class="st">```</span></span>
 <span id="cb29-332"><a href="#cb29-332" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb29-333"><a href="#cb29-333" aria-hidden="true" tabindex="-1"></a><span class="st">All nine absolute differences round to zero at three decimals. All 429 controls retain positive weight. Their effective sample size is about 98.5. We balance the specified means. Variances and covariances require additional constraints.</span></span>
+<span id="cb29-333"><a href="#cb29-333" aria-hidden="true" tabindex="-1"></a><span class="st">Notice I still have all 429 controls. None of them has a zero weight. In terms of effective sample size I have only about 98.5. All nine absolute differences are zero to three decimal places. I only asked for balance on the means. To balance variances and covariances too we’d have to add those constraints.</span></span>
 <span id="cb29-334"><a href="#cb29-334" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb29-335"><a href="#cb29-335" aria-hidden="true" tabindex="-1"></a><span class="st">| Method | Pros | Cons |</span></span>
 <span id="cb29-336"><a href="#cb29-336" aria-hidden="true" tabindex="-1"></a><span class="st">|---|---|---|</span></span>
@@ -2429,14 +2429,14 @@ Wooldridge, Jeffrey M. 2010. <em>Econometric Analysis of Cross Section and Panel
 <span id="cb29-340"><a href="#cb29-340" aria-hidden="true" tabindex="-1"></a><span class="st">| IPW (logistic) | Simple; relies only on the treatment model | Not doubly robust on its own; extreme weights if overlap is poor |</span></span>
 <span id="cb29-341"><a href="#cb29-341" aria-hidden="true" tabindex="-1"></a><span class="st">| AIPW / IPWRA | Doubly robust: consistent if *either* the treatment or outcome model is correct | Needs both models specified; more moving parts |</span></span>
 <span id="cb29-342"><a href="#cb29-342" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb29-343"><a href="#cb29-343" aria-hidden="true" tabindex="-1"></a><span class="st">Choose the target before comparing methods. Check the remaining imbalance and weight concentration. Capping weights can disturb balance and change the population represented by the weighted controls.</span></span>
+<span id="cb29-343"><a href="#cb29-343" aria-hidden="true" tabindex="-1"></a><span class="st">We can put an upper limit on the weights, but then we may lose the balance we just got and change the population the controls represent. I would first specify the population of interest, then compare the methods in terms of balance and how concentrated the weights are.</span></span>
 <span id="cb29-344"><a href="#cb29-344" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb29-345"><a href="#cb29-345" aria-hidden="true" tabindex="-1"></a><span class="st">See also the [weighting chapter](weighting-part2.qmd) for IPW estimators and</span></span>
 <span id="cb29-346"><a href="#cb29-346" aria-hidden="true" tabindex="-1"></a><span class="st">the [OLS-ATE chapter](ols-ate.qmd) for regression-based approaches.</span></span>
 <span id="cb29-347"><a href="#cb29-347" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb29-348"><a href="#cb29-348" aria-hidden="true" tabindex="-1"></a><span class="st">## Summary</span></span>
 <span id="cb29-349"><a href="#cb29-349" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb29-350"><a href="#cb29-350" aria-hidden="true" tabindex="-1"></a><span class="st">We can estimate causal effects under consistency, conditional exchangeability and overlap, with additional model and sampling conditions for each estimator. AIPW and IPWRA allow either the propensity model or both outcome means to be correct. Reproducing a point estimate by hand does not establish that a second-stage regression gives its sampling uncertainty. Check support, balance and donor reuse after matching.</span></span>
+<span id="cb29-350"><a href="#cb29-350" aria-hidden="true" tabindex="-1"></a><span class="st">I did the calculations manually to see how Stata gets the point estimates. This doesn’t mean we can use the standard errors from the second regression. We estimated the weights. With matching we need to check balance, support and how many times we’ve used the same person as a control. For a causal interpretation I assumed consistency, conditional exchangeability and overlap, in addition to the model and sampling assumptions for each method. For AIPW and IPWRA we need to get either the smoking probabilities or both conditional means of birth weight right.</span></span>
 <span id="cb29-351"><a href="#cb29-351" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb29-352"><a href="#cb29-352" aria-hidden="true" tabindex="-1"></a><span class="st">In the birth-weight data, IPW gives $-230.7$ g, IPWRA $-238.8$ g and AIPW $-239.0$ g. The AIPW terms include large residual corrections. In R, nearest-neighbor matching leaves four of nine covariate contrasts above 0.1 in magnitude. Entropy balancing matches the specified means to numerical precision.</span></span>
 <span id="cb29-353"><a href="#cb29-353" aria-hidden="true" tabindex="-1"></a></span>

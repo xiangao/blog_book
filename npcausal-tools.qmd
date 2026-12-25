@@ -22,7 +22,7 @@ After identification, we then need to find a way to construct a good estimator $
 
 Suppose we have a sample $Z$, which can be ${A,W,Y}$ (treatment, covariates, and outcome) in causal inference situation.
 
-We can fit a parametric regression or learn the conditional means more flexibly. A plug-in estimate averages fitted responses. A one-step estimator adds an empirical influence-function correction. Under suitable assumptions the corrected estimator admits the following expansion.
+We can use a parametric model or a more flexible method to estimate the two conditional means. If we just average the fitted values we have a plug-in estimate. To get a one-step estimate we add the sample average of the influence function. Under appropriate assumptions we have the following expansion.
 
 $$ \sqrt n(\hat\psi-\psi)=\sqrt n P_n(\phi)+o_P(1)\ \overset{d}{\longrightarrow}\ N(0,\operatorname{Var}(\phi)) $$ {#eq-npcausal-tools-1}
 
@@ -147,7 +147,7 @@ SL.plugin<-mean(SL.outcome.1-SL.outcome.0)
 SL.plugin
 ```
 
-The plug-in estimate is 0.2050. Its error relative to the mean conditional effect includes the average of the two fitted regression errors with opposite signs. This calculation supplies no standard error.
+The plug-in estimate is 0.2050. We can calculate its error relative to the average conditional effect by subtracting the average fitting error for the controls from that for the treated. We still don't have a standard error.
 
 ```{r}
 #| label: chunk5.1
@@ -224,7 +224,7 @@ The manual calculation uses the full-sample ensemble predictions. Its internal c
 aipw2<- ate(y=Y, a=A, x=W, nsplits=10, sl.lib=SL.library)
 ```
 
-Ten-fold cross-fitting gives 0.2146 with a standard error of 0.0333. The estimate changes little and the estimated standard error rises from 0.0300. One example cannot establish the cost of splitting.
+With ten folds we get 0.2146. The estimate hardly moves, though the standard error goes from 0.0300 to 0.0333. We would need more than one sample to say how much splitting costs us.
 
 ### TMLE
 
@@ -260,7 +260,7 @@ With $E[\eta\mid D,X]=0$ and $E[v\mid X]=0$, the first equation specifies a cons
 
 Use other folds to estimate $l_0(X)=E[Y\mid X]$ and $m_0(X)=E[D\mid X]$. On the held-out rows, form $\hat W=Y-\hat l(X)$ and $\hat V=D-\hat m(X)$.
 
-Regress the held-out outcome residuals on the corresponding treatment residuals without an intercept. The partialling-out score below gives this coefficient directly.
+We can just regress the residuals for the outcome on the residuals for treatment, without a constant, using the observations we left out. The partialling-out score below gives us the same coefficient.
 
 An important component here is to specify a Neyman-orthogonal score function. For the regression of $\hat W$ on $\hat V$ just described, it is the partialling-out score of @robinson-1988, the product of the outcome residual net of $\theta$ times the treatment residual and the treatment residual:
 
@@ -318,7 +318,7 @@ With binary treatment and heterogeneous risk differences, the population partial
 
 This simulation is based on a package "AIPW", which has a simulation data "eager_sim_rct". $A$ denotes the binary treatment assignment, $Y$ is the binary outcome, and $W_g$ represents the covariate that affects the treatment assignment, which in our case was deemed to be the eligibility stratum indicator, sampled with replacement from the EAGeR Trial. Similarly, $W_Q$ is a set of baseline prognostic covariates, which were also sampled with replacement from the EAGeR Trial, and includes the number of prior pregnancy losses, age, number of months of trying to conceive prior to randomization, body mass index (weight (kg)/height (m)2), and mean arterial blood pressure (denoted W1...5 , respectively).
 
-We have 1,228 observations with binary treatment and outcome. The package records a risk difference of 0.13246.
+We have 1,228 observations. Both treatment and outcome are binary. The risk difference supplied with the data is 0.13246.
 
 ```{r}
 #| label: chunk12
@@ -378,8 +378,7 @@ Q=data.frame(QAW=SL.outcome.obs, Q0W=SL.outcome.0,Q1W=SL.outcome.1)
 
 ```
 
-The plug-in gives 0.1186 against the recorded true risk difference of 0.1325 —
-about 0.014 low.
+We get 0.1186 by plugging in. Compared with 0.1325, the true risk difference rounded to four places, we come up short by about 0.014.
 
 ### AIPW with machine learning
 
@@ -421,7 +420,7 @@ library(npcausal)
 aipw<- ate(y=data$Y, a=data$A, x=W, nsplits=1, sl.lib=SL.library)
 ```
 
-The manual estimate is 0.13104 and the result with one fold is 0.12975. Both use training observations in the final score average.
+Doing the calculation ourselves we get 0.13104. If we ask for one fold we get 0.12975. In either case observations we used in fitting the regressions turn up again when we average the scores.
 
 ```{r}
 #| label: chunk17
@@ -478,11 +477,11 @@ obj_dml_plr$fit(store_predictions=TRUE)
 print(obj_dml_plr)
 ```
 
-Here PLR gives 0.12505 with a standard error of 0.03292. With constant assignment probability the overlap weights would be constant. The simulated trial uses eligibility in the assignment mechanism. The observed treatment shares are 138/566 and 516/662 in the two strata. We cannot infer equality of the projection and the ATE from randomization alone.
+With PLR we get 0.12505 (SE 0.03292). Even though we have a randomized trial, the partially linear coefficient need not be the ATE. If everybody had the same probability of treatment, the overlap weights would all be the same. Here the simulation uses eligibility in assigning treatment. In one stratum 138/566 received treatment and in the other 516/662 did.
 
 ## Summary
 
-The manual one-step correction, the package implementation and targeting all depend on fitted nuisance functions. We report how we partitioned the data and which population contrast each score identifies. The estimates in these two simulations do not establish a general ranking.
+Whether we do the one-step calculation by hand, use the package or use TMLE, we have to estimate the nuisance functions. In comparing the results we need to know how we split the sample and which effect we are estimating. We cannot rank the methods based on these two simulations.
 
 ---
 

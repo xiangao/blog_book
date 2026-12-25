@@ -670,7 +670,7 @@ window.Quarto = {
 </ol></section><section id="dynamic-treatment-regime" class="level3" data-number="35.1.2"><h3 data-number="35.1.2" class="anchored" data-anchor-id="dynamic-treatment-regime">
 <span class="header-section-number">35.1.2</span> Dynamic treatment regime</h3>
 <p>We observe <span class="math inline">\((L_1,A_1,L_2,A_2,Y)\)</span>. The histories just before treatment are <span class="math inline">\(H_1=L_1\)</span> and <span class="math inline">\(H_2=(L_1,A_1,L_2)\)</span>.</p>
-<p>A static regime fixes both actions in advance. A dynamic regime can use the available history. A modified treatment policy can also use the dose the unit would naturally receive under that history. For a stochastic policy we include a fresh random draw at each decision.</p>
+<p>Suppose we have to make two treatment decisions. We could specify both now, or wait and see what happens after the first treatment before deciding on the second. These are the static and dynamic rules. With a modified treatment policy we can also ask what dose the person would receive at that point if we left the dose alone. For a stochastic policy we make a new random draw each time we decide.</p>
 <p>Under this LMTP, the causal parameter is</p>
 <p><span id="eq-lmtp-1"><span class="math display">\[ \theta = E[Y^{\bar A^d}]  \tag{35.1}\]</span></span></p>
 <p>At time one set <span class="math inline">\(A_1^d=d_1(A_1,H_1)\)</span>. Generate <span class="math inline">\(L_2^d\)</span> under this action. At <span class="math inline">\(H_2^d=(L_1,A_1^d,L_2^d)\)</span>, let <span class="math inline">\(A_2^{\rm nat}\)</span> be the treatment that would occur without further intervention. Set <span class="math inline">\(A_2^d=d_2(A_2^{\rm nat},H_2^d)\)</span>. The target averages the resulting outcome.</p>
@@ -790,7 +790,7 @@ d(a_t, \epsilon_t) = \begin{cases}
     a_t, &amp; \text{otherwise}
 \end{cases}
 \tag{35.2}\]</span></span></p>
-<p>This is, say, to set half of smokers to non-smokers, and the other half remain smokers.</p>
+<p>To take smoking as an example, among those who would smoke we have half quit and let the other half continue to smoke.</p>
 <div class="cell">
 <details open="" class="code-fold"><summary>Code</summary><div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb10"><pre class="downlit sourceCode r code-with-copy"><code class="sourceCode R"><span><span class="co"># mtp &lt;- function(data, trt) {</span></span>
 <span><span class="co">#   a &lt;- data[[trt]]</span></span>
@@ -882,7 +882,7 @@ Number of Fisher Scoring iterations: 2</code></pre>
 <p>Start with <span class="math inline">\(V_{\tau+1}=Y\)</span>. For <span class="math inline">\(t=\tau,\ldots,1\)</span>, use the observed transitions to compute</p>
 <p><span id="eq-lmtp-3"><span class="math display">\[ m_t(a,h)=E[V_{t+1}\mid A_t=a,H_t=h],\qquad V_t=m_t(d_t(A_t,H_t),H_t).  \tag{35.3}\]</span></span></p>
 <p>Then <span class="math inline">\(\theta=E[V_1]\)</span>. For randomized shifts the expectation includes the policy draws. The recursion averages over the natural doses conditional on each history.</p>
-<p>Fit each regression to the value carried back from the next period. Predict at the modified dose and pass those predictions to the preceding regression. Finally average the first-period predictions.</p>
+<p>We work backwards. The value we get at the next visit serves as the dependent variable for the regression at this visit. We then change the dose as prescribed, predict from the fitted regression and carry the predictions back one visit. Once we get to the first visit we average its predictions.</p>
 </section><section id="estimators" class="level3" data-number="35.1.4"><h3 data-number="35.1.4" class="anchored" data-anchor-id="estimators">
 <span class="header-section-number">35.1.4</span> Estimators</h3>
 <p>Both estimators work backward. TMLE updates a fitted regression using a weighted fluctuation and passes back the updated prediction under the policy. The sequentially doubly robust estimator (SDR) passes back the shifted prediction plus a weighted residual. Write <span class="math inline">\(r_t\)</span> for the ratio of the policy and observed conditional action probabilities. At two decisions, the SDR score is</p>
@@ -965,10 +965,10 @@ Std. error: 0.011</code></pre>
 <p><strong>Note on the estimand:</strong> this <code>lmtp_tmle</code> example only shifts <span class="math inline">\(A_2\)</span> (<code>trt = "A_2"</code>), treating <span class="math inline">\(A_1\)</span> as an observed baseline covariate (via <code>baseline = W</code>) rather than also intervening on it. That is a different, single-period policy from the always-1-vs-always-0 <em>both-period</em> regime computed manually via <code>simulated_data1$Yd</code>/<code>simulated_data2$Yd</code> in the <code><a href="https://r-causal.github.io/ggdag/reference/simulate_data.html">simulate_data()</a></code> function above — the two numbers are not expected to match, and should not be used as a sanity check against each other. To replicate the both-period always-treat/never-treat contrast with <code>lmtp</code>, shift both time points by passing <code>trt = c("A_1", "A_2")</code> and supplying <code>time_vary</code> (the time-varying covariates measured before each treatment time, e.g.&nbsp;<code>list(character(0), "L_2")</code>), with <code>shift</code> functions that map each treatment in the vector to 1 (or 0).</p>
 </section><section id="another-example" class="level2" data-number="35.3"><h2 data-number="35.3" class="anchored" data-anchor-id="another-example">
 <span class="header-section-number">35.3</span> Another example</h2>
-<p>The data set bmi, from the DynTxRegime package, are simulated to reflect a two-stage RCT {A1, A2} that studied the effect of meal replacement (MR) shakes versus a calorie deficit (CD) diet on adolescent obesity.</p>
+<p>We can try the calculation on bmi in the DynTxRegime package. The data were simulated to resemble a two-stage randomized trial of two diets for adolescents with obesity. At each stage the choice was between meal replacement shakes (MR) and a calorie deficit diet (CD).</p>
 <section id="shift-function-1" class="level3" data-number="35.3.1"><h3 data-number="35.3.1" class="anchored" data-anchor-id="shift-function-1">
 <span class="header-section-number">35.3.1</span> Shift function 1</h3>
-<p>Consider a shift function that assigns meal replacement to all observations at time 1, but only meal replacement at time 2 to those observations whose 4-month BMI is greater than 30.</p>
+<p>Suppose we start everybody on meal replacement. At the second visit we give meal replacement only to those whose BMI at four months exceeds 30.</p>
 <div class="cell">
 <details open="" class="code-fold"><summary>Code</summary><div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb24"><pre class="downlit sourceCode r code-with-copy"><code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html">library</a></span><span class="op">(</span><span class="va">DynTxRegime</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/utils/data.html">data</a></span><span class="op">(</span><span class="va">bmiData</span><span class="op">)</span></span>
@@ -1016,7 +1016,7 @@ Std. error: 0.364</code></pre>
 </div>
 </section><section id="shift-function-2" class="level3" data-number="35.3.2"><h3 data-number="35.3.2" class="anchored" data-anchor-id="shift-function-2">
 <span class="header-section-number">35.3.2</span> Shift function 2</h3>
-<p>Suppose we are interested in comparing the dynamic treatment regime to a static treatment regime where all patients receive meal replacement at both time points. Using the SDR estimator, estimate the effect of this static intervention.</p>
+<p>We would like to know what difference the second decision makes. What if we had simply kept everybody on meal replacement at both visits? We use the SDR estimator for this static rule so that we can compare it with the dynamic one.</p>
 <div class="cell">
 <details open="" class="code-fold"><summary>Code</summary><div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb28"><pre class="downlit sourceCode r code-with-copy"><code class="sourceCode R"><span><span class="va">fit_MR</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/pkg/lmtp/man/lmtp_sdr.html">lmtp_sdr</a></span><span class="op">(</span></span>
 <span>  data <span class="op">=</span> <span class="va">bmi</span>,</span>
@@ -1105,11 +1105,11 @@ Std. error: 0.301</code></pre>
 </tr>
 </tbody>
 </table>
-<p>Only 17 of 210 participants have four-month BMI at or below 30, where the two rules differ. Both restrictions on the fitted ratios can affect the contrast. The paired standard errors use the same participants for both rules. With one fold we treat them as diagnostics.</p>
+<p>Only 17 of the 210 participants had a four-month BMI of 30 or less. For the rest we would give the same treatment under either rule. Both restrictions on the fitted ratios can affect the comparison. We use paired standard errors since we apply the two rules to the same people. With one fold we use them only as diagnostics.</p>
 </section></section><section id="summary" class="level2" data-number="35.4"><h2 data-number="35.4" class="anchored" data-anchor-id="summary">
 <span class="header-section-number">35.4</span> Summary</h2>
 <p>At each decision the policy operates on the natural dose under the preceding policy history. We need consistency, exchangeability appropriate to the policy and support for its modified law.</p>
-<p>Always treating versus never treating changes the population mean by 1.9. Changing only the second treatment changes it by 1. The half-switch policy has mean about 0.640 and the linear recursion gives 0.627. We need a specified reference mean to turn that policy mean into an effect.</p>
+<p>The difference in population means between always treating and never treating is 1.9. If we change only the second treatment it is 1. For the half-switch rule we have a mean of about 0.640. The linear recursion gives 0.627. To get an effect we need to say which mean we are comparing it with.</p>
 <hr>
 <!-- see-also-footer --><p><em>Systematic treatment: <a href="https://xiangao.github.io/causal_econometrics_guide/g-methods.html">R</a> · <a href="https://xiangao.github.io/causal_econometrics_julia/g-methods.html">Julia</a>.</em></p>
 
@@ -1663,7 +1663,7 @@ Susmann, Herbert, Nicholas T. Williams, Kara E. Rudolph, and Iván Díaz. 2024. 
 <span id="cb36-80"><a href="#cb36-80" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb36-81"><a href="#cb36-81" aria-hidden="true" tabindex="-1"></a>We observe $(L_1,A_1,L_2,A_2,Y)$. The histories just before treatment are $H_1=L_1$ and $H_2=(L_1,A_1,L_2)$.</span>
 <span id="cb36-82"><a href="#cb36-82" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb36-83"><a href="#cb36-83" aria-hidden="true" tabindex="-1"></a>A static regime fixes both actions in advance. A dynamic regime can use the available history. A modified treatment policy can also use the dose the unit would naturally receive under that history. For a stochastic policy we include a fresh random draw at each decision.</span>
+<span id="cb36-83"><a href="#cb36-83" aria-hidden="true" tabindex="-1"></a>Suppose we have to make two treatment decisions. We could specify both now, or wait and see what happens after the first treatment before deciding on the second. These are the static and dynamic rules. With a modified treatment policy we can also ask what dose the person would receive at that point if we left the dose alone. For a stochastic policy we make a new random draw each time we decide.</span>
 <span id="cb36-84"><a href="#cb36-84" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb36-85"><a href="#cb36-85" aria-hidden="true" tabindex="-1"></a>Under this LMTP, the causal parameter is</span>
 <span id="cb36-86"><a href="#cb36-86" aria-hidden="true" tabindex="-1"></a></span>
@@ -1788,7 +1788,7 @@ Susmann, Herbert, Nicholas T. Williams, Kara E. Rudolph, and Iván Díaz. 2024. 
 <span id="cb36-209"><a href="#cb36-209" aria-hidden="true" tabindex="-1"></a>\end{cases}</span>
 <span id="cb36-210"><a href="#cb36-210" aria-hidden="true" tabindex="-1"></a>$$ {#eq-lmtp-2}</span>
 <span id="cb36-211"><a href="#cb36-211" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb36-212"><a href="#cb36-212" aria-hidden="true" tabindex="-1"></a>This is, say, to set half of smokers to non-smokers, and the other half remain smokers.</span>
+<span id="cb36-212"><a href="#cb36-212" aria-hidden="true" tabindex="-1"></a>To take smoking as an example, among those who would smoke we have half quit and let the other half continue to smoke.</span>
 <span id="cb36-213"><a href="#cb36-213" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb36-214"><a href="#cb36-214" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb36-217"><a href="#cb36-217" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
@@ -1870,7 +1870,7 @@ Susmann, Herbert, Nicholas T. Williams, Kara E. Rudolph, and Iván Díaz. 2024. 
 <span id="cb36-295"><a href="#cb36-295" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb36-296"><a href="#cb36-296" aria-hidden="true" tabindex="-1"></a>Then $\theta=E<span class="co">[</span><span class="ot">V_1</span><span class="co">]</span>$. For randomized shifts the expectation includes the policy draws. The recursion averages over the natural doses conditional on each history.</span>
 <span id="cb36-297"><a href="#cb36-297" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb36-298"><a href="#cb36-298" aria-hidden="true" tabindex="-1"></a>Fit each regression to the value carried back from the next period. Predict at the modified dose and pass those predictions to the preceding regression. Finally average the first-period predictions.</span>
+<span id="cb36-298"><a href="#cb36-298" aria-hidden="true" tabindex="-1"></a>We work backwards. The value we get at the next visit serves as the dependent variable for the regression at this visit. We then change the dose as prescribed, predict from the fitted regression and carry the predictions back one visit. Once we get to the first visit we average its predictions.</span>
 <span id="cb36-299"><a href="#cb36-299" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb36-300"><a href="#cb36-300" aria-hidden="true" tabindex="-1"></a><span class="fu">### Estimators</span></span>
 <span id="cb36-301"><a href="#cb36-301" aria-hidden="true" tabindex="-1"></a></span>
@@ -1971,11 +1971,11 @@ Susmann, Herbert, Nicholas T. Williams, Kara E. Rudolph, and Iván Díaz. 2024. 
 <span id="cb36-400"><a href="#cb36-400" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb36-401"><a href="#cb36-401" aria-hidden="true" tabindex="-1"></a><span class="fu">## Another example</span></span>
 <span id="cb36-402"><a href="#cb36-402" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb36-403"><a href="#cb36-403" aria-hidden="true" tabindex="-1"></a>The data set bmi, from the DynTxRegime package, are simulated to reflect a two-stage RCT {A1, A2} that studied the effect of meal replacement (MR) shakes versus a calorie deficit (CD) diet on adolescent obesity.</span>
+<span id="cb36-403"><a href="#cb36-403" aria-hidden="true" tabindex="-1"></a>We can try the calculation on bmi in the DynTxRegime package. The data were simulated to resemble a two-stage randomized trial of two diets for adolescents with obesity. At each stage the choice was between meal replacement shakes (MR) and a calorie deficit diet (CD).</span>
 <span id="cb36-404"><a href="#cb36-404" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb36-405"><a href="#cb36-405" aria-hidden="true" tabindex="-1"></a><span class="fu">### Shift function 1</span></span>
 <span id="cb36-406"><a href="#cb36-406" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb36-407"><a href="#cb36-407" aria-hidden="true" tabindex="-1"></a>Consider a shift function that assigns meal replacement to all observations at time 1, but only meal replacement at time 2 to those observations whose 4-month BMI is greater than 30.</span>
+<span id="cb36-407"><a href="#cb36-407" aria-hidden="true" tabindex="-1"></a>Suppose we start everybody on meal replacement. At the second visit we give meal replacement only to those whose BMI at four months exceeds 30.</span>
 <span id="cb36-408"><a href="#cb36-408" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb36-409"><a href="#cb36-409" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb36-412"><a href="#cb36-412" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
@@ -2017,7 +2017,7 @@ Susmann, Herbert, Nicholas T. Williams, Kara E. Rudolph, and Iván Díaz. 2024. 
 <span id="cb36-448"><a href="#cb36-448" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb36-449"><a href="#cb36-449" aria-hidden="true" tabindex="-1"></a><span class="fu">### Shift function 2</span></span>
 <span id="cb36-450"><a href="#cb36-450" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb36-451"><a href="#cb36-451" aria-hidden="true" tabindex="-1"></a>Suppose we are interested in comparing the dynamic treatment regime to a static treatment regime where all patients receive meal replacement at both time points. Using the SDR estimator, estimate the effect of this static intervention.</span>
+<span id="cb36-451"><a href="#cb36-451" aria-hidden="true" tabindex="-1"></a>We would like to know what difference the second decision makes. What if we had simply kept everybody on meal replacement at both visits? We use the SDR estimator for this static rule so that we can compare it with the dynamic one.</span>
 <span id="cb36-452"><a href="#cb36-452" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb36-453"><a href="#cb36-453" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb36-454"><a href="#cb36-454" aria-hidden="true" tabindex="-1"></a></span>
@@ -2102,13 +2102,13 @@ Susmann, Herbert, Nicholas T. Williams, Kara E. Rudolph, and Iván Díaz. 2024. 
 <span id="cb36-539"><a href="#cb36-539" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> Default <span class="pp">|</span> 0.02247 <span class="pp">|</span> 0.00512 <span class="pp">|</span></span>
 <span id="cb36-540"><a href="#cb36-540" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> <span class="in">`mtp = FALSE`</span> <span class="pp">|</span> 0.00475 <span class="pp">|</span> 0.00687 <span class="pp">|</span></span>
 <span id="cb36-541"><a href="#cb36-541" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb36-542"><a href="#cb36-542" aria-hidden="true" tabindex="-1"></a>Only 17 of 210 participants have four-month BMI at or below 30, where the two rules differ. Both restrictions on the fitted ratios can affect the contrast. The paired standard errors use the same participants for both rules. With one fold we treat them as diagnostics.</span>
+<span id="cb36-542"><a href="#cb36-542" aria-hidden="true" tabindex="-1"></a>Only 17 of the 210 participants had a four-month BMI of 30 or less. For the rest we would give the same treatment under either rule. Both restrictions on the fitted ratios can affect the comparison. We use paired standard errors since we apply the two rules to the same people. With one fold we use them only as diagnostics.</span>
 <span id="cb36-543"><a href="#cb36-543" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb36-544"><a href="#cb36-544" aria-hidden="true" tabindex="-1"></a><span class="fu">## Summary</span></span>
 <span id="cb36-545"><a href="#cb36-545" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb36-546"><a href="#cb36-546" aria-hidden="true" tabindex="-1"></a>At each decision the policy operates on the natural dose under the preceding policy history. We need consistency, exchangeability appropriate to the policy and support for its modified law.</span>
 <span id="cb36-547"><a href="#cb36-547" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb36-548"><a href="#cb36-548" aria-hidden="true" tabindex="-1"></a>Always treating versus never treating changes the population mean by 1.9. Changing only the second treatment changes it by 1. The half-switch policy has mean about 0.640 and the linear recursion gives 0.627. We need a specified reference mean to turn that policy mean into an effect.</span>
+<span id="cb36-548"><a href="#cb36-548" aria-hidden="true" tabindex="-1"></a>The difference in population means between always treating and never treating is 1.9. If we change only the second treatment it is 1. For the half-switch rule we have a mean of about 0.640. The linear recursion gives 0.627. To get an effect we need to say which mean we are comparing it with.</span>
 <span id="cb36-549"><a href="#cb36-549" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb36-550"><a href="#cb36-550" aria-hidden="true" tabindex="-1"></a>---</span>
 <span id="cb36-551"><a href="#cb36-551" aria-hidden="true" tabindex="-1"></a></span>

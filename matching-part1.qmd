@@ -8,7 +8,7 @@ This chapter follows R's `MatchIt` and `WeightIt` packages [@ho-imai-king-stuart
 
 ## Assumptions
 
-For a causal interpretation we assume consistent potential outcomes, no interference, conditional exchangeability and overlap for the target population. Matching and weighting aim to improve balance. We check the remaining differences after estimation.
+In the example below we are interested in what the trainees would have earned without training. We use matching and weighting to improve balance and check the remaining differences. We assume consistency, no interference, conditional exchangeability and overlap for the target population.
 
 ## Distance
 
@@ -18,28 +18,28 @@ Matching finds control units close to treated units in $X$-space. The first ques
 
 The propensity score is the probability of treatment given $X$. Within a level of the true score strictly between zero and one, the distribution of $X$ is the same in both arms. With an estimated score or approximate matches we check balance on the original covariates.
 
-We can estimate the propensity score with a logit, a generalized additive model (GAM) or a machine learning method. Covariate balancing propensity scores (CBPS) incorporate balance conditions into the estimation of the model coefficients.
+We can use logit, a generalized additive model (GAM) or machine learning to estimate the propensity score. With covariate balancing propensity scores (CBPS) we incorporate the balance conditions in estimating the coefficients.
 
 ### Distance from covariates
 
-Or we can compute distance from covariates directly, not using propensity score.  The distance can be computed using Mahalanobis distance, or Euclidean distance, or other distance measures.
+We can also use the covariates directly to calculate, for example, Mahalanobis distance or Euclidean distance.
 
 
 ## Matching methods
 
-With a distance, we then decide which method to use.  The first few matching methods all need to specify a distance measure.  They are matching based on distance.  Then there are stratum matching methods, which do not need a distance measure.  The last two methods are subsetting methods.
+The first few methods below require a distance. We can dispense with it for stratum matching. The last two methods select subsets of the sample.
 
 ### Nearest neighbor matching
 
-Greedy nearest-neighbor matching takes the next focal unit and finds the closest eligible donor. Without replacement the result can depend on the order of the focal units. Ties depend on the matching rule and data order. Random tie-breaking is one possibility.
+For each trainee we find the closest eligible control. Without replacement, the order of the trainees can affect the result. Ties depend on the matching rule and possibly the order of the data. One option is to break ties at random.
 
 ### Optimal pair matching
 
-Greedy matching can miss the minimum total distance without replacement. For example, take treated values 4 and 0 in that order and controls 3 and 6. The greedy total is 7. Swapping the donors gives 5. Optimal pair matching minimizes the sum under the specified constraints. A smaller distance does not guarantee better balance on every covariate.
+Suppose the treated values are 4 and 0 in that order and the control values are 3 and 6. Matching to the nearest control without replacement gives a total distance of 7. If we switch the controls we get 5. Optimal pair matching minimizes the total distance subject to the restrictions we specify. Balance on a particular covariate may still be worse.
 
 ### Optimal full matching
 
-In standard full matching each subclass contains one treated unit and one or more controls, or one control and one or more treated units. We minimize the sum of treated–control distances within these subclasses, subject to the matching constraints and the solver tolerance. Weighting subclass contrasts by the treated, control or combined shares targets the ATT, ATC or ATE in the retained sample.
+In standard full matching a subclass has either one trainee and one or more controls or one control and one or more trainees. We minimize the sum of the within-subclass treated–control distances subject to the matching constraints and solver tolerance. To estimate the ATT in the retained sample we weight each subclass difference by its share of trainees. We use the share of controls for the ATC and the overall share for the ATE.
 
 ### Generalized Full matching
 
@@ -55,21 +55,21 @@ balance. The time required depends on the search settings and sample.
 
 ### Exact matching
 
-It's a stratum matching.  First subclasses are defined, by combinations of covariate values.  Then units are assigned to subclasses.  When a subclass has only either control or treated units, it is discarded.
+Put everybody with the same combination of covariate values in a subclass. If we find only trainees or only controls there, we drop the subclass.
 
-Exact matching keeps covariate patterns represented in both arms. Continuous covariates can also have exact matches, though repeated values may be rare.
+This leaves us with covariate patterns common to both groups. We can even match exactly on a continuous variable, though we may find very few repeated values.
 
 ### Coarsened exact matching
 
-With coarsened exact matching we first group covariate values into bins. We then match exactly on the bins. Differences in the original covariates can remain within each bin.
+Suppose we group ages before we match. Two people in the same age group can still differ in age. That’s what coarsened exact matching does with the covariates we bin. We match exactly on the bins.
 
 ### Subclassification
 
-Subclassification is another kind of stratum matching.  It uses the propensity score to define bins, usually quantiles of PS in the treated group, or control group or overall, depending on target estimand.
+In subclassification we form strata using the propensity score. Whose quantiles do we use for the cutoffs? Usually the trainees’, the controls’ or everybody’s, depending on whose effect we want.
 
 ### Cardinality and profile matching
 
-Cardinality matching involves finding the largest sample that satisfies user-supplied balance constraints and constraints on the ratio of matched treated to matched control units.  Profile matching involves identifying a target distribution (e.g., the full sample for the ATE or the treated units for the ATT) and finding the largest subset of the treated and control groups that satisfy user-supplied balance constraints with respect to that target.
+For cardinality matching we specify the balance we want and the restrictions on the ratio of treated to control observations. How many people can we keep? In profile matching we first specify whose covariate distribution we want to reproduce, say everybody’s for the ATE or the trainees’ for the ATT. We then keep as many trainees and controls as we can while meeting our balance requirements relative to that distribution.
 
 ## Example
 
@@ -132,7 +132,7 @@ plot(m.out1, type = "jitter", interactive = FALSE)
 plot(summary(m.out1))
 ```
 
-We see there are still some imbalance on variables such as "raceblack".  We can use more flexible models for the PS.
+We still have some imbalance on “raceblack”, for example. Let’s try a more flexible model for the propensity score.
 
 
 ```{r}
@@ -240,7 +240,7 @@ The matching tolerance matters. With `MatchIt` 4.7.2 and `optmatch` 0.10.8, addi
 
 ## Summary
 
-Matching rests on SUTVA, unconfoundedness and overlap. It pairs treated and control units that are close in covariates. Closeness can be measured by a propensity score, estimated by logit, a GAM, CBPS or machine learning, or directly by a covariate distance such as Mahalanobis. The method then sets how units are paired: nearest neighbor, optimal pair, full and genetic matching use a distance, while exact, coarsened exact and subclassification match within strata. We check covariate balance, overlap and the concentration of the weights.
+We assumed SUTVA, unconfoundedness and overlap. To find comparable controls for the trainees we used either the propensity score (logit, a GAM, CBPS or machine learning) or a distance calculated directly on the covariates, such as Mahalanobis distance. Nearest neighbor, optimal pair, full and genetic matching all need a distance. In exact matching, coarsened exact matching and subclassification we ask who’s in the same stratum. Either way, how good is the balance, where do the groups overlap and how much weight have we given to a few people?
 
 In the Lalonde data the raw groups are far apart, with standardized differences up to 1.88. After full matching on a probit score, a weighted regression with treatment-covariate interactions and `avg_comparisons` gives an ATT of \$1,977 (704), clustered by subclass. For a causal interpretation we need the identification assumptions above and adequate adjustment for the remaining differences. A correctly specified linear conditional mean of untreated earnings in both groups is one sufficient outcome condition.
 

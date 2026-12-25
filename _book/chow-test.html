@@ -598,7 +598,7 @@ window.Quarto = {
 
 </header><section id="chow-test" class="level2" data-number="3.1"><h2 data-number="3.1" class="anchored" data-anchor-id="chow-test">
 <span class="header-section-number">3.1</span> Chow test</h2>
-<p>To compare a coefficient across two subsamples, interact the subsample indicator with the covariates and run one pooled regression. Include a group indicator for distinct intercepts. Each slope without an interaction is common to the two groups. Interacting all slopes gives the separate fits. Here the Chow test concerns just one slope. Its classical F reference assumes independent Gaussian errors with common variance conditional on the design. (The overlapping-samples extension below follows Austin Nichols’s Statalist code.)</p>
+<p>Here we are interested in comparing the coefficient of hours in two wage regressions, one for the South and one for the rest of the country. We can use the whole sample and include a South dummy and its interactions with the covariates. This gives us the two separate regressions. If we leave out an interaction we assume the corresponding slope is the same in both samples. Our Chow test is for one slope. The usual F test assumes independent normal errors with the same variance conditional on the regressors. (The overlapping-samples extension below follows Austin Nichols’s Statalist code.)</p>
 <p>The data are Stata’s <code>nlsw88</code>, an extract from the 1988 National Longitudinal Survey of Young Women. With non-missing wage and hours, 938 of the women live in the South and 1,304 elsewhere, 2,242 in all. We regress hourly <code>wage</code> on weekly <code>hours</code>, and ask whether the slope differs by region. The chunk runs that four ways — two separate regressions, <code>suest</code>, and the pooled interacted regression — so the equivalences are visible side by side.</p>
 <div class="cell" data-collectcode="true">
 <details open="" class="code-fold"><summary>Code</summary><div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb1"><pre class="sourceCode stata code-with-copy"><code class="sourceCode stata"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a></span>
@@ -740,8 +740,8 @@ t statistics in parentheses
 <p><code>test _b[hours1]-_b[hours2]=0</code> is the Chow test, and it gives <span class="math inline">\(F(1, 2238) = 4.20\)</span> with <span class="math inline">\(p = 0.0405\)</span>. The estimated wage slope is larger outside the South. The difference of 0.048 is significant at 5% under the pooled variance assumptions. The <code>south</code> coefficient of 0.163 (<span class="math inline">\(p = 0.860\)</span>) compares fitted wages at zero hours. We have little evidence about an intercept difference. Including the region dummy lets the intercepts differ while we test the slopes.</p>
 </section><section id="a-comparison-with-two-different-outcomes" class="level2" data-number="3.2"><h2 data-number="3.2" class="anchored" data-anchor-id="a-comparison-with-two-different-outcomes">
 <span class="header-section-number">3.2</span> A comparison with two different outcomes</h2>
-<p>The same idea compares a coefficient across two different outcomes. Stack the two outcome variables into a long format, interact the covariates with the stacking indicator, and run one regression.</p>
-<p>The chunk below does that in seven steps, and it is worth reading them in order because the payoff is the last two columns of the table agreeing.</p>
+<p>We can use the same idea to compare a coefficient across two equations with different dependent variables. We stack the two outcomes, interact the covariates with the equation indicator and run one regression.</p>
+<p>Here are the seven steps. We should get the same slopes in the last two columns.</p>
 <ol type="1">
 <li>
 <code>reg south wage hours</code> and <code>reg smsa wage hours</code>, each stored with <code>est sto</code>. These are the two equations we want to compare, fitted separately.</li>
@@ -971,7 +971,7 @@ t statistics in parentheses
 <p>The conventional stacked test pools the error variance. Row-level robust errors still omit the covariance across equations. Clustering by person retains it. The clustered regression also multiplies the variance by <span class="math inline">\((4484-1)/(4484-6)\)</span> relative to <code>suest</code>. Dividing the unrounded statistic by this factor gives 72.14. The choice of reference distribution affects the tail probability.</p>
 </section><section id="overlapping-samples" class="level2" data-number="3.3"><h2 data-number="3.3" class="anchored" data-anchor-id="overlapping-samples">
 <span class="header-section-number">3.3</span> Overlapping samples</h2>
-<p>The same method extends to overlapping subsamples. Here south and smsa overlap — some observations belong to both — so a simple split is not possible.</p>
+<p>What if the two samples overlap? Some of the women in the South also live in an SMSA. We need these women in both regressions.</p>
 <p>We need one row for each sample a woman belongs to. We can reshape two membership indicators and keep positive entries. Here we use <code>expand</code> to create the two potential rows before filtering.</p>
 <ol type="1">
 <li>
@@ -1148,7 +1148,7 @@ t statistics in parentheses
 </section><section id="iv-regression" class="level2" data-number="3.4"><h2 data-number="3.4" class="anchored" data-anchor-id="iv-regression">
 <span class="header-section-number">3.4</span> IV regression</h2>
 <p>The interaction approach works with IV. Interact both the endogenous variable and the instrument with the subsample indicator. Here <code>hours</code> is instrumented by <code>union</code> within each region.</p>
-<p>The fully interacted 2SLS regression returns both slopes and lets us test their difference directly. Separate fits also suffice if we can recover the joint covariance. For independent samples that covariance is zero.</p>
+<p>With all the interactions included we can test the difference in the two 2SLS coefficients directly. With separate regressions we also need their covariance. This is zero for independent samples.</p>
 <p>We split <code>union</code> alongside <code>hours</code>. A single excluded instrument cannot identify both slopes in this design. We need rank two after accounting for the included controls. Here the two excluded instruments are the interactions of <code>union</code> with the two region indicators. With valid moments and a nonzero first-stage coefficient in each region, the slopes are exactly identified. Additional valid instruments can overidentify the model.</p>
 <div class="cell" data-collectcode="true">
 <details open="" class="code-fold"><summary>Code</summary><div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb7"><pre class="sourceCode stata code-with-copy"><code class="sourceCode stata"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="kw">sysuse</span> nlsw88, <span class="kw">clear</span></span>
@@ -1229,7 +1229,7 @@ Exogenous:  south union1 union2
 <p>The IV regression uses 1,877 women, compared with 2,242 for the initial OLS regression. On those 1,877 rows OLS gives slopes of 0.0381 in the South and 0.0780 elsewhere. With IV the estimates are 0.9782 and 0.6256, with pooled standard errors of 0.5189 and 0.2973. The estimated difference changes sign and becomes much less precise. The conventional IV test gives <span class="math inline">\(\chi^2(1)=0.35\)</span> and <span class="math inline">\(p=0.5554\)</span>. We cannot conclude that the slopes are equal. The separate first-stage F statistics are only 2.91 and 7.09. Weak identification can make the usual Wald approximation unreliable. These calculations illustrate the specification. A causal interpretation would also need a credible exclusion restriction.</p>
 </section><section id="iv-with-fixed-effects" class="level2" data-number="3.5"><h2 data-number="3.5" class="anchored" data-anchor-id="iv-with-fixed-effects">
 <span class="header-section-number">3.5</span> IV with fixed effects</h2>
-<p>With fixed effects the pooled regression needs the fixed effects themselves interacted with the subsample indicator. The first attempt below omits this and fails to reproduce the separate estimates:</p>
+<p>Here we add race fixed effects to the IV regression. First we leave out their interactions with the region dummy.</p>
 <div class="callout callout-style-simple callout-warning">
 <div class="callout-body d-flex">
 <div class="callout-icon-container">
@@ -1426,7 +1426,7 @@ Absorbed degrees of freedom:
 * = FE nested within cluster; treated as redundant for DoF computation</code></pre>
 </div>
 </div>
-<p>The separate regressions give 1.1071 and 0.7023. The pooled regression gives 1.1420 and 0.6881 — close, but not equal, and that is the point. The pooled coefficients do not match the separate regressions because the fixed effects are shared: one set of race effects is estimated off both subsamples at once, so neither subsample gets the within-group demeaning its own regression used. Interacting them with the subsample indicator fixes it:</p>
+<p>We get 1.1071 and 0.7023 in the two separate regressions and 1.1420 and 0.6881 in the pooled regression. In the separate regressions we demean within race for each region separately. In the pooled regression we have only one set of race effects for both regions. We now interact the race dummies with the region dummy.</p>
 <div class="cell">
 <details open="" class="code-fold"><summary>Code</summary><div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb11"><pre class="sourceCode stata code-with-copy"><code class="sourceCode stata"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a><span class="kw">sysuse</span> nlsw88, <span class="kw">clear</span></span>
@@ -1592,7 +1592,7 @@ Endogenous: hours1 hours2
 Exogenous:  south 1.race1 2.race1 1.race2 2.race2 union1 union2</code></pre>
 </div>
 </div>
-<p>This reproduces the separate estimates exactly: 1.107099 and 0.7023322 in the pooled regression against 1.107099 and 0.7023322 separately. The approach builds explicit dummies from the interaction of the fixed-effect variable and the subsample indicator, which becomes impractical when the number of fixed-effect levels is large.</p>
+<p>Now we get 1.107099 and 0.7023322, exactly the 1.107099 and 0.7023322 we got separately. It’s easy enough to make a dummy for each combination of race and region here. Imagine doing this with thousands of fixed effects.</p>
 <p>The <code>south</code> indicator gives each group its own intercept. With both sets of categorical indicators, a genuine zero level can serve as the reference category within each group. Recoding <code>race</code> to 0/1/2 leaves both estimates unchanged here. Writing <code>i.south##i.race</code> makes the separate intercepts and race effects explicit.</p>
 <p>Alternatively, pass the two interaction variables to <code>reghdfe</code>’s absorb option as a two-way fixed effect:</p>
 <div class="cell">
@@ -1884,9 +1884,9 @@ t statistics in parentheses
 <p>The stacked model reproduces <code>suest</code>’s point estimates exactly: the hours coefficient is 0.004828 in the <code>south</code> equation and 0.0003663 in the <code>smsa</code> one, in both. Here the covariates differ — <code>tenure</code> appears in the first equation only. We include <code>tenure1</code> but no <code>tenure2</code>, which imposes the zero restriction in the <code>smsa</code> equation, and <code>subsample</code> stays the intercept shift. Setting <code>tenure = 0</code> in the second subsample first keeps the 15 women with missing <code>tenure</code> in the <code>smsa</code> equation, which does not use it. The Chow test on the hours coefficient gives <span class="math inline">\(F(1, 2241) = 10.03\)</span> with <span class="math inline">\(p = 0.0016\)</span>: hours predicts living in the South quite differently from how it predicts living in an SMSA. (The <code>esttab</code> columns do not line up because <code>suest</code> stores equation-qualified names like <code>south:wage</code> while the stacked model stores plain <code>wage</code>.)</p>
 </section><section id="conclusion" class="level2" data-number="3.7"><h2 data-number="3.7" class="anchored" data-anchor-id="conclusion">
 <span class="header-section-number">3.7</span> Conclusion</h2>
-<p>Classical SUR allows the equations to have different error variances. It assumes a common cross-equation covariance matrix across independent observations. With identical regressors on the same rows and a nonsingular covariance matrix, GLS gives the separate OLS fits. With different regressors the coefficients can change. A diagonal covariance matrix also yields separate fits. Misspecifying the covariance can invalidate the usual standard errors. Consistency still needs valid moments.</p>
+<p>Does it matter for the coefficients if we use classical SUR? Take two equations with the same regressors on the same observations. Provided the error covariance matrix is nonsingular, GLS gives us the two OLS regressions back. Change the regressors in one equation and the answer can change, unless the matrix is diagonal. SUR allows one equation to have a larger error variance than the other, but assumes the same cross-equation covariance matrix for all the independent observations. Getting this matrix wrong can invalidate the usual standard errors. For consistency we still need the moment conditions to hold.</p>
 <p>A stacked fit needs separate parameters and the intended observations in each equation. Shared restrictions, tuning rules or weights can change the result. A test of the difference also needs the cross-equation covariance. For supported estimators, <code>suest</code> can combine the scores from separate fits, including fits on overlapping samples or with different regressors.</p>
-<p>Stacking is useful when we need explicit control over how we share parameters, define samples or cluster observations. Check that the stacked specification reproduces the intended separate fits.</p>
+<p>We can decide for ourselves which coefficients to share, whose observations to keep in each equation and where to cluster when we stack the data. A useful first check is to see if we get back the separate estimates we meant to reproduce.</p>
 
 
 <!-- -->
@@ -2361,7 +2361,7 @@ t statistics in parentheses
 <span id="cb17-7"><a href="#cb17-7" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb17-8"><a href="#cb17-8" aria-hidden="true" tabindex="-1"></a><span class="fu">## Chow test</span></span>
 <span id="cb17-9"><a href="#cb17-9" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb17-10"><a href="#cb17-10" aria-hidden="true" tabindex="-1"></a>To compare a coefficient across two subsamples, interact the subsample indicator with the covariates and run one pooled regression. Include a group indicator for distinct intercepts. Each slope without an interaction is common to the two groups. Interacting all slopes gives the separate fits. Here the Chow test concerns just one slope. Its classical F reference assumes independent Gaussian errors with common variance conditional on the design. (The overlapping-samples extension below follows Austin Nichols's Statalist code.)</span>
+<span id="cb17-10"><a href="#cb17-10" aria-hidden="true" tabindex="-1"></a>Here we are interested in comparing the coefficient of hours in two wage regressions, one for the South and one for the rest of the country. We can use the whole sample and include a South dummy and its interactions with the covariates. This gives us the two separate regressions. If we leave out an interaction we assume the corresponding slope is the same in both samples. Our Chow test is for one slope. The usual F test assumes independent normal errors with the same variance conditional on the regressors. (The overlapping-samples extension below follows Austin Nichols’s Statalist code.)</span>
 <span id="cb17-11"><a href="#cb17-11" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb17-12"><a href="#cb17-12" aria-hidden="true" tabindex="-1"></a>The data are Stata's <span class="in">`nlsw88`</span>, an extract from the 1988 National Longitudinal</span>
 <span id="cb17-13"><a href="#cb17-13" aria-hidden="true" tabindex="-1"></a>Survey of Young Women. With non-missing wage and hours, 938 of the women live in</span>
@@ -2423,322 +2423,318 @@ t statistics in parentheses
 <span id="cb17-73"><a href="#cb17-73" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb17-74"><a href="#cb17-74" aria-hidden="true" tabindex="-1"></a><span class="fu">## A comparison with two different outcomes</span></span>
 <span id="cb17-75"><a href="#cb17-75" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb17-76"><a href="#cb17-76" aria-hidden="true" tabindex="-1"></a>The same idea compares a coefficient across two different outcomes. Stack the two outcome variables into a long format, interact the covariates with the stacking indicator, and run one regression.</span>
+<span id="cb17-76"><a href="#cb17-76" aria-hidden="true" tabindex="-1"></a>We can use the same idea to compare a coefficient across two equations with different dependent variables. We stack the two outcomes, interact the covariates with the equation indicator and run one regression.</span>
 <span id="cb17-77"><a href="#cb17-77" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb17-78"><a href="#cb17-78" aria-hidden="true" tabindex="-1"></a>The chunk below does that in seven steps, and it is worth reading them in order</span>
-<span id="cb17-79"><a href="#cb17-79" aria-hidden="true" tabindex="-1"></a>because the payoff is the last two columns of the table agreeing.</span>
-<span id="cb17-80"><a href="#cb17-80" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb17-81"><a href="#cb17-81" aria-hidden="true" tabindex="-1"></a><span class="ss">1. </span><span class="in">`reg south wage hours`</span> and <span class="in">`reg smsa wage hours`</span>, each stored with <span class="in">`est sto`</span>.</span>
-<span id="cb17-82"><a href="#cb17-82" aria-hidden="true" tabindex="-1"></a>   These are the two equations we want to compare, fitted separately.</span>
-<span id="cb17-83"><a href="#cb17-83" aria-hidden="true" tabindex="-1"></a><span class="ss">2. </span><span class="in">`suest south smsa`</span> combines the stored estimates and uses the equation scores to estimate their joint robust covariance matrix.</span>
-<span id="cb17-84"><a href="#cb17-84" aria-hidden="true" tabindex="-1"></a><span class="ss">3. </span><span class="in">`preserve`</span>, because the next steps reshape the data and we want it back.</span>
-<span id="cb17-85"><a href="#cb17-85" aria-hidden="true" tabindex="-1"></a><span class="ss">4. </span><span class="in">`gen Y1=south`</span>, <span class="in">`gen Y2=smsa`</span>, <span class="in">`gen id=_n`</span>. Copy the two outcomes into a</span>
-<span id="cb17-86"><a href="#cb17-86" aria-hidden="true" tabindex="-1"></a>   numbered pair and give every woman an id.</span>
-<span id="cb17-87"><a href="#cb17-87" aria-hidden="true" tabindex="-1"></a><span class="ss">5. </span><span class="in">`reshape long Y, i(id) j(subsample)`</span> turns each woman's one row into two:</span>
-<span id="cb17-88"><a href="#cb17-88" aria-hidden="true" tabindex="-1"></a>   one carrying <span class="in">`Y = south`</span> with <span class="in">`subsample == 1`</span>, one carrying <span class="in">`Y = smsa`</span> with</span>
-<span id="cb17-89"><a href="#cb17-89" aria-hidden="true" tabindex="-1"></a>   <span class="in">`subsample == 2`</span>. The stacked outcome is now a single variable <span class="in">`Y`</span>.</span>
-<span id="cb17-90"><a href="#cb17-90" aria-hidden="true" tabindex="-1"></a><span class="ss">6. </span><span class="in">`gen wage1=wage*(subsample==1)`</span> and its three siblings. Each covariate is</span>
-<span id="cb17-91"><a href="#cb17-91" aria-hidden="true" tabindex="-1"></a>   split into the part that acts in equation 1 and the part that acts in</span>
-<span id="cb17-92"><a href="#cb17-92" aria-hidden="true" tabindex="-1"></a>   equation 2. A single regression on <span class="in">`wage1 wage2 hours1 hours2`</span> therefore</span>
-<span id="cb17-93"><a href="#cb17-93" aria-hidden="true" tabindex="-1"></a>   estimates a separate slope per equation, which is what the two separate</span>
-<span id="cb17-94"><a href="#cb17-94" aria-hidden="true" tabindex="-1"></a>   regressions did.</span>
-<span id="cb17-95"><a href="#cb17-95" aria-hidden="true" tabindex="-1"></a><span class="ss">7. </span><span class="in">`reg Y wage? hours? subsample, cluster(id)`</span> fits it, and</span>
-<span id="cb17-96"><a href="#cb17-96" aria-hidden="true" tabindex="-1"></a>   <span class="in">`test _b[wage1]-_b[wage2]=0`</span> is the cross-equation test. The <span class="in">`?`</span> is a Stata</span>
-<span id="cb17-97"><a href="#cb17-97" aria-hidden="true" tabindex="-1"></a>   wildcard, so <span class="in">`wage?`</span> expands to <span class="in">`wage1 wage2`</span>.</span>
-<span id="cb17-98"><a href="#cb17-98" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb17-99"><a href="#cb17-99" aria-hidden="true" tabindex="-1"></a>The whole construction exists so that a hypothesis *across* two equations</span>
-<span id="cb17-100"><a href="#cb17-100" aria-hidden="true" tabindex="-1"></a>becomes a hypothesis *within* one, where <span class="in">`test`</span> can reach both coefficients.</span>
+<span id="cb17-78"><a href="#cb17-78" aria-hidden="true" tabindex="-1"></a>Here are the seven steps. We should get the same slopes in the last two columns.</span>
+<span id="cb17-79"><a href="#cb17-79" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb17-80"><a href="#cb17-80" aria-hidden="true" tabindex="-1"></a><span class="ss">1. </span><span class="in">`reg south wage hours`</span> and <span class="in">`reg smsa wage hours`</span>, each stored with <span class="in">`est sto`</span>.</span>
+<span id="cb17-81"><a href="#cb17-81" aria-hidden="true" tabindex="-1"></a>   These are the two equations we want to compare, fitted separately.</span>
+<span id="cb17-82"><a href="#cb17-82" aria-hidden="true" tabindex="-1"></a><span class="ss">2. </span><span class="in">`suest south smsa`</span> combines the stored estimates and uses the equation scores to estimate their joint robust covariance matrix.</span>
+<span id="cb17-83"><a href="#cb17-83" aria-hidden="true" tabindex="-1"></a><span class="ss">3. </span><span class="in">`preserve`</span>, because the next steps reshape the data and we want it back.</span>
+<span id="cb17-84"><a href="#cb17-84" aria-hidden="true" tabindex="-1"></a><span class="ss">4. </span><span class="in">`gen Y1=south`</span>, <span class="in">`gen Y2=smsa`</span>, <span class="in">`gen id=_n`</span>. Copy the two outcomes into a</span>
+<span id="cb17-85"><a href="#cb17-85" aria-hidden="true" tabindex="-1"></a>   numbered pair and give every woman an id.</span>
+<span id="cb17-86"><a href="#cb17-86" aria-hidden="true" tabindex="-1"></a><span class="ss">5. </span><span class="in">`reshape long Y, i(id) j(subsample)`</span> turns each woman's one row into two:</span>
+<span id="cb17-87"><a href="#cb17-87" aria-hidden="true" tabindex="-1"></a>   one carrying <span class="in">`Y = south`</span> with <span class="in">`subsample == 1`</span>, one carrying <span class="in">`Y = smsa`</span> with</span>
+<span id="cb17-88"><a href="#cb17-88" aria-hidden="true" tabindex="-1"></a>   <span class="in">`subsample == 2`</span>. The stacked outcome is now a single variable <span class="in">`Y`</span>.</span>
+<span id="cb17-89"><a href="#cb17-89" aria-hidden="true" tabindex="-1"></a><span class="ss">6. </span><span class="in">`gen wage1=wage*(subsample==1)`</span> and its three siblings. Each covariate is</span>
+<span id="cb17-90"><a href="#cb17-90" aria-hidden="true" tabindex="-1"></a>   split into the part that acts in equation 1 and the part that acts in</span>
+<span id="cb17-91"><a href="#cb17-91" aria-hidden="true" tabindex="-1"></a>   equation 2. A single regression on <span class="in">`wage1 wage2 hours1 hours2`</span> therefore</span>
+<span id="cb17-92"><a href="#cb17-92" aria-hidden="true" tabindex="-1"></a>   estimates a separate slope per equation, which is what the two separate</span>
+<span id="cb17-93"><a href="#cb17-93" aria-hidden="true" tabindex="-1"></a>   regressions did.</span>
+<span id="cb17-94"><a href="#cb17-94" aria-hidden="true" tabindex="-1"></a><span class="ss">7. </span><span class="in">`reg Y wage? hours? subsample, cluster(id)`</span> fits it, and</span>
+<span id="cb17-95"><a href="#cb17-95" aria-hidden="true" tabindex="-1"></a>   <span class="in">`test _b[wage1]-_b[wage2]=0`</span> is the cross-equation test. The <span class="in">`?`</span> is a Stata</span>
+<span id="cb17-96"><a href="#cb17-96" aria-hidden="true" tabindex="-1"></a>   wildcard, so <span class="in">`wage?`</span> expands to <span class="in">`wage1 wage2`</span>.</span>
+<span id="cb17-97"><a href="#cb17-97" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb17-98"><a href="#cb17-98" aria-hidden="true" tabindex="-1"></a>The whole construction exists so that a hypothesis *across* two equations</span>
+<span id="cb17-99"><a href="#cb17-99" aria-hidden="true" tabindex="-1"></a>becomes a hypothesis *within* one, where <span class="in">`test`</span> can reach both coefficients.</span>
+<span id="cb17-100"><a href="#cb17-100" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb17-101"><a href="#cb17-101" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb17-102"><a href="#cb17-102" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb17-105"><a href="#cb17-105" aria-hidden="true" tabindex="-1"></a><span class="in">```{stata}</span></span>
-<span id="cb17-106"><a href="#cb17-106" aria-hidden="true" tabindex="-1"></a><span class="in">*| label: stata2</span></span>
-<span id="cb17-107"><a href="#cb17-107" aria-hidden="true" tabindex="-1"></a><span class="in">*| echo: true</span></span>
-<span id="cb17-108"><a href="#cb17-108" aria-hidden="true" tabindex="-1"></a><span class="in">*| collectcode: true</span></span>
+<span id="cb17-104"><a href="#cb17-104" aria-hidden="true" tabindex="-1"></a><span class="in">```{stata}</span></span>
+<span id="cb17-105"><a href="#cb17-105" aria-hidden="true" tabindex="-1"></a><span class="in">*| label: stata2</span></span>
+<span id="cb17-106"><a href="#cb17-106" aria-hidden="true" tabindex="-1"></a><span class="in">*| echo: true</span></span>
+<span id="cb17-107"><a href="#cb17-107" aria-hidden="true" tabindex="-1"></a><span class="in">*| collectcode: true</span></span>
+<span id="cb17-108"><a href="#cb17-108" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb17-109"><a href="#cb17-109" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb17-110"><a href="#cb17-110" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb17-111"><a href="#cb17-111" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb17-112"><a href="#cb17-112" aria-hidden="true" tabindex="-1"></a><span class="in">est clear</span></span>
-<span id="cb17-113"><a href="#cb17-113" aria-hidden="true" tabindex="-1"></a><span class="in">sysuse nlsw88, clear</span></span>
-<span id="cb17-114"><a href="#cb17-114" aria-hidden="true" tabindex="-1"></a><span class="in">reg south wage hours</span></span>
-<span id="cb17-115"><a href="#cb17-115" aria-hidden="true" tabindex="-1"></a><span class="in">est sto south</span></span>
-<span id="cb17-116"><a href="#cb17-116" aria-hidden="true" tabindex="-1"></a><span class="in">reg smsa wage hours</span></span>
-<span id="cb17-117"><a href="#cb17-117" aria-hidden="true" tabindex="-1"></a><span class="in">est sto smsa</span></span>
-<span id="cb17-118"><a href="#cb17-118" aria-hidden="true" tabindex="-1"></a><span class="in">suest south smsa</span></span>
-<span id="cb17-119"><a href="#cb17-119" aria-hidden="true" tabindex="-1"></a><span class="in">est sto suest</span></span>
-<span id="cb17-120"><a href="#cb17-120" aria-hidden="true" tabindex="-1"></a><span class="in">preserve</span></span>
-<span id="cb17-121"><a href="#cb17-121" aria-hidden="true" tabindex="-1"></a><span class="in">gen Y1=south</span></span>
-<span id="cb17-122"><a href="#cb17-122" aria-hidden="true" tabindex="-1"></a><span class="in">gen Y2=smsa</span></span>
-<span id="cb17-123"><a href="#cb17-123" aria-hidden="true" tabindex="-1"></a><span class="in">gen id=_n</span></span>
-<span id="cb17-124"><a href="#cb17-124" aria-hidden="true" tabindex="-1"></a><span class="in">reshape long Y, i(id) j(subsample)</span></span>
-<span id="cb17-125"><a href="#cb17-125" aria-hidden="true" tabindex="-1"></a><span class="in">gen wage1=wage*(subsample==1)</span></span>
-<span id="cb17-126"><a href="#cb17-126" aria-hidden="true" tabindex="-1"></a><span class="in">gen wage2=wage*(subsample==2)</span></span>
-<span id="cb17-127"><a href="#cb17-127" aria-hidden="true" tabindex="-1"></a><span class="in">gen hours1=hours*(subsample==1)</span></span>
-<span id="cb17-128"><a href="#cb17-128" aria-hidden="true" tabindex="-1"></a><span class="in">gen hours2=hours*(subsample==2)</span></span>
-<span id="cb17-129"><a href="#cb17-129" aria-hidden="true" tabindex="-1"></a><span class="in">* Cluster the two rows per woman to allow for correlated errors.</span></span>
-<span id="cb17-130"><a href="#cb17-130" aria-hidden="true" tabindex="-1"></a><span class="in">reg Y wage? hours? subsample, cluster(id)</span></span>
-<span id="cb17-131"><a href="#cb17-131" aria-hidden="true" tabindex="-1"></a><span class="in">test _b[wage1]-_b[wage2]=0</span></span>
-<span id="cb17-132"><a href="#cb17-132" aria-hidden="true" tabindex="-1"></a><span class="in">est sto stacked</span></span>
-<span id="cb17-133"><a href="#cb17-133" aria-hidden="true" tabindex="-1"></a><span class="in">* Match the preserve above, so the reshape does not leak into later chunks.</span></span>
-<span id="cb17-134"><a href="#cb17-134" aria-hidden="true" tabindex="-1"></a><span class="in">restore</span></span>
-<span id="cb17-135"><a href="#cb17-135" aria-hidden="true" tabindex="-1"></a><span class="in">* Note: suest stores coefficients under equation-qualified names (e.g.</span></span>
-<span id="cb17-136"><a href="#cb17-136" aria-hidden="true" tabindex="-1"></a><span class="in">* south:hours), while the single-sample models store the same</span></span>
-<span id="cb17-137"><a href="#cb17-137" aria-hidden="true" tabindex="-1"></a><span class="in">* coefficient simply as "hours"; esttab matches by exact coefficient</span></span>
-<span id="cb17-138"><a href="#cb17-138" aria-hidden="true" tabindex="-1"></a><span class="in">* name, so these land on separate rows instead of being aligned. Use</span></span>
-<span id="cb17-139"><a href="#cb17-139" aria-hidden="true" tabindex="-1"></a><span class="in">* esttab's coeflabel()/eqlabel() options, or rename coefficients on the</span></span>
-<span id="cb17-140"><a href="#cb17-140" aria-hidden="true" tabindex="-1"></a><span class="in">* stored estimates first, to get a directly comparable table.</span></span>
-<span id="cb17-141"><a href="#cb17-141" aria-hidden="true" tabindex="-1"></a><span class="in">esttab south smsa suest stacked, nogaps mti</span></span>
-<span id="cb17-142"><a href="#cb17-142" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb17-143"><a href="#cb17-143" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb17-144"><a href="#cb17-144" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb17-145"><a href="#cb17-145" aria-hidden="true" tabindex="-1"></a>Read the table by columns. The first two are the separate regressions, the</span>
-<span id="cb17-146"><a href="#cb17-146" aria-hidden="true" tabindex="-1"></a>third is <span class="in">`suest`</span>, and the fourth is the stacked regression. The <span class="in">`wage1`</span></span>
-<span id="cb17-147"><a href="#cb17-147" aria-hidden="true" tabindex="-1"></a>coefficient in column four equals the <span class="in">`wage`</span> coefficient in column one, and</span>
-<span id="cb17-148"><a href="#cb17-148" aria-hidden="true" tabindex="-1"></a><span class="in">`wage2`</span> equals the <span class="in">`wage`</span> coefficient in column two: stacking has reproduced</span>
-<span id="cb17-149"><a href="#cb17-149" aria-hidden="true" tabindex="-1"></a>both single-equation fits exactly, in one regression, with both coefficients now</span>
-<span id="cb17-150"><a href="#cb17-150" aria-hidden="true" tabindex="-1"></a>addressable by <span class="in">`test`</span>. Note the sample size, 4,484 in the stacked column against</span>
-<span id="cb17-151"><a href="#cb17-151" aria-hidden="true" tabindex="-1"></a>2,242 in the others — the reshape doubled the rows, which is the next point.</span>
-<span id="cb17-152"><a href="#cb17-152" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb17-153"><a href="#cb17-153" aria-hidden="true" tabindex="-1"></a>Stacking gives each person two rows. Her two errors may be correlated.</span>
-<span id="cb17-154"><a href="#cb17-154" aria-hidden="true" tabindex="-1"></a>Clustering on the person allows for this dependence when we compare the slopes.</span>
-<span id="cb17-155"><a href="#cb17-155" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb17-156"><a href="#cb17-156" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> <span class="pp">|</span> test of the wage coefficient across equations <span class="pp">|</span></span>
-<span id="cb17-157"><a href="#cb17-157" aria-hidden="true" tabindex="-1"></a><span class="pp">|---|---|</span></span>
-<span id="cb17-158"><a href="#cb17-158" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> <span class="in">`suest`</span> <span class="pp">|</span> $\chi^2(1) = 72.22$ <span class="pp">|</span></span>
-<span id="cb17-159"><a href="#cb17-159" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> stacked, **no** clustering <span class="pp">|</span> $F(1, 4478) = 114.12$ <span class="pp">|</span></span>
-<span id="cb17-160"><a href="#cb17-160" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> stacked, <span class="in">`cluster(id)`</span> <span class="pp">|</span> $F(1, 2241) = 72.14$ <span class="pp">|</span></span>
-<span id="cb17-161"><a href="#cb17-161" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb17-162"><a href="#cb17-162" aria-hidden="true" tabindex="-1"></a>The conventional stacked test pools the error variance. Row-level robust errors still omit the covariance across equations. Clustering by person retains it. The clustered regression also multiplies the variance by $(4484-1)/(4484-6)$ relative to <span class="in">`suest`</span>. Dividing the unrounded statistic by this factor gives 72.14. The choice of reference distribution affects the tail probability.</span>
-<span id="cb17-163"><a href="#cb17-163" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb17-164"><a href="#cb17-164" aria-hidden="true" tabindex="-1"></a><span class="fu">## Overlapping samples</span></span>
-<span id="cb17-165"><a href="#cb17-165" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb17-166"><a href="#cb17-166" aria-hidden="true" tabindex="-1"></a>The same method extends to overlapping subsamples. Here south and smsa overlap</span>
-<span id="cb17-167"><a href="#cb17-167" aria-hidden="true" tabindex="-1"></a>— some observations belong to both — so a simple split is not possible.</span>
+<span id="cb17-111"><a href="#cb17-111" aria-hidden="true" tabindex="-1"></a><span class="in">est clear</span></span>
+<span id="cb17-112"><a href="#cb17-112" aria-hidden="true" tabindex="-1"></a><span class="in">sysuse nlsw88, clear</span></span>
+<span id="cb17-113"><a href="#cb17-113" aria-hidden="true" tabindex="-1"></a><span class="in">reg south wage hours</span></span>
+<span id="cb17-114"><a href="#cb17-114" aria-hidden="true" tabindex="-1"></a><span class="in">est sto south</span></span>
+<span id="cb17-115"><a href="#cb17-115" aria-hidden="true" tabindex="-1"></a><span class="in">reg smsa wage hours</span></span>
+<span id="cb17-116"><a href="#cb17-116" aria-hidden="true" tabindex="-1"></a><span class="in">est sto smsa</span></span>
+<span id="cb17-117"><a href="#cb17-117" aria-hidden="true" tabindex="-1"></a><span class="in">suest south smsa</span></span>
+<span id="cb17-118"><a href="#cb17-118" aria-hidden="true" tabindex="-1"></a><span class="in">est sto suest</span></span>
+<span id="cb17-119"><a href="#cb17-119" aria-hidden="true" tabindex="-1"></a><span class="in">preserve</span></span>
+<span id="cb17-120"><a href="#cb17-120" aria-hidden="true" tabindex="-1"></a><span class="in">gen Y1=south</span></span>
+<span id="cb17-121"><a href="#cb17-121" aria-hidden="true" tabindex="-1"></a><span class="in">gen Y2=smsa</span></span>
+<span id="cb17-122"><a href="#cb17-122" aria-hidden="true" tabindex="-1"></a><span class="in">gen id=_n</span></span>
+<span id="cb17-123"><a href="#cb17-123" aria-hidden="true" tabindex="-1"></a><span class="in">reshape long Y, i(id) j(subsample)</span></span>
+<span id="cb17-124"><a href="#cb17-124" aria-hidden="true" tabindex="-1"></a><span class="in">gen wage1=wage*(subsample==1)</span></span>
+<span id="cb17-125"><a href="#cb17-125" aria-hidden="true" tabindex="-1"></a><span class="in">gen wage2=wage*(subsample==2)</span></span>
+<span id="cb17-126"><a href="#cb17-126" aria-hidden="true" tabindex="-1"></a><span class="in">gen hours1=hours*(subsample==1)</span></span>
+<span id="cb17-127"><a href="#cb17-127" aria-hidden="true" tabindex="-1"></a><span class="in">gen hours2=hours*(subsample==2)</span></span>
+<span id="cb17-128"><a href="#cb17-128" aria-hidden="true" tabindex="-1"></a><span class="in">* Cluster the two rows per woman to allow for correlated errors.</span></span>
+<span id="cb17-129"><a href="#cb17-129" aria-hidden="true" tabindex="-1"></a><span class="in">reg Y wage? hours? subsample, cluster(id)</span></span>
+<span id="cb17-130"><a href="#cb17-130" aria-hidden="true" tabindex="-1"></a><span class="in">test _b[wage1]-_b[wage2]=0</span></span>
+<span id="cb17-131"><a href="#cb17-131" aria-hidden="true" tabindex="-1"></a><span class="in">est sto stacked</span></span>
+<span id="cb17-132"><a href="#cb17-132" aria-hidden="true" tabindex="-1"></a><span class="in">* Match the preserve above, so the reshape does not leak into later chunks.</span></span>
+<span id="cb17-133"><a href="#cb17-133" aria-hidden="true" tabindex="-1"></a><span class="in">restore</span></span>
+<span id="cb17-134"><a href="#cb17-134" aria-hidden="true" tabindex="-1"></a><span class="in">* Note: suest stores coefficients under equation-qualified names (e.g.</span></span>
+<span id="cb17-135"><a href="#cb17-135" aria-hidden="true" tabindex="-1"></a><span class="in">* south:hours), while the single-sample models store the same</span></span>
+<span id="cb17-136"><a href="#cb17-136" aria-hidden="true" tabindex="-1"></a><span class="in">* coefficient simply as "hours"; esttab matches by exact coefficient</span></span>
+<span id="cb17-137"><a href="#cb17-137" aria-hidden="true" tabindex="-1"></a><span class="in">* name, so these land on separate rows instead of being aligned. Use</span></span>
+<span id="cb17-138"><a href="#cb17-138" aria-hidden="true" tabindex="-1"></a><span class="in">* esttab's coeflabel()/eqlabel() options, or rename coefficients on the</span></span>
+<span id="cb17-139"><a href="#cb17-139" aria-hidden="true" tabindex="-1"></a><span class="in">* stored estimates first, to get a directly comparable table.</span></span>
+<span id="cb17-140"><a href="#cb17-140" aria-hidden="true" tabindex="-1"></a><span class="in">esttab south smsa suest stacked, nogaps mti</span></span>
+<span id="cb17-141"><a href="#cb17-141" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb17-142"><a href="#cb17-142" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb17-143"><a href="#cb17-143" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb17-144"><a href="#cb17-144" aria-hidden="true" tabindex="-1"></a>Read the table by columns. The first two are the separate regressions, the</span>
+<span id="cb17-145"><a href="#cb17-145" aria-hidden="true" tabindex="-1"></a>third is <span class="in">`suest`</span>, and the fourth is the stacked regression. The <span class="in">`wage1`</span></span>
+<span id="cb17-146"><a href="#cb17-146" aria-hidden="true" tabindex="-1"></a>coefficient in column four equals the <span class="in">`wage`</span> coefficient in column one, and</span>
+<span id="cb17-147"><a href="#cb17-147" aria-hidden="true" tabindex="-1"></a><span class="in">`wage2`</span> equals the <span class="in">`wage`</span> coefficient in column two: stacking has reproduced</span>
+<span id="cb17-148"><a href="#cb17-148" aria-hidden="true" tabindex="-1"></a>both single-equation fits exactly, in one regression, with both coefficients now</span>
+<span id="cb17-149"><a href="#cb17-149" aria-hidden="true" tabindex="-1"></a>addressable by <span class="in">`test`</span>. Note the sample size, 4,484 in the stacked column against</span>
+<span id="cb17-150"><a href="#cb17-150" aria-hidden="true" tabindex="-1"></a>2,242 in the others — the reshape doubled the rows, which is the next point.</span>
+<span id="cb17-151"><a href="#cb17-151" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb17-152"><a href="#cb17-152" aria-hidden="true" tabindex="-1"></a>Stacking gives each person two rows. Her two errors may be correlated.</span>
+<span id="cb17-153"><a href="#cb17-153" aria-hidden="true" tabindex="-1"></a>Clustering on the person allows for this dependence when we compare the slopes.</span>
+<span id="cb17-154"><a href="#cb17-154" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb17-155"><a href="#cb17-155" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> <span class="pp">|</span> test of the wage coefficient across equations <span class="pp">|</span></span>
+<span id="cb17-156"><a href="#cb17-156" aria-hidden="true" tabindex="-1"></a><span class="pp">|---|---|</span></span>
+<span id="cb17-157"><a href="#cb17-157" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> <span class="in">`suest`</span> <span class="pp">|</span> $\chi^2(1) = 72.22$ <span class="pp">|</span></span>
+<span id="cb17-158"><a href="#cb17-158" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> stacked, **no** clustering <span class="pp">|</span> $F(1, 4478) = 114.12$ <span class="pp">|</span></span>
+<span id="cb17-159"><a href="#cb17-159" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> stacked, <span class="in">`cluster(id)`</span> <span class="pp">|</span> $F(1, 2241) = 72.14$ <span class="pp">|</span></span>
+<span id="cb17-160"><a href="#cb17-160" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb17-161"><a href="#cb17-161" aria-hidden="true" tabindex="-1"></a>The conventional stacked test pools the error variance. Row-level robust errors still omit the covariance across equations. Clustering by person retains it. The clustered regression also multiplies the variance by $(4484-1)/(4484-6)$ relative to <span class="in">`suest`</span>. Dividing the unrounded statistic by this factor gives 72.14. The choice of reference distribution affects the tail probability.</span>
+<span id="cb17-162"><a href="#cb17-162" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb17-163"><a href="#cb17-163" aria-hidden="true" tabindex="-1"></a><span class="fu">## Overlapping samples</span></span>
+<span id="cb17-164"><a href="#cb17-164" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb17-165"><a href="#cb17-165" aria-hidden="true" tabindex="-1"></a>What if the two samples overlap? Some of the women in the South also live in an SMSA. We need these women in both regressions.</span>
+<span id="cb17-166"><a href="#cb17-166" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb17-167"><a href="#cb17-167" aria-hidden="true" tabindex="-1"></a>We need one row for each sample a woman belongs to. We can reshape two membership indicators and keep positive entries. Here we use <span class="in">`expand`</span> to create the two potential rows before filtering.</span>
 <span id="cb17-168"><a href="#cb17-168" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb17-169"><a href="#cb17-169" aria-hidden="true" tabindex="-1"></a>We need one row for each sample a woman belongs to. We can reshape two membership indicators and keep positive entries. Here we use <span class="in">`expand`</span> to create the two potential rows before filtering.</span>
-<span id="cb17-170"><a href="#cb17-170" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb17-171"><a href="#cb17-171" aria-hidden="true" tabindex="-1"></a><span class="ss">1. </span><span class="in">`ta south smsa`</span> shows the overlap, which is the reason for what follows.</span>
-<span id="cb17-172"><a href="#cb17-172" aria-hidden="true" tabindex="-1"></a><span class="ss">2. </span><span class="in">`preserve`</span>, then <span class="in">`expand 2`</span> duplicates every row, so each woman now has two</span>
-<span id="cb17-173"><a href="#cb17-173" aria-hidden="true" tabindex="-1"></a>   copies.</span>
-<span id="cb17-174"><a href="#cb17-174" aria-hidden="true" tabindex="-1"></a><span class="ss">3. </span><span class="in">`bys idcode: g n=_n`</span> numbers a woman's two copies 1 and 2.</span>
-<span id="cb17-175"><a href="#cb17-175" aria-hidden="true" tabindex="-1"></a><span class="ss">4. </span><span class="in">`keep if (n==1&amp;south)|(n==2&amp;smsa)`</span> keeps copy 1 only if she is southern and</span>
-<span id="cb17-176"><a href="#cb17-176" aria-hidden="true" tabindex="-1"></a>   copy 2 only if she is in an SMSA. A woman in both keeps both copies; a woman</span>
-<span id="cb17-177"><a href="#cb17-177" aria-hidden="true" tabindex="-1"></a>   in neither drops out; a woman in exactly one keeps one. Each surviving row</span>
-<span id="cb17-178"><a href="#cb17-178" aria-hidden="true" tabindex="-1"></a>   now represents one woman's membership in one subsample.</span>
-<span id="cb17-179"><a href="#cb17-179" aria-hidden="true" tabindex="-1"></a><span class="ss">5. </span><span class="in">`g hours1=hours*(n==1)`</span> and <span class="in">`g hours2=hours*(n==2)`</span> split the covariate by</span>
-<span id="cb17-180"><a href="#cb17-180" aria-hidden="true" tabindex="-1"></a>   subsample, as before. Within this restricted sample <span class="in">`n==1`</span> means southern and</span>
-<span id="cb17-181"><a href="#cb17-181" aria-hidden="true" tabindex="-1"></a>   <span class="in">`n==2`</span> means SMSA, so the copy number *is* the subsample indicator.</span>
-<span id="cb17-182"><a href="#cb17-182" aria-hidden="true" tabindex="-1"></a><span class="ss">6. </span><span class="in">`reg wage hours? n, cl(idcode)`</span> fits both slopes at once, clustering on the</span>
-<span id="cb17-183"><a href="#cb17-183" aria-hidden="true" tabindex="-1"></a>   woman rather than on a stacking id, since a woman can now contribute one row</span>
-<span id="cb17-184"><a href="#cb17-184" aria-hidden="true" tabindex="-1"></a>   or two.</span>
-<span id="cb17-185"><a href="#cb17-185" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb17-186"><a href="#cb17-186" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb17-189"><a href="#cb17-189" aria-hidden="true" tabindex="-1"></a><span class="in">```{stata}</span></span>
-<span id="cb17-190"><a href="#cb17-190" aria-hidden="true" tabindex="-1"></a><span class="in">*| label: stata3</span></span>
-<span id="cb17-191"><a href="#cb17-191" aria-hidden="true" tabindex="-1"></a><span class="in">*| echo: true</span></span>
-<span id="cb17-192"><a href="#cb17-192" aria-hidden="true" tabindex="-1"></a><span class="in">*| collectcode: true</span></span>
+<span id="cb17-169"><a href="#cb17-169" aria-hidden="true" tabindex="-1"></a><span class="ss">1. </span><span class="in">`ta south smsa`</span> shows the overlap, which is the reason for what follows.</span>
+<span id="cb17-170"><a href="#cb17-170" aria-hidden="true" tabindex="-1"></a><span class="ss">2. </span><span class="in">`preserve`</span>, then <span class="in">`expand 2`</span> duplicates every row, so each woman now has two</span>
+<span id="cb17-171"><a href="#cb17-171" aria-hidden="true" tabindex="-1"></a>   copies.</span>
+<span id="cb17-172"><a href="#cb17-172" aria-hidden="true" tabindex="-1"></a><span class="ss">3. </span><span class="in">`bys idcode: g n=_n`</span> numbers a woman's two copies 1 and 2.</span>
+<span id="cb17-173"><a href="#cb17-173" aria-hidden="true" tabindex="-1"></a><span class="ss">4. </span><span class="in">`keep if (n==1&amp;south)|(n==2&amp;smsa)`</span> keeps copy 1 only if she is southern and</span>
+<span id="cb17-174"><a href="#cb17-174" aria-hidden="true" tabindex="-1"></a>   copy 2 only if she is in an SMSA. A woman in both keeps both copies; a woman</span>
+<span id="cb17-175"><a href="#cb17-175" aria-hidden="true" tabindex="-1"></a>   in neither drops out; a woman in exactly one keeps one. Each surviving row</span>
+<span id="cb17-176"><a href="#cb17-176" aria-hidden="true" tabindex="-1"></a>   now represents one woman's membership in one subsample.</span>
+<span id="cb17-177"><a href="#cb17-177" aria-hidden="true" tabindex="-1"></a><span class="ss">5. </span><span class="in">`g hours1=hours*(n==1)`</span> and <span class="in">`g hours2=hours*(n==2)`</span> split the covariate by</span>
+<span id="cb17-178"><a href="#cb17-178" aria-hidden="true" tabindex="-1"></a>   subsample, as before. Within this restricted sample <span class="in">`n==1`</span> means southern and</span>
+<span id="cb17-179"><a href="#cb17-179" aria-hidden="true" tabindex="-1"></a>   <span class="in">`n==2`</span> means SMSA, so the copy number *is* the subsample indicator.</span>
+<span id="cb17-180"><a href="#cb17-180" aria-hidden="true" tabindex="-1"></a><span class="ss">6. </span><span class="in">`reg wage hours? n, cl(idcode)`</span> fits both slopes at once, clustering on the</span>
+<span id="cb17-181"><a href="#cb17-181" aria-hidden="true" tabindex="-1"></a>   woman rather than on a stacking id, since a woman can now contribute one row</span>
+<span id="cb17-182"><a href="#cb17-182" aria-hidden="true" tabindex="-1"></a>   or two.</span>
+<span id="cb17-183"><a href="#cb17-183" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb17-184"><a href="#cb17-184" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb17-187"><a href="#cb17-187" aria-hidden="true" tabindex="-1"></a><span class="in">```{stata}</span></span>
+<span id="cb17-188"><a href="#cb17-188" aria-hidden="true" tabindex="-1"></a><span class="in">*| label: stata3</span></span>
+<span id="cb17-189"><a href="#cb17-189" aria-hidden="true" tabindex="-1"></a><span class="in">*| echo: true</span></span>
+<span id="cb17-190"><a href="#cb17-190" aria-hidden="true" tabindex="-1"></a><span class="in">*| collectcode: true</span></span>
+<span id="cb17-191"><a href="#cb17-191" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb17-192"><a href="#cb17-192" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb17-193"><a href="#cb17-193" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb17-194"><a href="#cb17-194" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb17-195"><a href="#cb17-195" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb17-196"><a href="#cb17-196" aria-hidden="true" tabindex="-1"></a><span class="in">est clear</span></span>
-<span id="cb17-197"><a href="#cb17-197" aria-hidden="true" tabindex="-1"></a><span class="in">sysuse nlsw88, clear</span></span>
-<span id="cb17-198"><a href="#cb17-198" aria-hidden="true" tabindex="-1"></a><span class="in">ta south smsa</span></span>
-<span id="cb17-199"><a href="#cb17-199" aria-hidden="true" tabindex="-1"></a><span class="in">reg wage hours if south</span></span>
-<span id="cb17-200"><a href="#cb17-200" aria-hidden="true" tabindex="-1"></a><span class="in">est sto south</span></span>
-<span id="cb17-201"><a href="#cb17-201" aria-hidden="true" tabindex="-1"></a><span class="in">reg wage hours if smsa</span></span>
-<span id="cb17-202"><a href="#cb17-202" aria-hidden="true" tabindex="-1"></a><span class="in">est sto smsa</span></span>
-<span id="cb17-203"><a href="#cb17-203" aria-hidden="true" tabindex="-1"></a><span class="in">suest south smsa</span></span>
-<span id="cb17-204"><a href="#cb17-204" aria-hidden="true" tabindex="-1"></a><span class="in">est sto suest</span></span>
-<span id="cb17-205"><a href="#cb17-205" aria-hidden="true" tabindex="-1"></a><span class="in">preserve</span></span>
-<span id="cb17-206"><a href="#cb17-206" aria-hidden="true" tabindex="-1"></a><span class="in">expand 2</span></span>
-<span id="cb17-207"><a href="#cb17-207" aria-hidden="true" tabindex="-1"></a><span class="in">bys idcode: g n=_n</span></span>
-<span id="cb17-208"><a href="#cb17-208" aria-hidden="true" tabindex="-1"></a><span class="in">keep if (n==1&amp;south)|(n==2&amp;smsa)</span></span>
-<span id="cb17-209"><a href="#cb17-209" aria-hidden="true" tabindex="-1"></a><span class="in">* hours1 is hours in the south subsample (n==1), hours2 is hours in the</span></span>
-<span id="cb17-210"><a href="#cb17-210" aria-hidden="true" tabindex="-1"></a><span class="in">* smsa subsample (n==2); within this restricted sample n==1 &lt;=&gt; south==1</span></span>
-<span id="cb17-211"><a href="#cb17-211" aria-hidden="true" tabindex="-1"></a><span class="in">* and n==2 &lt;=&gt; smsa==1, so this is equivalent to but clearer than negating</span></span>
-<span id="cb17-212"><a href="#cb17-212" aria-hidden="true" tabindex="-1"></a><span class="in">* the complementary condition.</span></span>
-<span id="cb17-213"><a href="#cb17-213" aria-hidden="true" tabindex="-1"></a><span class="in">g hours1=hours*(n==1)</span></span>
-<span id="cb17-214"><a href="#cb17-214" aria-hidden="true" tabindex="-1"></a><span class="in">g hours2=hours*(n==2)</span></span>
-<span id="cb17-215"><a href="#cb17-215" aria-hidden="true" tabindex="-1"></a><span class="in">reg wage hours? n, cl(idcode)</span></span>
-<span id="cb17-216"><a href="#cb17-216" aria-hidden="true" tabindex="-1"></a><span class="in">est sto stacked</span></span>
-<span id="cb17-217"><a href="#cb17-217" aria-hidden="true" tabindex="-1"></a><span class="in">restore</span></span>
-<span id="cb17-218"><a href="#cb17-218" aria-hidden="true" tabindex="-1"></a><span class="in">esttab south smsa suest stacked, nogaps mti</span></span>
+<span id="cb17-194"><a href="#cb17-194" aria-hidden="true" tabindex="-1"></a><span class="in">est clear</span></span>
+<span id="cb17-195"><a href="#cb17-195" aria-hidden="true" tabindex="-1"></a><span class="in">sysuse nlsw88, clear</span></span>
+<span id="cb17-196"><a href="#cb17-196" aria-hidden="true" tabindex="-1"></a><span class="in">ta south smsa</span></span>
+<span id="cb17-197"><a href="#cb17-197" aria-hidden="true" tabindex="-1"></a><span class="in">reg wage hours if south</span></span>
+<span id="cb17-198"><a href="#cb17-198" aria-hidden="true" tabindex="-1"></a><span class="in">est sto south</span></span>
+<span id="cb17-199"><a href="#cb17-199" aria-hidden="true" tabindex="-1"></a><span class="in">reg wage hours if smsa</span></span>
+<span id="cb17-200"><a href="#cb17-200" aria-hidden="true" tabindex="-1"></a><span class="in">est sto smsa</span></span>
+<span id="cb17-201"><a href="#cb17-201" aria-hidden="true" tabindex="-1"></a><span class="in">suest south smsa</span></span>
+<span id="cb17-202"><a href="#cb17-202" aria-hidden="true" tabindex="-1"></a><span class="in">est sto suest</span></span>
+<span id="cb17-203"><a href="#cb17-203" aria-hidden="true" tabindex="-1"></a><span class="in">preserve</span></span>
+<span id="cb17-204"><a href="#cb17-204" aria-hidden="true" tabindex="-1"></a><span class="in">expand 2</span></span>
+<span id="cb17-205"><a href="#cb17-205" aria-hidden="true" tabindex="-1"></a><span class="in">bys idcode: g n=_n</span></span>
+<span id="cb17-206"><a href="#cb17-206" aria-hidden="true" tabindex="-1"></a><span class="in">keep if (n==1&amp;south)|(n==2&amp;smsa)</span></span>
+<span id="cb17-207"><a href="#cb17-207" aria-hidden="true" tabindex="-1"></a><span class="in">* hours1 is hours in the south subsample (n==1), hours2 is hours in the</span></span>
+<span id="cb17-208"><a href="#cb17-208" aria-hidden="true" tabindex="-1"></a><span class="in">* smsa subsample (n==2); within this restricted sample n==1 &lt;=&gt; south==1</span></span>
+<span id="cb17-209"><a href="#cb17-209" aria-hidden="true" tabindex="-1"></a><span class="in">* and n==2 &lt;=&gt; smsa==1, so this is equivalent to but clearer than negating</span></span>
+<span id="cb17-210"><a href="#cb17-210" aria-hidden="true" tabindex="-1"></a><span class="in">* the complementary condition.</span></span>
+<span id="cb17-211"><a href="#cb17-211" aria-hidden="true" tabindex="-1"></a><span class="in">g hours1=hours*(n==1)</span></span>
+<span id="cb17-212"><a href="#cb17-212" aria-hidden="true" tabindex="-1"></a><span class="in">g hours2=hours*(n==2)</span></span>
+<span id="cb17-213"><a href="#cb17-213" aria-hidden="true" tabindex="-1"></a><span class="in">reg wage hours? n, cl(idcode)</span></span>
+<span id="cb17-214"><a href="#cb17-214" aria-hidden="true" tabindex="-1"></a><span class="in">est sto stacked</span></span>
+<span id="cb17-215"><a href="#cb17-215" aria-hidden="true" tabindex="-1"></a><span class="in">restore</span></span>
+<span id="cb17-216"><a href="#cb17-216" aria-hidden="true" tabindex="-1"></a><span class="in">esttab south smsa suest stacked, nogaps mti</span></span>
+<span id="cb17-217"><a href="#cb17-217" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb17-218"><a href="#cb17-218" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
 <span id="cb17-219"><a href="#cb17-219" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb17-220"><a href="#cb17-220" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb17-221"><a href="#cb17-221" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb17-222"><a href="#cb17-222" aria-hidden="true" tabindex="-1"></a>Of the 942 women in the South, 585 live in an SMSA. We have wage and hours for 582 of those women. Each contributes one row to each regression. The pooled <span class="in">`hours1`</span> is 0.0623497, again</span>
-<span id="cb17-223"><a href="#cb17-223" aria-hidden="true" tabindex="-1"></a>reproducing the South regression exactly, and <span class="in">`hours2`</span> is 0.0954 for the SMSA</span>
-<span id="cb17-224"><a href="#cb17-224" aria-hidden="true" tabindex="-1"></a>subsample. The <span class="in">`n`</span> indicator is 0.341 with $p = 0.578$.</span>
+<span id="cb17-220"><a href="#cb17-220" aria-hidden="true" tabindex="-1"></a>Of the 942 women in the South, 585 live in an SMSA. We have wage and hours for 582 of those women. Each contributes one row to each regression. The pooled <span class="in">`hours1`</span> is 0.0623497, again</span>
+<span id="cb17-221"><a href="#cb17-221" aria-hidden="true" tabindex="-1"></a>reproducing the South regression exactly, and <span class="in">`hours2`</span> is 0.0954 for the SMSA</span>
+<span id="cb17-222"><a href="#cb17-222" aria-hidden="true" tabindex="-1"></a>subsample. The <span class="in">`n`</span> indicator is 0.341 with $p = 0.578$.</span>
+<span id="cb17-223"><a href="#cb17-223" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb17-224"><a href="#cb17-224" aria-hidden="true" tabindex="-1"></a><span class="fu">## IV regression</span></span>
 <span id="cb17-225"><a href="#cb17-225" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb17-226"><a href="#cb17-226" aria-hidden="true" tabindex="-1"></a><span class="fu">## IV regression</span></span>
-<span id="cb17-227"><a href="#cb17-227" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb17-228"><a href="#cb17-228" aria-hidden="true" tabindex="-1"></a>The interaction approach works with IV. Interact both the endogenous variable and</span>
-<span id="cb17-229"><a href="#cb17-229" aria-hidden="true" tabindex="-1"></a>the instrument with the subsample indicator. Here <span class="in">`hours`</span> is instrumented by</span>
-<span id="cb17-230"><a href="#cb17-230" aria-hidden="true" tabindex="-1"></a><span class="in">`union`</span> within each region.</span>
+<span id="cb17-226"><a href="#cb17-226" aria-hidden="true" tabindex="-1"></a>The interaction approach works with IV. Interact both the endogenous variable and</span>
+<span id="cb17-227"><a href="#cb17-227" aria-hidden="true" tabindex="-1"></a>the instrument with the subsample indicator. Here <span class="in">`hours`</span> is instrumented by</span>
+<span id="cb17-228"><a href="#cb17-228" aria-hidden="true" tabindex="-1"></a><span class="in">`union`</span> within each region.</span>
+<span id="cb17-229"><a href="#cb17-229" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb17-230"><a href="#cb17-230" aria-hidden="true" tabindex="-1"></a>With all the interactions included we can test the difference in the two 2SLS coefficients directly. With separate regressions we also need their covariance. This is zero for independent samples.</span>
 <span id="cb17-231"><a href="#cb17-231" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb17-232"><a href="#cb17-232" aria-hidden="true" tabindex="-1"></a>The fully interacted 2SLS regression returns both slopes and lets us test their difference directly. Separate fits also suffice if we can recover the joint covariance. For independent samples that covariance is zero.</span>
+<span id="cb17-232"><a href="#cb17-232" aria-hidden="true" tabindex="-1"></a>We split <span class="in">`union`</span> alongside <span class="in">`hours`</span>. A single excluded instrument cannot identify both slopes in this design. We need rank two after accounting for the included controls. Here the two excluded instruments are the interactions of <span class="in">`union`</span> with the two region indicators. With valid moments and a nonzero first-stage coefficient in each region, the slopes are exactly identified. Additional valid instruments can overidentify the model.</span>
 <span id="cb17-233"><a href="#cb17-233" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb17-234"><a href="#cb17-234" aria-hidden="true" tabindex="-1"></a>We split <span class="in">`union`</span> alongside <span class="in">`hours`</span>. A single excluded instrument cannot identify both slopes in this design. We need rank two after accounting for the included controls. Here the two excluded instruments are the interactions of <span class="in">`union`</span> with the two region indicators. With valid moments and a nonzero first-stage coefficient in each region, the slopes are exactly identified. Additional valid instruments can overidentify the model.</span>
+<span id="cb17-234"><a href="#cb17-234" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb17-235"><a href="#cb17-235" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb17-236"><a href="#cb17-236" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb17-237"><a href="#cb17-237" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb17-240"><a href="#cb17-240" aria-hidden="true" tabindex="-1"></a><span class="in">```{stata}</span></span>
-<span id="cb17-241"><a href="#cb17-241" aria-hidden="true" tabindex="-1"></a><span class="in">*| label: stata4</span></span>
-<span id="cb17-242"><a href="#cb17-242" aria-hidden="true" tabindex="-1"></a><span class="in">*| echo: true</span></span>
-<span id="cb17-243"><a href="#cb17-243" aria-hidden="true" tabindex="-1"></a><span class="in">*| collectcode: true</span></span>
-<span id="cb17-244"><a href="#cb17-244" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb17-245"><a href="#cb17-245" aria-hidden="true" tabindex="-1"></a><span class="in">sysuse nlsw88, clear</span></span>
-<span id="cb17-246"><a href="#cb17-246" aria-hidden="true" tabindex="-1"></a><span class="in">ivregress 2sls wage (hours=union) if south</span></span>
-<span id="cb17-247"><a href="#cb17-247" aria-hidden="true" tabindex="-1"></a><span class="in">ivregress 2sls wage (hours=union) if !south</span></span>
-<span id="cb17-248"><a href="#cb17-248" aria-hidden="true" tabindex="-1"></a><span class="in">gen hours1=hours*(south==1)</span></span>
-<span id="cb17-249"><a href="#cb17-249" aria-hidden="true" tabindex="-1"></a><span class="in">gen hours2=hours*(south==0)</span></span>
-<span id="cb17-250"><a href="#cb17-250" aria-hidden="true" tabindex="-1"></a><span class="in">gen union1=union*(south==1)</span></span>
-<span id="cb17-251"><a href="#cb17-251" aria-hidden="true" tabindex="-1"></a><span class="in">gen union2=union*(south==0)</span></span>
-<span id="cb17-252"><a href="#cb17-252" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb17-253"><a href="#cb17-253" aria-hidden="true" tabindex="-1"></a><span class="in">ivregress 2sls wage south (hours1 hours2 = union1 union2)</span></span>
-<span id="cb17-254"><a href="#cb17-254" aria-hidden="true" tabindex="-1"></a><span class="in">test _b[hours1]-_b[hours2]=0</span></span>
-<span id="cb17-255"><a href="#cb17-255" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb17-238"><a href="#cb17-238" aria-hidden="true" tabindex="-1"></a><span class="in">```{stata}</span></span>
+<span id="cb17-239"><a href="#cb17-239" aria-hidden="true" tabindex="-1"></a><span class="in">*| label: stata4</span></span>
+<span id="cb17-240"><a href="#cb17-240" aria-hidden="true" tabindex="-1"></a><span class="in">*| echo: true</span></span>
+<span id="cb17-241"><a href="#cb17-241" aria-hidden="true" tabindex="-1"></a><span class="in">*| collectcode: true</span></span>
+<span id="cb17-242"><a href="#cb17-242" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb17-243"><a href="#cb17-243" aria-hidden="true" tabindex="-1"></a><span class="in">sysuse nlsw88, clear</span></span>
+<span id="cb17-244"><a href="#cb17-244" aria-hidden="true" tabindex="-1"></a><span class="in">ivregress 2sls wage (hours=union) if south</span></span>
+<span id="cb17-245"><a href="#cb17-245" aria-hidden="true" tabindex="-1"></a><span class="in">ivregress 2sls wage (hours=union) if !south</span></span>
+<span id="cb17-246"><a href="#cb17-246" aria-hidden="true" tabindex="-1"></a><span class="in">gen hours1=hours*(south==1)</span></span>
+<span id="cb17-247"><a href="#cb17-247" aria-hidden="true" tabindex="-1"></a><span class="in">gen hours2=hours*(south==0)</span></span>
+<span id="cb17-248"><a href="#cb17-248" aria-hidden="true" tabindex="-1"></a><span class="in">gen union1=union*(south==1)</span></span>
+<span id="cb17-249"><a href="#cb17-249" aria-hidden="true" tabindex="-1"></a><span class="in">gen union2=union*(south==0)</span></span>
+<span id="cb17-250"><a href="#cb17-250" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb17-251"><a href="#cb17-251" aria-hidden="true" tabindex="-1"></a><span class="in">ivregress 2sls wage south (hours1 hours2 = union1 union2)</span></span>
+<span id="cb17-252"><a href="#cb17-252" aria-hidden="true" tabindex="-1"></a><span class="in">test _b[hours1]-_b[hours2]=0</span></span>
+<span id="cb17-253"><a href="#cb17-253" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb17-254"><a href="#cb17-254" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb17-255"><a href="#cb17-255" aria-hidden="true" tabindex="-1"></a>The IV regression uses 1,877 women, compared with 2,242 for the initial OLS regression. On those 1,877 rows OLS gives slopes of 0.0381 in the South and 0.0780 elsewhere. With IV the estimates are 0.9782 and 0.6256, with pooled standard errors of 0.5189 and 0.2973. The estimated difference changes sign and becomes much less precise. The conventional IV test gives $\chi^2(1)=0.35$ and $p=0.5554$. We cannot conclude that the slopes are equal. The separate first-stage F statistics are only 2.91 and 7.09. Weak identification can make the usual Wald approximation unreliable. These calculations illustrate the specification. A causal interpretation would also need a credible exclusion restriction.</span>
 <span id="cb17-256"><a href="#cb17-256" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb17-257"><a href="#cb17-257" aria-hidden="true" tabindex="-1"></a>The IV regression uses 1,877 women, compared with 2,242 for the initial OLS regression. On those 1,877 rows OLS gives slopes of 0.0381 in the South and 0.0780 elsewhere. With IV the estimates are 0.9782 and 0.6256, with pooled standard errors of 0.5189 and 0.2973. The estimated difference changes sign and becomes much less precise. The conventional IV test gives $\chi^2(1)=0.35$ and $p=0.5554$. We cannot conclude that the slopes are equal. The separate first-stage F statistics are only 2.91 and 7.09. Weak identification can make the usual Wald approximation unreliable. These calculations illustrate the specification. A causal interpretation would also need a credible exclusion restriction.</span>
+<span id="cb17-257"><a href="#cb17-257" aria-hidden="true" tabindex="-1"></a><span class="fu">## IV with fixed effects</span></span>
 <span id="cb17-258"><a href="#cb17-258" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb17-259"><a href="#cb17-259" aria-hidden="true" tabindex="-1"></a><span class="fu">## IV with fixed effects</span></span>
+<span id="cb17-259"><a href="#cb17-259" aria-hidden="true" tabindex="-1"></a>Here we add race fixed effects to the IV regression. First we leave out their interactions with the region dummy.</span>
 <span id="cb17-260"><a href="#cb17-260" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb17-261"><a href="#cb17-261" aria-hidden="true" tabindex="-1"></a>With fixed effects the pooled regression needs the fixed effects themselves interacted with the subsample indicator. The first attempt below omits this and fails to reproduce the separate estimates:</span>
-<span id="cb17-262"><a href="#cb17-262" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb17-263"><a href="#cb17-263" aria-hidden="true" tabindex="-1"></a>::: {.callout-warning}</span>
-<span id="cb17-264"><a href="#cb17-264" aria-hidden="true" tabindex="-1"></a>Clustering on <span class="in">`race`</span> gives only three clusters. The many-cluster approximation is unreliable here. Use these calculations to see how the fixed effects enter the IV fit. In an application, choose clusters according to the sampling, assignment and dependence structure.</span>
-<span id="cb17-265"><a href="#cb17-265" aria-hidden="true" tabindex="-1"></a>:::</span>
-<span id="cb17-266"><a href="#cb17-266" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb17-267"><a href="#cb17-267" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb17-270"><a href="#cb17-270" aria-hidden="true" tabindex="-1"></a><span class="in">```{stata}</span></span>
-<span id="cb17-271"><a href="#cb17-271" aria-hidden="true" tabindex="-1"></a><span class="in">*| label: stata5</span></span>
-<span id="cb17-272"><a href="#cb17-272" aria-hidden="true" tabindex="-1"></a><span class="in">*| echo: true</span></span>
-<span id="cb17-273"><a href="#cb17-273" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb17-274"><a href="#cb17-274" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb17-275"><a href="#cb17-275" aria-hidden="true" tabindex="-1"></a><span class="in">sysuse nlsw88, clear</span></span>
-<span id="cb17-276"><a href="#cb17-276" aria-hidden="true" tabindex="-1"></a><span class="in">gen hours1=hours*(south==1)</span></span>
-<span id="cb17-277"><a href="#cb17-277" aria-hidden="true" tabindex="-1"></a><span class="in">gen hours2=hours*(south==0)</span></span>
-<span id="cb17-278"><a href="#cb17-278" aria-hidden="true" tabindex="-1"></a><span class="in">gen union1=union*(south==1)</span></span>
-<span id="cb17-279"><a href="#cb17-279" aria-hidden="true" tabindex="-1"></a><span class="in">gen union2=union*(south==0)</span></span>
-<span id="cb17-280"><a href="#cb17-280" aria-hidden="true" tabindex="-1"></a><span class="in">ivreghdfe wage (hours=union) if south, a(race) cluster(race)</span></span>
-<span id="cb17-281"><a href="#cb17-281" aria-hidden="true" tabindex="-1"></a><span class="in">ivreghdfe wage (hours=union) if !south, a(race) cluster(race)</span></span>
-<span id="cb17-282"><a href="#cb17-282" aria-hidden="true" tabindex="-1"></a><span class="in">ivreghdfe wage south (hours1 hours2 = union1 union2) , a(race) cluster(race)</span></span>
+<span id="cb17-261"><a href="#cb17-261" aria-hidden="true" tabindex="-1"></a>::: {.callout-warning}</span>
+<span id="cb17-262"><a href="#cb17-262" aria-hidden="true" tabindex="-1"></a>Clustering on <span class="in">`race`</span> gives only three clusters. The many-cluster approximation is unreliable here. Use these calculations to see how the fixed effects enter the IV fit. In an application, choose clusters according to the sampling, assignment and dependence structure.</span>
+<span id="cb17-263"><a href="#cb17-263" aria-hidden="true" tabindex="-1"></a>:::</span>
+<span id="cb17-264"><a href="#cb17-264" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb17-265"><a href="#cb17-265" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb17-268"><a href="#cb17-268" aria-hidden="true" tabindex="-1"></a><span class="in">```{stata}</span></span>
+<span id="cb17-269"><a href="#cb17-269" aria-hidden="true" tabindex="-1"></a><span class="in">*| label: stata5</span></span>
+<span id="cb17-270"><a href="#cb17-270" aria-hidden="true" tabindex="-1"></a><span class="in">*| echo: true</span></span>
+<span id="cb17-271"><a href="#cb17-271" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb17-272"><a href="#cb17-272" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb17-273"><a href="#cb17-273" aria-hidden="true" tabindex="-1"></a><span class="in">sysuse nlsw88, clear</span></span>
+<span id="cb17-274"><a href="#cb17-274" aria-hidden="true" tabindex="-1"></a><span class="in">gen hours1=hours*(south==1)</span></span>
+<span id="cb17-275"><a href="#cb17-275" aria-hidden="true" tabindex="-1"></a><span class="in">gen hours2=hours*(south==0)</span></span>
+<span id="cb17-276"><a href="#cb17-276" aria-hidden="true" tabindex="-1"></a><span class="in">gen union1=union*(south==1)</span></span>
+<span id="cb17-277"><a href="#cb17-277" aria-hidden="true" tabindex="-1"></a><span class="in">gen union2=union*(south==0)</span></span>
+<span id="cb17-278"><a href="#cb17-278" aria-hidden="true" tabindex="-1"></a><span class="in">ivreghdfe wage (hours=union) if south, a(race) cluster(race)</span></span>
+<span id="cb17-279"><a href="#cb17-279" aria-hidden="true" tabindex="-1"></a><span class="in">ivreghdfe wage (hours=union) if !south, a(race) cluster(race)</span></span>
+<span id="cb17-280"><a href="#cb17-280" aria-hidden="true" tabindex="-1"></a><span class="in">ivreghdfe wage south (hours1 hours2 = union1 union2) , a(race) cluster(race)</span></span>
+<span id="cb17-281"><a href="#cb17-281" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb17-282"><a href="#cb17-282" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
 <span id="cb17-283"><a href="#cb17-283" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb17-284"><a href="#cb17-284" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb17-284"><a href="#cb17-284" aria-hidden="true" tabindex="-1"></a>We get 1.1071 and 0.7023 in the two separate regressions and 1.1420 and 0.6881 in the pooled regression. In the separate regressions we demean within race for each region separately. In the pooled regression we have only one set of race effects for both regions. We now interact the race dummies with the region dummy.</span>
 <span id="cb17-285"><a href="#cb17-285" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb17-286"><a href="#cb17-286" aria-hidden="true" tabindex="-1"></a>The separate regressions give 1.1071 and 0.7023. The pooled regression gives</span>
-<span id="cb17-287"><a href="#cb17-287" aria-hidden="true" tabindex="-1"></a>1.1420 and 0.6881 — close, but not equal, and that is the point. The pooled</span>
-<span id="cb17-288"><a href="#cb17-288" aria-hidden="true" tabindex="-1"></a>coefficients do not match the separate regressions because the fixed effects are shared: one set of race effects is estimated off both subsamples at once, so neither subsample gets the within-group demeaning its own regression used. Interacting them with the subsample indicator fixes it:</span>
-<span id="cb17-289"><a href="#cb17-289" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb17-290"><a href="#cb17-290" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb17-291"><a href="#cb17-291" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb17-294"><a href="#cb17-294" aria-hidden="true" tabindex="-1"></a><span class="in">```{stata}</span></span>
-<span id="cb17-295"><a href="#cb17-295" aria-hidden="true" tabindex="-1"></a><span class="in">*| label: stata6</span></span>
-<span id="cb17-296"><a href="#cb17-296" aria-hidden="true" tabindex="-1"></a><span class="in">*| echo: true</span></span>
-<span id="cb17-297"><a href="#cb17-297" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb17-298"><a href="#cb17-298" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb17-299"><a href="#cb17-299" aria-hidden="true" tabindex="-1"></a><span class="in">sysuse nlsw88, clear</span></span>
-<span id="cb17-300"><a href="#cb17-300" aria-hidden="true" tabindex="-1"></a><span class="in">gen hours1=hours*(south==1)</span></span>
-<span id="cb17-301"><a href="#cb17-301" aria-hidden="true" tabindex="-1"></a><span class="in">gen hours2=hours*(south==0)</span></span>
-<span id="cb17-302"><a href="#cb17-302" aria-hidden="true" tabindex="-1"></a><span class="in">gen union1=union*(south==1)</span></span>
-<span id="cb17-303"><a href="#cb17-303" aria-hidden="true" tabindex="-1"></a><span class="in">gen union2=union*(south==0)</span></span>
+<span id="cb17-286"><a href="#cb17-286" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb17-287"><a href="#cb17-287" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb17-290"><a href="#cb17-290" aria-hidden="true" tabindex="-1"></a><span class="in">```{stata}</span></span>
+<span id="cb17-291"><a href="#cb17-291" aria-hidden="true" tabindex="-1"></a><span class="in">*| label: stata6</span></span>
+<span id="cb17-292"><a href="#cb17-292" aria-hidden="true" tabindex="-1"></a><span class="in">*| echo: true</span></span>
+<span id="cb17-293"><a href="#cb17-293" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb17-294"><a href="#cb17-294" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb17-295"><a href="#cb17-295" aria-hidden="true" tabindex="-1"></a><span class="in">sysuse nlsw88, clear</span></span>
+<span id="cb17-296"><a href="#cb17-296" aria-hidden="true" tabindex="-1"></a><span class="in">gen hours1=hours*(south==1)</span></span>
+<span id="cb17-297"><a href="#cb17-297" aria-hidden="true" tabindex="-1"></a><span class="in">gen hours2=hours*(south==0)</span></span>
+<span id="cb17-298"><a href="#cb17-298" aria-hidden="true" tabindex="-1"></a><span class="in">gen union1=union*(south==1)</span></span>
+<span id="cb17-299"><a href="#cb17-299" aria-hidden="true" tabindex="-1"></a><span class="in">gen union2=union*(south==0)</span></span>
+<span id="cb17-300"><a href="#cb17-300" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb17-301"><a href="#cb17-301" aria-hidden="true" tabindex="-1"></a><span class="in">gen race1=race*(south==1)</span></span>
+<span id="cb17-302"><a href="#cb17-302" aria-hidden="true" tabindex="-1"></a><span class="in">gen race2=race*(south==0)</span></span>
+<span id="cb17-303"><a href="#cb17-303" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb17-304"><a href="#cb17-304" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb17-305"><a href="#cb17-305" aria-hidden="true" tabindex="-1"></a><span class="in">gen race1=race*(south==1)</span></span>
-<span id="cb17-306"><a href="#cb17-306" aria-hidden="true" tabindex="-1"></a><span class="in">gen race2=race*(south==0)</span></span>
-<span id="cb17-307"><a href="#cb17-307" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb17-305"><a href="#cb17-305" aria-hidden="true" tabindex="-1"></a><span class="in">ivreghdfe wage (hours=union) if south, a(race) cluster(race)</span></span>
+<span id="cb17-306"><a href="#cb17-306" aria-hidden="true" tabindex="-1"></a><span class="in">ivreghdfe wage (hours=union) if !south, a(race) cluster(race)</span></span>
+<span id="cb17-307"><a href="#cb17-307" aria-hidden="true" tabindex="-1"></a><span class="in">ivregress 2sls wage south (hours1 hours2 = union1 union2) i.race1 i.race2, cluster(race)</span></span>
 <span id="cb17-308"><a href="#cb17-308" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb17-309"><a href="#cb17-309" aria-hidden="true" tabindex="-1"></a><span class="in">ivreghdfe wage (hours=union) if south, a(race) cluster(race)</span></span>
-<span id="cb17-310"><a href="#cb17-310" aria-hidden="true" tabindex="-1"></a><span class="in">ivreghdfe wage (hours=union) if !south, a(race) cluster(race)</span></span>
-<span id="cb17-311"><a href="#cb17-311" aria-hidden="true" tabindex="-1"></a><span class="in">ivregress 2sls wage south (hours1 hours2 = union1 union2) i.race1 i.race2, cluster(race)</span></span>
+<span id="cb17-309"><a href="#cb17-309" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb17-310"><a href="#cb17-310" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb17-311"><a href="#cb17-311" aria-hidden="true" tabindex="-1"></a>Now we get 1.107099 and 0.7023322, exactly the 1.107099 and 0.7023322 we got separately. It’s easy enough to make a dummy for each combination of race and region here. Imagine doing this with thousands of fixed effects.</span>
 <span id="cb17-312"><a href="#cb17-312" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb17-313"><a href="#cb17-313" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb17-313"><a href="#cb17-313" aria-hidden="true" tabindex="-1"></a>The <span class="in">`south`</span> indicator gives each group its own intercept. With both sets of categorical indicators, a genuine zero level can serve as the reference category within each group. Recoding <span class="in">`race`</span> to 0/1/2 leaves both estimates unchanged here. Writing <span class="in">`i.south##i.race`</span> makes the separate intercepts and race effects explicit.</span>
 <span id="cb17-314"><a href="#cb17-314" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb17-315"><a href="#cb17-315" aria-hidden="true" tabindex="-1"></a>This reproduces the separate estimates exactly: 1.107099 and 0.7023322 in the pooled regression against 1.107099 and 0.7023322 separately. The approach builds explicit dummies from the interaction of the fixed-effect variable and the subsample indicator, which becomes impractical when the number of fixed-effect levels is large.</span>
+<span id="cb17-315"><a href="#cb17-315" aria-hidden="true" tabindex="-1"></a>Alternatively, pass the two interaction variables to <span class="in">`reghdfe`</span>'s absorb option as a two-way fixed effect:</span>
 <span id="cb17-316"><a href="#cb17-316" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb17-317"><a href="#cb17-317" aria-hidden="true" tabindex="-1"></a>The <span class="in">`south`</span> indicator gives each group its own intercept. With both sets of categorical indicators, a genuine zero level can serve as the reference category within each group. Recoding <span class="in">`race`</span> to 0/1/2 leaves both estimates unchanged here. Writing <span class="in">`i.south##i.race`</span> makes the separate intercepts and race effects explicit.</span>
-<span id="cb17-318"><a href="#cb17-318" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb17-319"><a href="#cb17-319" aria-hidden="true" tabindex="-1"></a>Alternatively, pass the two interaction variables to <span class="in">`reghdfe`</span>'s absorb option as a two-way fixed effect:</span>
-<span id="cb17-320"><a href="#cb17-320" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb17-323"><a href="#cb17-323" aria-hidden="true" tabindex="-1"></a><span class="in">```{stata}</span></span>
-<span id="cb17-324"><a href="#cb17-324" aria-hidden="true" tabindex="-1"></a><span class="in">*| label: stata7</span></span>
-<span id="cb17-325"><a href="#cb17-325" aria-hidden="true" tabindex="-1"></a><span class="in">*| echo: true</span></span>
-<span id="cb17-326"><a href="#cb17-326" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb17-327"><a href="#cb17-327" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb17-328"><a href="#cb17-328" aria-hidden="true" tabindex="-1"></a><span class="in">sysuse nlsw88, clear</span></span>
-<span id="cb17-329"><a href="#cb17-329" aria-hidden="true" tabindex="-1"></a><span class="in">gen hours1=hours*(south==1)</span></span>
-<span id="cb17-330"><a href="#cb17-330" aria-hidden="true" tabindex="-1"></a><span class="in">gen hours2=hours*(south==0)</span></span>
-<span id="cb17-331"><a href="#cb17-331" aria-hidden="true" tabindex="-1"></a><span class="in">gen union1=union*(south==1)</span></span>
-<span id="cb17-332"><a href="#cb17-332" aria-hidden="true" tabindex="-1"></a><span class="in">gen union2=union*(south==0)</span></span>
-<span id="cb17-333"><a href="#cb17-333" aria-hidden="true" tabindex="-1"></a><span class="in">gen race1=race*(south==1)</span></span>
-<span id="cb17-334"><a href="#cb17-334" aria-hidden="true" tabindex="-1"></a><span class="in">gen race2=race*(south==0)</span></span>
+<span id="cb17-319"><a href="#cb17-319" aria-hidden="true" tabindex="-1"></a><span class="in">```{stata}</span></span>
+<span id="cb17-320"><a href="#cb17-320" aria-hidden="true" tabindex="-1"></a><span class="in">*| label: stata7</span></span>
+<span id="cb17-321"><a href="#cb17-321" aria-hidden="true" tabindex="-1"></a><span class="in">*| echo: true</span></span>
+<span id="cb17-322"><a href="#cb17-322" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb17-323"><a href="#cb17-323" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb17-324"><a href="#cb17-324" aria-hidden="true" tabindex="-1"></a><span class="in">sysuse nlsw88, clear</span></span>
+<span id="cb17-325"><a href="#cb17-325" aria-hidden="true" tabindex="-1"></a><span class="in">gen hours1=hours*(south==1)</span></span>
+<span id="cb17-326"><a href="#cb17-326" aria-hidden="true" tabindex="-1"></a><span class="in">gen hours2=hours*(south==0)</span></span>
+<span id="cb17-327"><a href="#cb17-327" aria-hidden="true" tabindex="-1"></a><span class="in">gen union1=union*(south==1)</span></span>
+<span id="cb17-328"><a href="#cb17-328" aria-hidden="true" tabindex="-1"></a><span class="in">gen union2=union*(south==0)</span></span>
+<span id="cb17-329"><a href="#cb17-329" aria-hidden="true" tabindex="-1"></a><span class="in">gen race1=race*(south==1)</span></span>
+<span id="cb17-330"><a href="#cb17-330" aria-hidden="true" tabindex="-1"></a><span class="in">gen race2=race*(south==0)</span></span>
+<span id="cb17-331"><a href="#cb17-331" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb17-332"><a href="#cb17-332" aria-hidden="true" tabindex="-1"></a><span class="in">ivreghdfe wage south (hours1 hours2 = union1 union2) , a(race1 race2) cluster(race)</span></span>
+<span id="cb17-333"><a href="#cb17-333" aria-hidden="true" tabindex="-1"></a><span class="in">test _b[hours1]-_b[hours2]=0</span></span>
+<span id="cb17-334"><a href="#cb17-334" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
 <span id="cb17-335"><a href="#cb17-335" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb17-336"><a href="#cb17-336" aria-hidden="true" tabindex="-1"></a><span class="in">ivreghdfe wage south (hours1 hours2 = union1 union2) , a(race1 race2) cluster(race)</span></span>
-<span id="cb17-337"><a href="#cb17-337" aria-hidden="true" tabindex="-1"></a><span class="in">test _b[hours1]-_b[hours2]=0</span></span>
-<span id="cb17-338"><a href="#cb17-338" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb17-339"><a href="#cb17-339" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb17-340"><a href="#cb17-340" aria-hidden="true" tabindex="-1"></a>Absorbing <span class="in">`race1`</span> and <span class="in">`race2`</span> as a two-way fixed effect gives the same 1.107099</span>
-<span id="cb17-341"><a href="#cb17-341" aria-hidden="true" tabindex="-1"></a>and 0.7023322 without building the dummies by hand, and scales to many</span>
-<span id="cb17-342"><a href="#cb17-342" aria-hidden="true" tabindex="-1"></a>fixed-effect levels. The Chow test is $F(1,2) = 0.31$ with $p = 0.6325$ — but</span>
-<span id="cb17-343"><a href="#cb17-343" aria-hidden="true" tabindex="-1"></a>read that denominator: 2 degrees of freedom, because the standard errors are</span>
-<span id="cb17-344"><a href="#cb17-344" aria-hidden="true" tabindex="-1"></a>clustered on <span class="in">`race`</span>, which has three categories. This is the problem the callout</span>
-<span id="cb17-345"><a href="#cb17-345" aria-hidden="true" tabindex="-1"></a>above flags, and it is why these IV/FE numbers illustrate mechanics rather than</span>
-<span id="cb17-346"><a href="#cb17-346" aria-hidden="true" tabindex="-1"></a>support any conclusion about the South.</span>
+<span id="cb17-336"><a href="#cb17-336" aria-hidden="true" tabindex="-1"></a>Absorbing <span class="in">`race1`</span> and <span class="in">`race2`</span> as a two-way fixed effect gives the same 1.107099</span>
+<span id="cb17-337"><a href="#cb17-337" aria-hidden="true" tabindex="-1"></a>and 0.7023322 without building the dummies by hand, and scales to many</span>
+<span id="cb17-338"><a href="#cb17-338" aria-hidden="true" tabindex="-1"></a>fixed-effect levels. The Chow test is $F(1,2) = 0.31$ with $p = 0.6325$ — but</span>
+<span id="cb17-339"><a href="#cb17-339" aria-hidden="true" tabindex="-1"></a>read that denominator: 2 degrees of freedom, because the standard errors are</span>
+<span id="cb17-340"><a href="#cb17-340" aria-hidden="true" tabindex="-1"></a>clustered on <span class="in">`race`</span>, which has three categories. This is the problem the callout</span>
+<span id="cb17-341"><a href="#cb17-341" aria-hidden="true" tabindex="-1"></a>above flags, and it is why these IV/FE numbers illustrate mechanics rather than</span>
+<span id="cb17-342"><a href="#cb17-342" aria-hidden="true" tabindex="-1"></a>support any conclusion about the South.</span>
+<span id="cb17-343"><a href="#cb17-343" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb17-344"><a href="#cb17-344" aria-hidden="true" tabindex="-1"></a><span class="fu">## Chow test with different covariates</span></span>
+<span id="cb17-345"><a href="#cb17-345" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb17-346"><a href="#cb17-346" aria-hidden="true" tabindex="-1"></a>The equations need not share the same covariates. If equation 1 includes $X_2$ and equation 2 does not,</span>
 <span id="cb17-347"><a href="#cb17-347" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb17-348"><a href="#cb17-348" aria-hidden="true" tabindex="-1"></a><span class="fu">## Chow test with different covariates</span></span>
+<span id="cb17-348"><a href="#cb17-348" aria-hidden="true" tabindex="-1"></a>$$ Y_1 = \beta_0 + \beta_1 X_1 + \beta_2 X_2 + \epsilon_1, \qquad Y_2 = \gamma_0 + \gamma_1 X_1 + \epsilon_2, $$ {#eq-chow-test-1}</span>
 <span id="cb17-349"><a href="#cb17-349" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb17-350"><a href="#cb17-350" aria-hidden="true" tabindex="-1"></a>The equations need not share the same covariates. If equation 1 includes $X_2$ and equation 2 does not,</span>
+<span id="cb17-350"><a href="#cb17-350" aria-hidden="true" tabindex="-1"></a>the second equation implicitly sets the coefficient on $X_2$ to zero. In the stacked regression, interact $X_2$ with the first subsample only, so that the second equation gets no $X_2$ term:</span>
 <span id="cb17-351"><a href="#cb17-351" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb17-352"><a href="#cb17-352" aria-hidden="true" tabindex="-1"></a>$$ Y_1 = \beta_0 + \beta_1 X_1 + \beta_2 X_2 + \epsilon_1, \qquad Y_2 = \gamma_0 + \gamma_1 X_1 + \epsilon_2, $$ {#eq-chow-test-1}</span>
-<span id="cb17-353"><a href="#cb17-353" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb17-354"><a href="#cb17-354" aria-hidden="true" tabindex="-1"></a>the second equation implicitly sets the coefficient on $X_2$ to zero. In the stacked regression, interact $X_2$ with the first subsample only, so that the second equation gets no $X_2$ term:</span>
-<span id="cb17-355"><a href="#cb17-355" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb17-358"><a href="#cb17-358" aria-hidden="true" tabindex="-1"></a><span class="in">```{stata}</span></span>
-<span id="cb17-359"><a href="#cb17-359" aria-hidden="true" tabindex="-1"></a><span class="in">*| label: stata8</span></span>
-<span id="cb17-360"><a href="#cb17-360" aria-hidden="true" tabindex="-1"></a><span class="in">*| echo: true</span></span>
-<span id="cb17-361"><a href="#cb17-361" aria-hidden="true" tabindex="-1"></a><span class="in">*| collectcode: true</span></span>
-<span id="cb17-362"><a href="#cb17-362" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb17-363"><a href="#cb17-363" aria-hidden="true" tabindex="-1"></a><span class="in">sysuse nlsw88, clear</span></span>
-<span id="cb17-364"><a href="#cb17-364" aria-hidden="true" tabindex="-1"></a><span class="in">reg south wage hours tenure</span></span>
-<span id="cb17-365"><a href="#cb17-365" aria-hidden="true" tabindex="-1"></a><span class="in">est sto south</span></span>
-<span id="cb17-366"><a href="#cb17-366" aria-hidden="true" tabindex="-1"></a><span class="in">reg smsa wage hours</span></span>
-<span id="cb17-367"><a href="#cb17-367" aria-hidden="true" tabindex="-1"></a><span class="in">est sto smsa</span></span>
-<span id="cb17-368"><a href="#cb17-368" aria-hidden="true" tabindex="-1"></a><span class="in">suest south smsa</span></span>
-<span id="cb17-369"><a href="#cb17-369" aria-hidden="true" tabindex="-1"></a><span class="in">est sto suest</span></span>
-<span id="cb17-370"><a href="#cb17-370" aria-hidden="true" tabindex="-1"></a><span class="in">preserve</span></span>
-<span id="cb17-371"><a href="#cb17-371" aria-hidden="true" tabindex="-1"></a><span class="in">gen Y1=south</span></span>
-<span id="cb17-372"><a href="#cb17-372" aria-hidden="true" tabindex="-1"></a><span class="in">gen Y2=smsa</span></span>
-<span id="cb17-373"><a href="#cb17-373" aria-hidden="true" tabindex="-1"></a><span class="in">gen id=_n</span></span>
-<span id="cb17-374"><a href="#cb17-374" aria-hidden="true" tabindex="-1"></a><span class="in">reshape long Y, i(id) j(subsample)</span></span>
-<span id="cb17-375"><a href="#cb17-375" aria-hidden="true" tabindex="-1"></a><span class="in">gen wage1=wage*(subsample==1)</span></span>
-<span id="cb17-376"><a href="#cb17-376" aria-hidden="true" tabindex="-1"></a><span class="in">gen wage2=wage*(subsample==2)</span></span>
-<span id="cb17-377"><a href="#cb17-377" aria-hidden="true" tabindex="-1"></a><span class="in">gen hours1=hours*(subsample==1)</span></span>
-<span id="cb17-378"><a href="#cb17-378" aria-hidden="true" tabindex="-1"></a><span class="in">gen hours2=hours*(subsample==2)</span></span>
-<span id="cb17-379"><a href="#cb17-379" aria-hidden="true" tabindex="-1"></a><span class="in">replace tenure=0 if subsample==2</span></span>
-<span id="cb17-380"><a href="#cb17-380" aria-hidden="true" tabindex="-1"></a><span class="in">gen tenure1= tenure*(subsample==1)</span></span>
-<span id="cb17-381"><a href="#cb17-381" aria-hidden="true" tabindex="-1"></a><span class="in">reg Y wage? hours? tenure1 subsample, cluster(id)</span></span>
-<span id="cb17-382"><a href="#cb17-382" aria-hidden="true" tabindex="-1"></a><span class="in">est sto chow</span></span>
-<span id="cb17-383"><a href="#cb17-383" aria-hidden="true" tabindex="-1"></a><span class="in">test _b[hours1]-_b[hours2]=0</span></span>
-<span id="cb17-384"><a href="#cb17-384" aria-hidden="true" tabindex="-1"></a><span class="in">esttab  suest chow, nogaps mti</span></span>
-<span id="cb17-385"><a href="#cb17-385" aria-hidden="true" tabindex="-1"></a><span class="in">restore</span></span>
-<span id="cb17-386"><a href="#cb17-386" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb17-387"><a href="#cb17-387" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb17-388"><a href="#cb17-388" aria-hidden="true" tabindex="-1"></a>The stacked model reproduces <span class="in">`suest`</span>'s point estimates exactly: the hours</span>
-<span id="cb17-389"><a href="#cb17-389" aria-hidden="true" tabindex="-1"></a>coefficient is 0.004828 in the <span class="in">`south`</span> equation and 0.0003663 in the <span class="in">`smsa`</span> one,</span>
-<span id="cb17-390"><a href="#cb17-390" aria-hidden="true" tabindex="-1"></a>in both. Here the covariates differ — <span class="in">`tenure`</span> appears in the first equation</span>
-<span id="cb17-391"><a href="#cb17-391" aria-hidden="true" tabindex="-1"></a>only. We include <span class="in">`tenure1`</span> but no <span class="in">`tenure2`</span>, which imposes the zero restriction in</span>
-<span id="cb17-392"><a href="#cb17-392" aria-hidden="true" tabindex="-1"></a>the <span class="in">`smsa`</span> equation, and <span class="in">`subsample`</span> stays the intercept shift. Setting <span class="in">`tenure = 0`</span></span>
-<span id="cb17-393"><a href="#cb17-393" aria-hidden="true" tabindex="-1"></a>in the second subsample first keeps the 15 women with missing <span class="in">`tenure`</span> in the</span>
-<span id="cb17-394"><a href="#cb17-394" aria-hidden="true" tabindex="-1"></a><span class="in">`smsa`</span> equation, which does not use it. The Chow test on the hours</span>
-<span id="cb17-395"><a href="#cb17-395" aria-hidden="true" tabindex="-1"></a>coefficient gives $F(1, 2241) = 10.03$ with $p = 0.0016$: hours predicts living</span>
-<span id="cb17-396"><a href="#cb17-396" aria-hidden="true" tabindex="-1"></a>in the South quite differently from how it predicts living in an SMSA. (The</span>
-<span id="cb17-397"><a href="#cb17-397" aria-hidden="true" tabindex="-1"></a><span class="in">`esttab`</span> columns do not line up because <span class="in">`suest`</span> stores equation-qualified names like <span class="in">`south:wage`</span> while the stacked model stores plain <span class="in">`wage`</span>.)</span>
+<span id="cb17-354"><a href="#cb17-354" aria-hidden="true" tabindex="-1"></a><span class="in">```{stata}</span></span>
+<span id="cb17-355"><a href="#cb17-355" aria-hidden="true" tabindex="-1"></a><span class="in">*| label: stata8</span></span>
+<span id="cb17-356"><a href="#cb17-356" aria-hidden="true" tabindex="-1"></a><span class="in">*| echo: true</span></span>
+<span id="cb17-357"><a href="#cb17-357" aria-hidden="true" tabindex="-1"></a><span class="in">*| collectcode: true</span></span>
+<span id="cb17-358"><a href="#cb17-358" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb17-359"><a href="#cb17-359" aria-hidden="true" tabindex="-1"></a><span class="in">sysuse nlsw88, clear</span></span>
+<span id="cb17-360"><a href="#cb17-360" aria-hidden="true" tabindex="-1"></a><span class="in">reg south wage hours tenure</span></span>
+<span id="cb17-361"><a href="#cb17-361" aria-hidden="true" tabindex="-1"></a><span class="in">est sto south</span></span>
+<span id="cb17-362"><a href="#cb17-362" aria-hidden="true" tabindex="-1"></a><span class="in">reg smsa wage hours</span></span>
+<span id="cb17-363"><a href="#cb17-363" aria-hidden="true" tabindex="-1"></a><span class="in">est sto smsa</span></span>
+<span id="cb17-364"><a href="#cb17-364" aria-hidden="true" tabindex="-1"></a><span class="in">suest south smsa</span></span>
+<span id="cb17-365"><a href="#cb17-365" aria-hidden="true" tabindex="-1"></a><span class="in">est sto suest</span></span>
+<span id="cb17-366"><a href="#cb17-366" aria-hidden="true" tabindex="-1"></a><span class="in">preserve</span></span>
+<span id="cb17-367"><a href="#cb17-367" aria-hidden="true" tabindex="-1"></a><span class="in">gen Y1=south</span></span>
+<span id="cb17-368"><a href="#cb17-368" aria-hidden="true" tabindex="-1"></a><span class="in">gen Y2=smsa</span></span>
+<span id="cb17-369"><a href="#cb17-369" aria-hidden="true" tabindex="-1"></a><span class="in">gen id=_n</span></span>
+<span id="cb17-370"><a href="#cb17-370" aria-hidden="true" tabindex="-1"></a><span class="in">reshape long Y, i(id) j(subsample)</span></span>
+<span id="cb17-371"><a href="#cb17-371" aria-hidden="true" tabindex="-1"></a><span class="in">gen wage1=wage*(subsample==1)</span></span>
+<span id="cb17-372"><a href="#cb17-372" aria-hidden="true" tabindex="-1"></a><span class="in">gen wage2=wage*(subsample==2)</span></span>
+<span id="cb17-373"><a href="#cb17-373" aria-hidden="true" tabindex="-1"></a><span class="in">gen hours1=hours*(subsample==1)</span></span>
+<span id="cb17-374"><a href="#cb17-374" aria-hidden="true" tabindex="-1"></a><span class="in">gen hours2=hours*(subsample==2)</span></span>
+<span id="cb17-375"><a href="#cb17-375" aria-hidden="true" tabindex="-1"></a><span class="in">replace tenure=0 if subsample==2</span></span>
+<span id="cb17-376"><a href="#cb17-376" aria-hidden="true" tabindex="-1"></a><span class="in">gen tenure1= tenure*(subsample==1)</span></span>
+<span id="cb17-377"><a href="#cb17-377" aria-hidden="true" tabindex="-1"></a><span class="in">reg Y wage? hours? tenure1 subsample, cluster(id)</span></span>
+<span id="cb17-378"><a href="#cb17-378" aria-hidden="true" tabindex="-1"></a><span class="in">est sto chow</span></span>
+<span id="cb17-379"><a href="#cb17-379" aria-hidden="true" tabindex="-1"></a><span class="in">test _b[hours1]-_b[hours2]=0</span></span>
+<span id="cb17-380"><a href="#cb17-380" aria-hidden="true" tabindex="-1"></a><span class="in">esttab  suest chow, nogaps mti</span></span>
+<span id="cb17-381"><a href="#cb17-381" aria-hidden="true" tabindex="-1"></a><span class="in">restore</span></span>
+<span id="cb17-382"><a href="#cb17-382" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb17-383"><a href="#cb17-383" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb17-384"><a href="#cb17-384" aria-hidden="true" tabindex="-1"></a>The stacked model reproduces <span class="in">`suest`</span>'s point estimates exactly: the hours</span>
+<span id="cb17-385"><a href="#cb17-385" aria-hidden="true" tabindex="-1"></a>coefficient is 0.004828 in the <span class="in">`south`</span> equation and 0.0003663 in the <span class="in">`smsa`</span> one,</span>
+<span id="cb17-386"><a href="#cb17-386" aria-hidden="true" tabindex="-1"></a>in both. Here the covariates differ — <span class="in">`tenure`</span> appears in the first equation</span>
+<span id="cb17-387"><a href="#cb17-387" aria-hidden="true" tabindex="-1"></a>only. We include <span class="in">`tenure1`</span> but no <span class="in">`tenure2`</span>, which imposes the zero restriction in</span>
+<span id="cb17-388"><a href="#cb17-388" aria-hidden="true" tabindex="-1"></a>the <span class="in">`smsa`</span> equation, and <span class="in">`subsample`</span> stays the intercept shift. Setting <span class="in">`tenure = 0`</span></span>
+<span id="cb17-389"><a href="#cb17-389" aria-hidden="true" tabindex="-1"></a>in the second subsample first keeps the 15 women with missing <span class="in">`tenure`</span> in the</span>
+<span id="cb17-390"><a href="#cb17-390" aria-hidden="true" tabindex="-1"></a><span class="in">`smsa`</span> equation, which does not use it. The Chow test on the hours</span>
+<span id="cb17-391"><a href="#cb17-391" aria-hidden="true" tabindex="-1"></a>coefficient gives $F(1, 2241) = 10.03$ with $p = 0.0016$: hours predicts living</span>
+<span id="cb17-392"><a href="#cb17-392" aria-hidden="true" tabindex="-1"></a>in the South quite differently from how it predicts living in an SMSA. (The</span>
+<span id="cb17-393"><a href="#cb17-393" aria-hidden="true" tabindex="-1"></a><span class="in">`esttab`</span> columns do not line up because <span class="in">`suest`</span> stores equation-qualified names like <span class="in">`south:wage`</span> while the stacked model stores plain <span class="in">`wage`</span>.)</span>
+<span id="cb17-394"><a href="#cb17-394" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb17-395"><a href="#cb17-395" aria-hidden="true" tabindex="-1"></a><span class="fu">## Conclusion</span></span>
+<span id="cb17-396"><a href="#cb17-396" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb17-397"><a href="#cb17-397" aria-hidden="true" tabindex="-1"></a>Does it matter for the coefficients if we use classical SUR? Take two equations with the same regressors on the same observations. Provided the error covariance matrix is nonsingular, GLS gives us the two OLS regressions back. Change the regressors in one equation and the answer can change, unless the matrix is diagonal. SUR allows one equation to have a larger error variance than the other, but assumes the same cross-equation covariance matrix for all the independent observations. Getting this matrix wrong can invalidate the usual standard errors. For consistency we still need the moment conditions to hold.</span>
 <span id="cb17-398"><a href="#cb17-398" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb17-399"><a href="#cb17-399" aria-hidden="true" tabindex="-1"></a><span class="fu">## Conclusion</span></span>
+<span id="cb17-399"><a href="#cb17-399" aria-hidden="true" tabindex="-1"></a>A stacked fit needs separate parameters and the intended observations in each equation. Shared restrictions, tuning rules or weights can change the result. A test of the difference also needs the cross-equation covariance. For supported estimators, <span class="in">`suest`</span> can combine the scores from separate fits, including fits on overlapping samples or with different regressors.</span>
 <span id="cb17-400"><a href="#cb17-400" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb17-401"><a href="#cb17-401" aria-hidden="true" tabindex="-1"></a>Classical SUR allows the equations to have different error variances. It assumes a common cross-equation covariance matrix across independent observations. With identical regressors on the same rows and a nonsingular covariance matrix, GLS gives the separate OLS fits. With different regressors the coefficients can change. A diagonal covariance matrix also yields separate fits. Misspecifying the covariance can invalidate the usual standard errors. Consistency still needs valid moments.</span>
-<span id="cb17-402"><a href="#cb17-402" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb17-403"><a href="#cb17-403" aria-hidden="true" tabindex="-1"></a>A stacked fit needs separate parameters and the intended observations in each equation. Shared restrictions, tuning rules or weights can change the result. A test of the difference also needs the cross-equation covariance. For supported estimators, <span class="in">`suest`</span> can combine the scores from separate fits, including fits on overlapping samples or with different regressors.</span>
-<span id="cb17-404"><a href="#cb17-404" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb17-405"><a href="#cb17-405" aria-hidden="true" tabindex="-1"></a>Stacking is useful when we need explicit control over how we share parameters, define samples or cluster observations. Check that the stacked specification reproduces the intended separate fits.</span>
+<span id="cb17-401"><a href="#cb17-401" aria-hidden="true" tabindex="-1"></a>We can decide for ourselves which coefficients to share, whose observations to keep in each equation and where to cluster when we stack the data. A useful first check is to see if we get back the separate estimates we meant to reproduce.</span>
 </code></pre></div><button title="Copy to Clipboard" class="code-copy-button" data-in-quarto-modal=""><i class="bi"></i></button></div>
 </div></div></div></div></div>
 </div> <!-- /content -->

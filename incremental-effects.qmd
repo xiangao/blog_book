@@ -3,7 +3,7 @@ title: "Incremental effects for continuous exposures"
 date: "2026-10-05"
 ---
 
-The [LMTP chapter](lmtp.html) answered questions like "what if every unit's dose were one unit lower?" That shift needs positivity at the shifted dose. A unit whose dose sits near the edge of the support, or just beside a gap in it, is moved to a dose that no comparable unit ever received. @schindl-2026 study an intervention that avoids this. Instead of moving each unit's dose, it reweights the distribution each unit's dose is drawn from, so that higher (or lower) doses become more likely. Doses the unit could never receive stay impossible.
+In the [LMTP chapter](lmtp.html) we asked “what if every unit’s dose were one unit lower?” Let's say we are interested in the effect of political advertising. In some markets there were no ads at all. We have a problem with positivity if we try to reduce the dose in these markets. We can have the same problem if we move into a gap between two doses. @schindl-2026 have an interesting way of doing this. We change the probability of getting each dose. A dose with zero probability still has zero probability.
 
 For a binary treatment the tilt multiplies treatment odds by $e^\delta$, as in @kennedy-2019. The shift in `lmtp::ipsi(r)` works differently. With natural probability $p$, version 1.5.4 gives $rp$ for $0\le r\le1$ and $1-(1-p)/r$ for $r>1$. We study a dose that can also have a continuous component.
 
@@ -48,7 +48,7 @@ $$
 = \frac{e^{\delta A}}{\int e^{\delta t}\pi(dt\mid X)}.
 $$
 
-We integrate over the whole conditional dose distribution, including any mass at zero.
+Here we have to integrate over the conditional distribution of the dose. Be careful to include the mass at zero when we do the integration.
 
 The derivative of the log likelihood ratio with respect to $\delta$ is $a-E_{q_\delta}[A\mid X]$ inside the domain of the exponential moment. The ratio increases at doses above the tilted mean and decreases below it. For a uniform dose on $[0,1]$ and $\delta>0$ the ratio at one is $\delta/(1-e^{-\delta})$.
 
@@ -62,7 +62,7 @@ We make four changes. First, the replication code compares cross-validated RMSE 
 
 The regression version uses $\nu=E[e^{\delta A}\mid X]$, $\eta=E[e^{\delta A}Y\mid X]$ and $m=\eta/\nu$. Holding fitted functions fixed, the conditional bias of $e^{\delta A}(Y-\hat m)/\hat\nu+\hat m$ is $(1-\nu/\hat\nu)(\hat m-m)$. Correct estimation of either $\nu$ or $m$ removes this bias. A correct numerator alone need not suffice.
 
-The four methods use the same folds and outcome forest settings. Each call refits the forest. The grid methods approximate the dose integrals. The cell correction integrates the exponential exactly for constant density within a cell. Products involving the outcome or dose still use midpoint values.
+I used the same folds and the same options for the outcome forest in all four calls. The program fits the forest each time. In the grid calculation we take the density to be constant within each cell. We can then integrate the exponential term over the cell. This is the cell correction. We still use the midpoint for the dose and for the fitted outcome when they enter the product.
 
 ```{r}
 #| label: incremental-functions
@@ -451,7 +451,7 @@ At zero both estimates reproduce the sample mean of log contributions, `r round(
 
 The estimated curve rises slightly from `r round(mx(0), 3)` to a peak of `r round(max(app$mixed$est), 3)` near $\delta =$ `r app$mixed$delta[which.max(app$mixed$est)]`, then falls to `r round(mx(5), 3)` at $\delta = 5$. Negative tilts lower it to `r round(mx(-2.5), 3)` at $\delta = -2.5$. At $\delta=-2.5$ the smoothed estimate is `r round(px(-2.5), 3)`. The fits differ in their treatment of zeros, the grid and boundary correction.
 
-At zero tilt, clustering by market gives a standard error of 0.120 compared with 0.012 treating ZIP codes as independent. The dose varies across 138 markets. The intervals are pointwise. To assess a change along the curve we would need the joint variation of both estimates, including their covariance.
+At zero tilt we get a standard error of 0.012. If we cluster on market we get 0.120, ten times as large. We have a lot of ZIP codes but the number of ads varies at the market level and we have only 138 markets. These are pointwise intervals. To get a standard error for the difference between two points on the curve we also need the covariance.
 
 This does not match the paper's application. It describes its results as average individual contributions rising from about \$2.00 at $\delta = 0$ to \$2.20 at $\delta = 5$, with most of the gain below $\delta = 1$. The outcome is neither individual nor in dollars: it is the log of ZIP-level totals in thousands of dollars. Undoing the log at $\delta = 0$ gives $e^{\hat\psi(0)} - 1 =$ `r round(exp(mx(0)) - 1, 2)` thousand dollars per ZIP code, and that is a geometric-type average of totals, not a mean contribution. The missing normalisation of $\hat\pi$ in their code does not account for the difference either: run on a subsample of the data, their code puts $\hat\psi(0)$ within 0.01 of the sample mean. We could not find how the dollar figures were computed.
 
@@ -513,7 +513,7 @@ knitr::kable(cmp, digits = 3, row.names = FALSE,
 
 The proposed changes are half a log unit for each ZIP code moved. The average changes are $-0.439$ and $0.488$. We interpolate the tilt curve to match these estimates. The table gives marginal standard errors. It omits covariance between procedures and uncertainty in choosing the matching tilt.
 
-Of 73 distinct doses, none equals a new dose assigned by either shift. We move 14,289 ZIP codes down or 15,859 up. In particular, the upward shift moves the mass at zero into the gap below the first positive dose. The shift estimates rely on extrapolation. The population tilt preserves support, though fitting a smooth law to these discrete data can introduce mass in gaps. The two point estimates are close in each direction.
+Let's look at the actual doses. We have 73 different values. We moved 14,289 ZIP codes down and in the other calculation we moved 15,859 up. I checked whether any of the new values was among the 73. None was. For instance, when we shift up we put all the observations at zero between zero and the smallest positive value. In estimating the effect of the shift we have to extrapolate. Tilting the population distribution would leave the support alone. We can still put mass in the gaps when we smooth the distribution. Here the two estimates are close for each direction.
 
 ## Dose-response by a reflected tilt
 
@@ -550,7 +550,7 @@ An incremental effect tilts each unit's dose distribution toward higher or lower
 
 Oracle coverage in the simulation ranges from 93% to 97%. At a tilt of $-5$ the mixed model retains substantial bias, and smoothing the zeros into the density makes it worse. The regression method is unstable at large positive tilts.
 
-The application has 138 markets and 73 distinct doses. We use market-level uncertainty estimates. Neither the translated doses nor the eight reflected targets occur in the data. We interpret these fitted curves descriptively.
+We have 138 markets and only 73 different values for the dose. We cluster the standard errors on market. None of the shifted doses or the eight values we used for the reflected tilt occurs in the data. I would use the fitted curves for descriptive purposes here.
 
 ---
 

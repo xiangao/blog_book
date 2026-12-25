@@ -343,7 +343,7 @@ Now compare frengression against standard semiparametric causal inference tools 
 - `tmle`: targeted minimum loss-based estimation with SuperLearner
 - `DoubleML`: the interactive regression model (`DoubleMLIRM`) with `ranger`, the doubly robust ATE estimator for a binary treatment
 
-These methods are built for ATE estimation. They should usually be better for this specific estimand. The comparison is still useful because frengression is trying to learn much more than the ATE.
+I would expect the methods designed for estimating the ATE to do better for this particular parameter. It is interesting to see how well frengression does since we are estimating much more than the ATE.
 
 ```{r}
 #| label: bench_libs
@@ -473,9 +473,9 @@ kable(results, digits = 4,
       caption = "Estimates and errors relative to the realized sample effect")
 ```
 
-The estimates range from 0.1806 to 0.1916. All three reported intervals contain the realized effect and the population average. For frengression, the SD of 200 repeated predictions is 0.0278 with 500 draws per arm. It measures integration error for that draw count with the network held fixed. The point estimate above uses 2,000 draws per arm.
+We get estimates between 0.1806 and 0.1916. All three intervals cover both the sample and population effects. For frengression we repeated the prediction 200 times with 500 draws per arm and got an SD of 0.0278. This is the integration error with the network fixed and 500 draws per arm. We used 2,000 per arm for the estimate above.
 
-The table shows estimation errors on one sample. Bias requires averaging over repeated samples from the same design.
+We can see by how much we missed the answer in this sample. To estimate bias we have to average the errors over samples drawn the same way.
 
 ### Monte Carlo Benchmarking (Simulated DGP)
 
@@ -587,7 +587,7 @@ if (refit) for (b in seq_len(B)) {
 }
 ```
 
-In both tables, Mean is the average estimate across successful fits. Cover is the fraction of reported 95% intervals containing the reference. Fits counts the estimates. We leave interval results missing for frengression.
+Read Mean as the average over the runs that worked and Fits as the number of estimates we got. In both tables we count how often the reported 95% intervals include the reference value and give the fraction under Cover. We have no interval to check for frengression and leave those entries blank.
 
 ```{r}
 #| label: benchmark_results
@@ -786,13 +786,13 @@ ggplot(ate_long_lal, aes(x = Method, y = ATE, fill = Method)) +
   theme(legend.position = "none")
 ```
 
-Relative to 0.0793, frengression has the smallest RMSE in the first ten replications. The interval methods cover that reference in five, four and two draws for TMLE, DoubleML and npcausal. The generated treatment rate is about 90%. In the LaLonde example it is about 3%. These rates show imbalance. To assess overlap we also need the conditional treatment probabilities.
+In the first ten runs frengression comes closest to 0.0793 by RMSE. Count how often the intervals include 0.0793 and we get five for TMLE, four for DoubleML and two for npcausal. About 90% receive treatment in this simulation. In the LaLonde exercise only about 3% do. We can see the imbalance immediately, but to judge overlap we would want the probability of treatment given the covariates.
 
-The LaLonde estimates differ considerably from the specified 0.3. Low coverage can reflect bias, a mismatch between targets, or poor variance estimation. For instance, in the first experiment TMLE's mean reported standard error is 0.0273 and the empirical standard deviation is 0.0848. Ten replications give little precision for either a coverage rate or a ranking.
+We are quite far from 0.3 in the LaLonde example. We may have bias, we may be estimating a different parameter or we may have a problem with the variance estimate. For example, in the first experiment the average standard error for TMLE is 0.0273 and the SD of the estimates is 0.0848. Ten replications are too few to say much about coverage or to rank the methods.
 
 ## Summary
 
-We can use a fitted generator to stress-test an estimator. We need to specify the intervention, check the simulated treatment and outcome distributions and compare estimators for the same target. A good fit to observed data alone cannot identify a causal effect.
+We can use the fitted model to generate data and see when a method has trouble. We have to specify the intervention, check the treatment and outcome distributions we generate and compare estimates of the same effect. Fitting the observed distribution well by itself does not identify a causal effect.
 
 All four methods returned ten fits in the LaLonde exercise. Coverage was 1/10 for npcausal, 1/10 for DoubleML and 0/10 for TMLE. Frengression supplied no interval.
 

@@ -73,7 +73,7 @@ tea_long <- tibble(respondent = rep(1:100, each = 13),
 tea_long
 ```
 
-The data are 1,300 rows, 100 respondents times 13 profiles.
+Each of the 100 people in the tea study rated 13 teas. That accounts for the 1,300 rows in the file.
 
 ## Conjoint design of experiment
 
@@ -114,8 +114,7 @@ Let $M=X^\top X/n$ and let $M_F$ denote the corresponding full-factorial matrix.
 
 The package's `Dea` uses $\exp(1-1/G)$, a lower bound based on G-efficiency. For nine profiles it gives 0.146 while the determinant ratio to the power $1/8$ gives 0.902. Only the 12-, 18- and 54-profile designs in this run are balanced. The 18-profile design matches the full factorial's information per profile. At the same number of respondents and under the independent equal-variance calculation, we use one third as many ratings and triple the variance of every nonzero coefficient contrast.
 
-The tea study used 13 profiles. That number cannot be balanced, and the
-design shows it.
+The tea study used 13 profiles. Try dividing 13 evenly among the three prices.
 
 ```{r}
 map(profiles, table)
@@ -124,13 +123,11 @@ X <- model.matrix(~ price + variety + kind + aroma, profiles)[, -1]
 round(cor(X), 2)
 ```
 
-Low price, red variety and granulated tea each appear three times. The other levels of those attributes appear five times each. Aroma is absent in eight profiles. The largest absolute correlation between dummies for different attributes is 0.133. The main-effects matrix has full rank. Pairwise correlations alone cannot establish independence of the attributes.
+Low price occurs only three times. Each of the other two prices occurs five times. Red tea and granulated tea also occur three times each and the other levels of variety and kind five times each. We have eight teas without aroma. If we take a dummy for one attribute and a dummy for another, the largest correlation we get in absolute value is 0.133. We can estimate all the main effects since the matrix has full rank. We cannot tell from these correlations alone whether the attributes are independent.
 
 ## Conjoint analysis
 
-The part-worths are the coefficients of a regression of the rating on attribute
-dummies. Each respondent rates 13 profiles, so the ratings are clustered by
-respondent, and the standard errors have to allow for that.
+What the conjoint literature calls a part-worth we can get by regressing the rating on a set of dummy variables. For standard errors I cluster on the person since 13 of the ratings come from the same person.
 
 ```{r}
 #| message: false
@@ -145,10 +142,7 @@ coeftest(partworths_lm, vcov = vcovCL(partworths_lm, cluster = ~ respondent))
 
 The baseline is low-priced black tea in bags with aroma. In the additive fit, red and green tea score 1.26 and 0.58 points below black tea. Granulated tea scores 1.03 points below bags and leafy tea 0.62 points above. Removing aroma lowers the fitted rating by 0.82. Medium and high prices have coefficients of $-0.383$ and $-0.337$. Of the two price contrasts, only the medium-price contrast is significant at 5%. These tests use respondent-clustered standard errors and the regression's 1,292 residual degrees of freedom.
 
-Conjoint software usually reports part-worths in effect coding, where the
-part-worths of each attribute sum to zero. They are the same coefficients,
-re-centred within each attribute. The importance of an attribute is the range of
-its part-worths as a share of the sum of the ranges.
+To compare with the usual conjoint output, put back a zero for the price we left out of the regression. Add up the three coefficients for price, divide by three and subtract the result from each coefficient. Now they sum to zero. Doing this for each attribute gives us effect coding. For the importance of price we take the difference between the largest and smallest of its part-worths and divide by the sum of all four such differences.
 
 ```{r}
 #| fig-width: 8
@@ -173,8 +167,7 @@ ggplot(part_worths, aes(level, part_worth)) +
   theme_bw()
 ```
 
-Kind is the most important attribute, with 39.9% of the total range, followed by
-variety with 30.8%, aroma with 20.0% and price with 9.3%.
+Of the sum of the four ranges, kind accounts for 39.9%, variety 30.8%, aroma 20.0% and price only 9.3%.
 
 The pooled part-worths from `conjoint` match ours after recentering. Its `caImportance()` divides each respondent's ranges by their own total range and then averages the shares. A pooled range cannot exceed the mean individual range. The shares need not be ordered that way because their denominators also change.
 
@@ -193,7 +186,7 @@ round(pooled, 3)                      # intercept, then effect-coded part-worths
 setNames(imp, names(levels_list))     # averaged over respondents
 ```
 
-The average shares are 24.8% for price, 32.2% for variety, 27.2% for kind and 15.9% for aroma. Price moves from fourth to third. Opposing preferences can cancel in the pooled fit even without sampling noise. Individual estimates based on 13 ratings are also noisy.
+Now price comes third. Averaging the shares we get 24.8% for price, 32.2% for variety, 27.2% for kind and 15.9% for aroma. Suppose I like one variety just as much as you dislike it. Our coefficients could cancel in the pooled regression even if we knew them exactly. In fact we have only 13 observations apiece to estimate them.
 
 ## Causal effect in conjoint analysis
 
@@ -220,10 +213,10 @@ imap_dfr(amce_fit$estimates, \(m, attr)
          amce = round(m["AMCE", ], 3), se = round(m["Std. Error", ], 3)))
 ```
 
-The two regressions give the same estimates and clustered standard errors. Everyone rated the same 13 fixed profiles. Under an additive response model with no order or presentation effects the coefficients have a common attribute-contrast interpretation. With interactions, a marginal effect depends on the distribution of the other attributes. The fixed design leaves 41 profiles unobserved.
+The regressions agree down to the clustered standard errors. Suppose we wanted to know what would happen to a rating if we changed just the price. Everybody saw the same 13 profiles. If we can add up the contributions of the attributes and it makes no difference how or in what order we show the profiles, we have a common interpretation of a coefficient as the change due to a change in one attribute. If price interacts with variety, for instance, we have to decide how often to count each variety in averaging the price effect. We have no observations at all on 41 of the profiles.
 
 To compare high and low prices, give the 18 combinations of the other attributes equal weight. We observe five high-price profiles and three low-price profiles. Assigning 10 to the missing high-price ratings and zero to the missing low-price ratings gives a high-minus-low contrast of 7.64. Reversing those assignments gives $-7.92$. Both completions preserve all 1,300 ratings. The additive coefficient of $-0.337$ depends on how we restrict the responses at unobserved profiles.
 
 ## Summary
 
-The 18-profile design matches the full factorial's main-effects information per profile. In the 13-profile tea data, kind ranks first by pooled importance and variety ranks first by average individual importance. The regression estimates additive contrasts. Interpreting a coefficient as an average causal effect requires an assignment argument or additional restrictions on responses.
+In the design calculation we got as much information per rating on the main effects with 18 profiles as with the full factorial. The tea example used 13. Which attribute comes first depends on when we do the averaging. We get kind if we pool the ratings and variety if we average the individual importance measures. The regression gives us additive contrasts. To call one of these an average causal effect we would have to appeal to the way profiles were assigned or make further assumptions about the responses.

@@ -62,7 +62,7 @@ With `group_struct = c(2, 3)`, $\tau = 1$, $\gamma_0 = 0.5$, $\gamma_1 = 0.1$:
 | $(0, 1)$ | $1 + 0 \times 0.5 + 1 \times 0.1$ | 1.1 |
 | $(1, 1)$ | $1 + 1 \times 0.5 + 1 \times 0.1$ | 1.6 |
 
-Having one treated neighbor in group 0 adds 0.5 to the treatment effect; having one in group 1 adds only 0.1.
+For each treated neighbor we add 0.5 to the effect if the neighbor belongs to group 0 and only 0.1 if the neighbor belongs to group 1.
 
 ## Estimation
 
@@ -73,7 +73,7 @@ Standard IPW uses one propensity score, $P(Z_i = 1 | X_i)$. Under interference, 
 1. **Individual propensity**: $P(Z_i = 1 | X_i)$ — probability of being treated given covariates (logistic regression)
 2. **Neighborhood propensity**: $P(G_i = g | Z_i, X_i)$ — probability of neighborhood configuration $g$ given **own treatment** and covariates (multinomial logistic regression)
 
-The chain rule always allows this factorization. Identification requires consistency for the exposure mapping, joint exchangeability given the adjustment variables and positive joint probabilities for both arms of the contrast.
+We have used only the chain rule so far. What else do we need to identify the contrast? At a given value of the adjustment variables we need a positive chance of observing each of the two joint assignments we compare. We also need joint exchangeability given these variables and consistency for the way we have defined exposure.
 
 The code below uses a special case. The fitted neighborhood model omits own treatment. Multiplying the two marginal probabilities requires $Z_i$ and $G_i$ to be conditionally independent. In this simulation assignments are independent given full cluster covariates, and the focal assignment probability depends only on own covariates and cluster means. The fitted covariates retain that information. The pooled multinomial logit nevertheless assigns positive probability to configurations that are impossible for one focal group. For example, slot 2 requires two treated neighbors in group 0. A member of group 0 has only one such neighbor.
 
@@ -241,15 +241,9 @@ where $g_0$ and $g_1$ are the numbers of *other* treated units in group 0 and gr
 
 Some configurations do not have enough observations. The `se > 0` filter removes degenerate cases.
 
-Reading the estimates against that table: configuration 0 (no treated
-neighbors) gives 0.677 against the group average of 1.0, configuration 1 gives 1.572 against
-1.5, configuration 3 gives 1.447 against 1.1, and configuration 4 gives 1.870
-against 1.6. Single-dataset estimates for individual configurations are noisy,
-which is what the Monte Carlo below is for.
+Take configuration 0 first. Nobody in the neighborhood is treated. We get 0.677 where the average in the group is 1.0. For configuration 1 we get 1.572, fairly close to 1.5. For 3 and 4 we get 1.447 and 1.870 where we should get 1.1 and 1.6. We have only one sample here. We will see in the Monte Carlo experiment how much the estimate for a given configuration moves around.
 
-Clustered IPW gives 0.491, 1.591, 1.404, 1.865 and so on across the same
-configurations — close to the AIPW numbers but not identical, as expected from
-two different estimators of the same quantities.
+Read down the same configurations for clustered IPW and we find 0.491, 1.591, 1.404, 1.865 and so on. We are estimating the same effects in two different ways, so we would hardly expect to reproduce the AIPW estimates exactly.
 
 ## Monte Carlo Validation
 
@@ -353,9 +347,9 @@ empirical standard deviation of 8.760 against a mean reported standard error of
 
 The largest estimate is 85.80 in replication 21. A control with no treated neighbors belongs to a wholly untreated cluster. The 25 control rows in the pooled outcome regression come from just five clusters. The intercept and four group means use all five cluster-level directions. Extrapolating the fitted control regression to group 0 gives a mean prediction of $-84.83$.
 
-We can isolate the source of the instability using the known simulation model. Replacing the fitted joint probabilities by the true probabilities given all cluster covariates leaves the estimate at 86.01. Keeping the fitted probabilities and substituting the true outcome means gives 1.05. Across the 100 draws the corresponding standard deviations are 8.78 and 0.51. Sparse exposure matters here through the fitted outcome regression. Extreme weights alone do not explain the outliers.
+Since we generated the data we can try replacing one fit at a time. Give the procedure the exact joint probabilities conditional on all the cluster covariates and we still get 86.01. Put back the estimated probabilities and give it the true outcome means instead and we get 1.05. The SDs over 100 draws are 8.78 and 0.51 respectively. In looking for the source of the outliers we would have missed the problem with the fitted outcome regression at rare exposures had we looked only at the large weights.
 
-We can also hold the covariates and treatment draws fixed. Both fitted regressions are linear in the outcomes. The resulting contrast has a conditional SD of 191.57 under independent standard normal errors. Its reported SE is 0.60. With the true outcome means the conditional SD falls to 0.446.
+We need not simulate the outcomes again to see the problem. Given the covariates and who got treated, each fitted regression is linear in the outcomes. We can therefore calculate the SD of the contrast directly for independent standard normal errors. Compare the answer, 191.57, with the SE of 0.60 we reported. Now do the same calculation using the true outcome means. We get only 0.446.
 
 The paper studies a different design [@qu-2021, Table 2]. With 5,000 clusters of size four, AIPW's coverage is 94.88% to 95.60%, close to nominal. But its mean squared error, 0.0038 to 0.0039, is larger than a random forest's, 0.0027, for every outcome model, and larger than OLS's, 0.0003, when the outcome model is linear. The text there says AIPW has much smaller MSE. These coverage rates average over six configurations. They do not establish coverage at each one.
 
@@ -428,8 +422,8 @@ df <- data.frame(
 print(df, row.names = FALSE)
 ```
 
-With correct nuisance models for the reduced data, the ordinary AIPW target standardizes the two observed conditional means over individual covariates. The means can mix different neighborhood distributions and different cluster covariates. Here ordinary AIPW uses only individual covariates. It omits cluster means that enter treatment and outcome. Adequate adjustment and a common conditional distribution of neighborhoods across arms would suffice for an interpretation as an average of fixed-neighborhood direct effects.
+Suppose we get both nuisance regressions right for the variables we keep. We then average the two observed conditional means over the same distribution of individual covariates. What about the neighbors? Even for two people with identical covariates we may be averaging over different neighborhoods and different cluster covariates in the two treatment arms. In our example we left out the cluster means that enter both treatment and outcome. If we adjusted adequately and the conditional distribution of neighborhoods were the same in both arms, we could interpret the contrast as an average of direct effects at fixed neighborhoods.
 
 ## Summary
 
-Partial interference confines spillovers to clusters. We also chose to summarize other assignments by group counts. A direct effect holds those counts fixed. In small samples we need to count the distinct clusters behind each fitted outcome model as well as check the weights.
+We allow people to affect others in their own cluster only. We made a further choice when we counted treated neighbors separately for each group. For a direct effect we change a person's treatment and leave those counts alone. How many different clusters did we actually use to fit each outcome regression? In a small sample we would check that along with the weights.

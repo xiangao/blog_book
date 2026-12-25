@@ -7,7 +7,7 @@ date: "2022-04-06"
 
 ## Chow test
 
-To compare a coefficient across two subsamples, interact the subsample indicator with the covariates and run one pooled regression. Include a group indicator for distinct intercepts. Each slope without an interaction is common to the two groups. Interacting all slopes gives the separate fits. Here the Chow test concerns just one slope. Its classical F reference assumes independent Gaussian errors with common variance conditional on the design. (The overlapping-samples extension below follows Austin Nichols's Statalist code.)
+Here we are interested in comparing the coefficient of hours in two wage regressions, one for the South and one for the rest of the country. We can use the whole sample and include a South dummy and its interactions with the covariates. This gives us the two separate regressions. If we leave out an interaction we assume the corresponding slope is the same in both samples. Our Chow test is for one slope. The usual F test assumes independent normal errors with the same variance conditional on the regressors. (The overlapping-samples extension below follows Austin Nichols’s Statalist code.)
 
 The data are Stata's `nlsw88`, an extract from the 1988 National Longitudinal
 Survey of Young Women. With non-missing wage and hours, 938 of the women live in
@@ -69,10 +69,9 @@ The `south` coefficient of 0.163 ($p = 0.860$) compares fitted wages at zero hou
 
 ## A comparison with two different outcomes
 
-The same idea compares a coefficient across two different outcomes. Stack the two outcome variables into a long format, interact the covariates with the stacking indicator, and run one regression.
+We can use the same idea to compare a coefficient across two equations with different dependent variables. We stack the two outcomes, interact the covariates with the equation indicator and run one regression.
 
-The chunk below does that in seven steps, and it is worth reading them in order
-because the payoff is the last two columns of the table agreeing.
+Here are the seven steps. We should get the same slopes in the last two columns.
 
 1. `reg south wage hours` and `reg smsa wage hours`, each stored with `est sto`.
    These are the two equations we want to compare, fitted separately.
@@ -157,8 +156,7 @@ The conventional stacked test pools the error variance. Row-level robust errors 
 
 ## Overlapping samples
 
-The same method extends to overlapping subsamples. Here south and smsa overlap
-— some observations belong to both — so a simple split is not possible.
+What if the two samples overlap? Some of the women in the South also live in an SMSA. We need these women in both regressions.
 
 We need one row for each sample a woman belongs to. We can reshape two membership indicators and keep positive entries. Here we use `expand` to create the two potential rows before filtering.
 
@@ -221,7 +219,7 @@ The interaction approach works with IV. Interact both the endogenous variable an
 the instrument with the subsample indicator. Here `hours` is instrumented by
 `union` within each region.
 
-The fully interacted 2SLS regression returns both slopes and lets us test their difference directly. Separate fits also suffice if we can recover the joint covariance. For independent samples that covariance is zero.
+With all the interactions included we can test the difference in the two 2SLS coefficients directly. With separate regressions we also need their covariance. This is zero for independent samples.
 
 We split `union` alongside `hours`. A single excluded instrument cannot identify both slopes in this design. We need rank two after accounting for the included controls. Here the two excluded instruments are the interactions of `union` with the two region indicators. With valid moments and a nonzero first-stage coefficient in each region, the slopes are exactly identified. Additional valid instruments can overidentify the model.
 
@@ -248,7 +246,7 @@ The IV regression uses 1,877 women, compared with 2,242 for the initial OLS regr
 
 ## IV with fixed effects
 
-With fixed effects the pooled regression needs the fixed effects themselves interacted with the subsample indicator. The first attempt below omits this and fails to reproduce the separate estimates:
+Here we add race fixed effects to the IV regression. First we leave out their interactions with the region dummy.
 
 ::: {.callout-warning}
 Clustering on `race` gives only three clusters. The many-cluster approximation is unreliable here. Use these calculations to see how the fixed effects enter the IV fit. In an application, choose clusters according to the sampling, assignment and dependence structure.
@@ -271,9 +269,7 @@ ivreghdfe wage south (hours1 hours2 = union1 union2) , a(race) cluster(race)
 
 ```
 
-The separate regressions give 1.1071 and 0.7023. The pooled regression gives
-1.1420 and 0.6881 — close, but not equal, and that is the point. The pooled
-coefficients do not match the separate regressions because the fixed effects are shared: one set of race effects is estimated off both subsamples at once, so neither subsample gets the within-group demeaning its own regression used. Interacting them with the subsample indicator fixes it:
+We get 1.1071 and 0.7023 in the two separate regressions and 1.1420 and 0.6881 in the pooled regression. In the separate regressions we demean within race for each region separately. In the pooled regression we have only one set of race effects for both regions. We now interact the race dummies with the region dummy.
 
 
 
@@ -298,7 +294,7 @@ ivregress 2sls wage south (hours1 hours2 = union1 union2) i.race1 i.race2, clust
 
 ```
 
-This reproduces the separate estimates exactly: 1.107099 and 0.7023322 in the pooled regression against 1.107099 and 0.7023322 separately. The approach builds explicit dummies from the interaction of the fixed-effect variable and the subsample indicator, which becomes impractical when the number of fixed-effect levels is large.
+Now we get 1.107099 and 0.7023322, exactly the 1.107099 and 0.7023322 we got separately. It’s easy enough to make a dummy for each combination of race and region here. Imagine doing this with thousands of fixed effects.
 
 The `south` indicator gives each group its own intercept. With both sets of categorical indicators, a genuine zero level can serve as the reference category within each group. Recoding `race` to 0/1/2 leaves both estimates unchanged here. Writing `i.south##i.race` makes the separate intercepts and race effects explicit.
 
@@ -380,9 +376,9 @@ in the South quite differently from how it predicts living in an SMSA. (The
 
 ## Conclusion
 
-Classical SUR allows the equations to have different error variances. It assumes a common cross-equation covariance matrix across independent observations. With identical regressors on the same rows and a nonsingular covariance matrix, GLS gives the separate OLS fits. With different regressors the coefficients can change. A diagonal covariance matrix also yields separate fits. Misspecifying the covariance can invalidate the usual standard errors. Consistency still needs valid moments.
+Does it matter for the coefficients if we use classical SUR? Take two equations with the same regressors on the same observations. Provided the error covariance matrix is nonsingular, GLS gives us the two OLS regressions back. Change the regressors in one equation and the answer can change, unless the matrix is diagonal. SUR allows one equation to have a larger error variance than the other, but assumes the same cross-equation covariance matrix for all the independent observations. Getting this matrix wrong can invalidate the usual standard errors. For consistency we still need the moment conditions to hold.
 
 A stacked fit needs separate parameters and the intended observations in each equation. Shared restrictions, tuning rules or weights can change the result. A test of the difference also needs the cross-equation covariance. For supported estimators, `suest` can combine the scores from separate fits, including fits on overlapping samples or with different regressors.
 
-Stacking is useful when we need explicit control over how we share parameters, define samples or cluster observations. Check that the stacked specification reproduces the intended separate fits.
+We can decide for ourselves which coefficients to share, whose observations to keep in each equation and where to cluster when we stack the data. A useful first check is to see if we get back the separate estimates we meant to reproduce.
 

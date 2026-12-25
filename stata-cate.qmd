@@ -104,12 +104,12 @@ margins, at(e401k=(0 1)) noestimcheck contrast(atcontrast(r))
 
 ```
 
-Both estimates are \$7,929. The regression uses the ordinary least-squares covariance with the standardizing covariates held fixed. It gives a standard error of \$1,352. The population regression-adjustment calculation includes variation in the covariate distribution and uses a sandwich covariance. Its standard error is \$1,216.
+Both estimates are \$7,929. The usual regression standard error is \$1,352. Here we treat the covariates we standardize on as fixed and use the OLS covariance. In the population regression adjustment we also allow the distribution of the covariates to vary from sample to sample. The sandwich standard error is \$1,216.
 
 
 ### DoubleML
 
-The R package DoubleML implements the double/debiased machine learning framework of @chernozhukov-2018-dml. It provides functionalities to estimate parameters in causal models based on machine learning methods. The double machine learning framework consists of three key ingredients: Neyman orthogonality, High-quality machine learning estimation and Sample splitting.
+We can also do the calculation in R. The DoubleML package implements double or debiased machine learning as developed by @chernozhukov-2018-dml for estimating parameters such as the ones in our causal models. We split the sample to fit the regressions and evaluate the score on different observations. We need a score with the Neyman orthogonality property and we still need to estimate the regressions well enough.
 
 They consider a partially linear model:
 
@@ -123,11 +123,11 @@ Write $\ell(X)=E[Y\mid X]$ and $m(X)=E[D\mid X]$. The `DoubleMLPLR` fits below u
 
 $$\psi=(D-m(X))\{Y-\ell(X)-\theta(D-m(X))\}.$$ {#eq-stata-cate-3}
 
-We solve the sample moment by regressing the residualized outcome on residualized treatment without an intercept. This algebra does not require that the learners be least-squares projections onto a common control matrix.
+We can solve the sample moment equation by regressing the outcome residuals on the treatment residuals without an intercept. We don't have to get the two sets of residuals by least squares on the same covariates.
 
 At the population solution let $J=-E[(D-m(X))^2]$. The large-sample variance approximation is $E[\psi^2]/(nJ^2)$. We need positive residual variation, finite score variance and sufficiently accurate nuisance fits. If the errors in $\ell$ and $m$ are $r$ and $s$, respectively, the conditional change in the mean score is $s(r-\theta s)$. Cross-fitting helps control fluctuation around that mean. It does not remove this term.
 
-We include five income-category indicators. Stata fits a logit lasso for treatment, a linear lasso for outcome and a forest for the conditional effect. It uses the conditional effect and nuisance regressions to reconstruct the two arm means and then averages augmented scores. The R example below fits one partially linear slope and uses Gaussian learners for both regressions.
+We put in five dummies for income category. In Stata we fit a logit lasso for treatment and a linear lasso for the outcome. From these fits and the conditional effect we get from the forest, Stata works back to a mean for each treatment arm and averages the augmented scores. In the R example that follows we estimate a single slope in a partially linear model. We use Gaussian learners in both regressions.
 
 ```{r}
 #| label: doubleml1
@@ -220,9 +220,9 @@ cate po (assets $catecovars) (e401k),  omethod(rforest) tmethod(rforest) nolog  
 
 ```
 
-To reproduce the Stata results, start a fresh session and run the Stata blocks in order. The earlier fits consume random draws. Running the forest command alone can change the result even on the same 9,913 households.
+If you try just the forest command on the same 9,913 households you may get a different answer. Start Stata afresh and run the blocks in the order shown. By the time we get to the forest we have already used up some of the random draws.
 
-The forest-based partially linear estimate in R is \$9,114 (SE \$1,375). Stata's augmented average is \$8,282 (SE \$1,182). The estimands can differ under heterogeneity. The two standard errors alone cannot quantify the uncertainty in their difference.
+With forests in R we get \$9,114 (SE \$1,375) for the partially linear coefficient. Compare this with the augmented average of \$8,282 (SE \$1,182) in Stata. With heterogeneous effects we may be estimating two different quantities. Even to get a standard error for the difference we would need to know how the two estimates vary together.
 
 ## AIPW
 

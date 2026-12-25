@@ -5,13 +5,9 @@ date: "2026-05-15"
 
 ## One panel, four estimators
 
-Here I use the Proposition 99 data to compare four panel estimators on the same
-outcome matrix: DiD, synthetic DiD, synthetic control, and TASC.
+In the previous example we used synthetic control for Proposition 99. Here I use the same cigarette sales data to do DiD, synthetic DiD, synthetic control and TASC, without changing the outcome matrix.
 
-This is the standard California smoking example. There are 39 states, annual
-cigarette sales per capita from 1970 to 2000, and California is treated after
-the 1988 anti-smoking law. The useful thing about this example is that the
-estimators do not give exactly the same answer.
+This is the California smoking example. We have sales per capita for 39 states, annually from 1970 to 2000. California passed the anti-smoking law in 1988 so we treat California as exposed after that year. It’s interesting that with the same data we get quite different estimates.
 
 ## Four estimators, one panel
 
@@ -64,7 +60,7 @@ pred   = predict_counterfactual(model, Y_tasc)
 | Synthetic DiD | −15.60 |
 | TASC | −17.11 |
 
-TASC reached its 200-iteration limit. At the same tolerance of 0.001, the estimate was −17.12 at both 2,000 and 10,000 iterations. Both fits reached their limits.
+The TASC fit used all 200 iterations. Increasing the limit to 2,000 and then 10,000, leaving the tolerance at 0.001, gives −17.12 both times. Both fits reached their limits again.
 
 (These are the values computed live in the companion Julia book's
 [same analysis](https://xiangao.github.io/causal_econometrics_julia/synthetic-control-did-tasc.html);
@@ -72,9 +68,7 @@ the code in this chapter is `eval: false`, so that chapter is the authoritative
 source for the numbers. The DiD and SC figures also match the published
 `synthdid` benchmarks for this panel.)
 
-The smallest and largest estimates differ by nearly twelve packs per capita. That
-is not a rounding issue. It comes from the way each estimator constructs the
-counterfactual.
+We have a difference of almost twelve packs per capita between the two extremes. This isn’t due to rounding. We use different estimates of what California’s sales would have been without the law.
 
 ## What changes across estimators
 
@@ -126,13 +120,13 @@ The shaded band is the pointwise TASC 95% band for the latent untreated signal,
 $\hat Y_{1t}(0) \pm 1.96\,\hat\sigma_t$, with the model parameters fixed at their EM
 estimates from the 200-iteration fit, which reached its iteration limit. It leaves out observation noise and parameter uncertainty.](tasc-prop99.svg)
 
-Two things are visible in the figure that the table cannot show.
+The following two points are easier to see from the graph.
 
-The plotted DiD line includes a level adjustment and averages 116.21 packs before treatment, the same as California. Its year-to-year path differs from California’s. For synthetic DiD the adjustment uses the fitted time weights. The post-treatment gap to that line averages −15.60 packs.
+Notice the average of the DiD line before treatment is exactly 116.21 packs, the same as California’s. I adjusted it that way. If we look at individual years they are quite different. With synthetic DiD I used the estimated time weights in doing the adjustment. California’s sales minus this adjusted series average −15.60 packs after treatment.
 
 The mean conditional standard deviation of the latent signal rises from 0.575 before treatment to 0.654 afterward. The prediction variance $AP_tA^\top + Q$ precedes the donor update and smoothing step. For 1989, the signal standard deviation falls from 1.628 before the update to 0.754 after the donor update and 0.631 after smoothing. Adding one pack to every donor in 2000 changes earlier post-treatment predictions by up to 0.117 packs. Altering only California's post-treatment outcomes leaves the fitted untreated path unchanged.
 
-The pointwise bands do not give a band for the 12-year mean. With the fitted parameters fixed, the standard deviation of the mean untreated signal is 0.293 packs when we include the covariance between dates. Adding independent California observation noise raises it to 0.533 packs.
+The shaded area is for each year separately. To get a standard error for the 12-year average we have to include the covariances across years. Fixing the parameters at their estimates I get a standard deviation of 0.293 packs for the average untreated signal and 0.533 packs if I add independent observation noise for California.
 
 ## What the comparison teaches
 
@@ -143,11 +137,7 @@ The pointwise bands do not give a band for the 12-year mean. With the fitted par
 | SC vs TASC | Model — weight fitting vs latent state-space |
 | SC/SDiD vs TASC | Uncertainty — point estimate vs a model-based latent-signal band |
 
-Which estimator I would use depends on the setting. DiD is transparent, but
-the pre-period fit here is poor. SC improves the donor match. SDiD also weights
-time periods. TASC is useful when the outcome series has persistent dynamics
-and we want uncertainty for the counterfactual path, not just one average
-number.
+Which one would I use? It depends. DiD is easy to interpret. I don’t get a good fit before treatment in this example. SC gives a better match and with SDiD I can also weight the years. If I have a persistent time series and am interested in the uncertainty of the counterfactual for each year as well as the average, I would consider TASC.
 
 The estimates range from $-27.35$ to $-15.60$ packs per capita. The decomposition explains the arithmetic of the disagreement. Deciding which untreated path is most plausible requires assumptions about how California would have evolved after 1988.
 

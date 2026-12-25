@@ -711,7 +711,7 @@ window.Quarto = {
 </tr>
 </tbody>
 </table>
-<p>Having one treated neighbor in group 0 adds 0.5 to the treatment effect; having one in group 1 adds only 0.1.</p>
+<p>For each treated neighbor we add 0.5 to the effect if the neighbor belongs to group 0 and only 0.1 if the neighbor belongs to group 1.</p>
 </section></section></section><section id="estimation" class="level2" data-number="44.2"><h2 data-number="44.2" class="anchored" data-anchor-id="estimation">
 <span class="header-section-number">44.2</span> Estimation</h2>
 <section id="two-propensity-models" class="level3" data-number="44.2.1"><h3 data-number="44.2.1" class="anchored" data-anchor-id="two-propensity-models">
@@ -723,7 +723,7 @@ window.Quarto = {
 <li>
 <strong>Neighborhood propensity</strong>: <span class="math inline">\(P(G_i = g | Z_i, X_i)\)</span> — probability of neighborhood configuration <span class="math inline">\(g\)</span> given <strong>own treatment</strong> and covariates (multinomial logistic regression)</li>
 </ol>
-<p>The chain rule always allows this factorization. Identification requires consistency for the exposure mapping, joint exchangeability given the adjustment variables and positive joint probabilities for both arms of the contrast.</p>
+<p>We have used only the chain rule so far. What else do we need to identify the contrast? At a given value of the adjustment variables we need a positive chance of observing each of the two joint assignments we compare. We also need joint exchangeability given these variables and consistency for the way we have defined exposure.</p>
 <p>The code below uses a special case. The fitted neighborhood model omits own treatment. Multiplying the two marginal probabilities requires <span class="math inline">\(Z_i\)</span> and <span class="math inline">\(G_i\)</span> to be conditionally independent. In this simulation assignments are independent given full cluster covariates, and the focal assignment probability depends only on own covariates and cluster means. The fitted covariates retain that information. The pooled multinomial logit nevertheless assigns positive probability to configurations that are impossible for one focal group. For example, slot 2 requires two treated neighbors in group 0. A member of group 0 has only one such neighbor.</p>
 </section><section id="clustered-ipw" class="level3" data-number="44.2.2"><h3 data-number="44.2.2" class="anchored" data-anchor-id="clustered-ipw">
 <span class="header-section-number">44.2.2</span> Clustered IPW</h3>
@@ -935,8 +935,8 @@ Group 1:
 </tbody>
 </table>
 <p>Some configurations do not have enough observations. The <code>se &gt; 0</code> filter removes degenerate cases.</p>
-<p>Reading the estimates against that table: configuration 0 (no treated neighbors) gives 0.677 against the group average of 1.0, configuration 1 gives 1.572 against 1.5, configuration 3 gives 1.447 against 1.1, and configuration 4 gives 1.870 against 1.6. Single-dataset estimates for individual configurations are noisy, which is what the Monte Carlo below is for.</p>
-<p>Clustered IPW gives 0.491, 1.591, 1.404, 1.865 and so on across the same configurations — close to the AIPW numbers but not identical, as expected from two different estimators of the same quantities.</p>
+<p>Take configuration 0 first. Nobody in the neighborhood is treated. We get 0.677 where the average in the group is 1.0. For configuration 1 we get 1.572, fairly close to 1.5. For 3 and 4 we get 1.447 and 1.870 where we should get 1.1 and 1.6. We have only one sample here. We will see in the Monte Carlo experiment how much the estimate for a given configuration moves around.</p>
+<p>Read down the same configurations for clustered IPW and we find 0.491, 1.591, 1.404, 1.865 and so on. We are estimating the same effects in two different ways, so we would hardly expect to reproduce the AIPW estimates exactly.</p>
 </section></section><section id="monte-carlo-validation" class="level2" data-number="44.4"><h2 data-number="44.4" class="anchored" data-anchor-id="monte-carlo-validation">
 <span class="header-section-number">44.4</span> Monte Carlo Validation</h2>
 <p>Now run a small Monte Carlo. Generate data 100 times, estimate <span class="math inline">\(\beta(G)\)</span> each time, and check bias, SE calibration, and coverage.</p>
@@ -1074,8 +1074,8 @@ Group 1:
 </div>
 <p>Over 100 replications the picture is mixed, and the failure is informative. Configuration <span class="math inline">\((1,0)\)</span> recovers its truth well — mean 1.569 against 1.5, bias 0.069, coverage 89.9% — and <span class="math inline">\((0,1)\)</span> better still, 1.083 against 1.1 with 93.0% coverage. But <span class="math inline">\((0,0)\)</span> is badly behaved: mean 2.107 against a true 1.0, and an empirical standard deviation of 8.760 against a mean reported standard error of 0.448. The reported intervals cover 82 of the 100 draws.</p>
 <p>The largest estimate is 85.80 in replication 21. A control with no treated neighbors belongs to a wholly untreated cluster. The 25 control rows in the pooled outcome regression come from just five clusters. The intercept and four group means use all five cluster-level directions. Extrapolating the fitted control regression to group 0 gives a mean prediction of <span class="math inline">\(-84.83\)</span>.</p>
-<p>We can isolate the source of the instability using the known simulation model. Replacing the fitted joint probabilities by the true probabilities given all cluster covariates leaves the estimate at 86.01. Keeping the fitted probabilities and substituting the true outcome means gives 1.05. Across the 100 draws the corresponding standard deviations are 8.78 and 0.51. Sparse exposure matters here through the fitted outcome regression. Extreme weights alone do not explain the outliers.</p>
-<p>We can also hold the covariates and treatment draws fixed. Both fitted regressions are linear in the outcomes. The resulting contrast has a conditional SD of 191.57 under independent standard normal errors. Its reported SE is 0.60. With the true outcome means the conditional SD falls to 0.446.</p>
+<p>Since we generated the data we can try replacing one fit at a time. Give the procedure the exact joint probabilities conditional on all the cluster covariates and we still get 86.01. Put back the estimated probabilities and give it the true outcome means instead and we get 1.05. The SDs over 100 draws are 8.78 and 0.51 respectively. In looking for the source of the outliers we would have missed the problem with the fitted outcome regression at rare exposures had we looked only at the large weights.</p>
+<p>We need not simulate the outcomes again to see the problem. Given the covariates and who got treated, each fitted regression is linear in the outcomes. We can therefore calculate the SD of the contrast directly for independent standard normal errors. Compare the answer, 191.57, with the SE of 0.60 we reported. Now do the same calculation using the true outcome means. We get only 0.446.</p>
 <p>The paper studies a different design <span class="citation" data-cites="qu-2021">(<a href="references.html#ref-qu-2021" role="doc-biblioref">Qu et al. 2024</a>, Table 2)</span>. With 5,000 clusters of size four, AIPW’s coverage is 94.88% to 95.60%, close to nominal. But its mean squared error, 0.0038 to 0.0039, is larger than a random forest’s, 0.0027, for every outcome model, and larger than OLS’s, 0.0003, when the outcome model is linear. The text there says AIPW has much smaller MSE. These coverage rates average over six configurations. They do not establish coverage at each one.</p>
 <div class="cell">
 <details open="" class="code-fold"><summary>Code</summary><div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb20"><pre class="downlit sourceCode r code-with-copy"><code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/graphics/par.html">par</a></span><span class="op">(</span>mfrow <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html">c</a></span><span class="op">(</span><span class="fl">1</span>, <span class="fu"><a href="https://rdrr.io/r/base/length.html">length</a></span><span class="op">(</span><span class="va">g_indices</span><span class="op">)</span><span class="op">)</span>, mar <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html">c</a></span><span class="op">(</span><span class="fl">3</span>, <span class="fl">3</span>, <span class="fl">2</span>, <span class="fl">1</span><span class="op">)</span><span class="op">)</span></span>
@@ -1157,10 +1157,10 @@ Group 1:
       10  2.674 0.384</code></pre>
 </div>
 </div>
-<p>With correct nuisance models for the reduced data, the ordinary AIPW target standardizes the two observed conditional means over individual covariates. The means can mix different neighborhood distributions and different cluster covariates. Here ordinary AIPW uses only individual covariates. It omits cluster means that enter treatment and outcome. Adequate adjustment and a common conditional distribution of neighborhoods across arms would suffice for an interpretation as an average of fixed-neighborhood direct effects.</p>
+<p>Suppose we get both nuisance regressions right for the variables we keep. We then average the two observed conditional means over the same distribution of individual covariates. What about the neighbors? Even for two people with identical covariates we may be averaging over different neighborhoods and different cluster covariates in the two treatment arms. In our example we left out the cluster means that enter both treatment and outcome. If we adjusted adequately and the conditional distribution of neighborhoods were the same in both arms, we could interpret the contrast as an average of direct effects at fixed neighborhoods.</p>
 </section><section id="summary" class="level2" data-number="44.6"><h2 data-number="44.6" class="anchored" data-anchor-id="summary">
 <span class="header-section-number">44.6</span> Summary</h2>
-<p>Partial interference confines spillovers to clusters. We also chose to summarize other assignments by group counts. A direct effect holds those counts fixed. In small samples we need to count the distinct clusters behind each fitted outcome model as well as check the weights.</p>
+<p>We allow people to affect others in their own cluster only. We made a further choice when we counted treated neighbors separately for each group. For a direct effect we change a person’s treatment and leave those counts alone. How many different clusters did we actually use to fit each outcome regression? In a small sample we would check that along with the weights.</p>
 
 
 <!-- -->
@@ -1701,7 +1701,7 @@ Sobel, Michael E. 2006. <span>“What Do Randomized Studies of Housing Mobility 
 <span id="cb29-62"><a href="#cb29-62" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> $(0, 1)$ <span class="pp">|</span> $1 + 0 \times 0.5 + 1 \times 0.1$ <span class="pp">|</span> 1.1 <span class="pp">|</span></span>
 <span id="cb29-63"><a href="#cb29-63" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> $(1, 1)$ <span class="pp">|</span> $1 + 1 \times 0.5 + 1 \times 0.1$ <span class="pp">|</span> 1.6 <span class="pp">|</span></span>
 <span id="cb29-64"><a href="#cb29-64" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb29-65"><a href="#cb29-65" aria-hidden="true" tabindex="-1"></a>Having one treated neighbor in group 0 adds 0.5 to the treatment effect; having one in group 1 adds only 0.1.</span>
+<span id="cb29-65"><a href="#cb29-65" aria-hidden="true" tabindex="-1"></a>For each treated neighbor we add 0.5 to the effect if the neighbor belongs to group 0 and only 0.1 if the neighbor belongs to group 1.</span>
 <span id="cb29-66"><a href="#cb29-66" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb29-67"><a href="#cb29-67" aria-hidden="true" tabindex="-1"></a><span class="fu">## Estimation</span></span>
 <span id="cb29-68"><a href="#cb29-68" aria-hidden="true" tabindex="-1"></a></span>
@@ -1712,7 +1712,7 @@ Sobel, Michael E. 2006. <span>“What Do Randomized Studies of Housing Mobility 
 <span id="cb29-73"><a href="#cb29-73" aria-hidden="true" tabindex="-1"></a><span class="ss">1. </span>**Individual propensity**: $P(Z_i = 1 | X_i)$ — probability of being treated given covariates (logistic regression)</span>
 <span id="cb29-74"><a href="#cb29-74" aria-hidden="true" tabindex="-1"></a><span class="ss">2. </span>**Neighborhood propensity**: $P(G_i = g | Z_i, X_i)$ — probability of neighborhood configuration $g$ given **own treatment** and covariates (multinomial logistic regression)</span>
 <span id="cb29-75"><a href="#cb29-75" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb29-76"><a href="#cb29-76" aria-hidden="true" tabindex="-1"></a>The chain rule always allows this factorization. Identification requires consistency for the exposure mapping, joint exchangeability given the adjustment variables and positive joint probabilities for both arms of the contrast.</span>
+<span id="cb29-76"><a href="#cb29-76" aria-hidden="true" tabindex="-1"></a>We have used only the chain rule so far. What else do we need to identify the contrast? At a given value of the adjustment variables we need a positive chance of observing each of the two joint assignments we compare. We also need joint exchangeability given these variables and consistency for the way we have defined exposure.</span>
 <span id="cb29-77"><a href="#cb29-77" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb29-78"><a href="#cb29-78" aria-hidden="true" tabindex="-1"></a>The code below uses a special case. The fitted neighborhood model omits own treatment. Multiplying the two marginal probabilities requires $Z_i$ and $G_i$ to be conditionally independent. In this simulation assignments are independent given full cluster covariates, and the focal assignment probability depends only on own covariates and cluster means. The fitted covariates retain that information. The pooled multinomial logit nevertheless assigns positive probability to configurations that are impossible for one focal group. For example, slot 2 requires two treated neighbors in group 0. A member of group 0 has only one such neighbor.</span>
 <span id="cb29-79"><a href="#cb29-79" aria-hidden="true" tabindex="-1"></a></span>
@@ -1880,198 +1880,192 @@ Sobel, Michael E. 2006. <span>“What Do Randomized Studies of Housing Mobility 
 <span id="cb29-255"><a href="#cb29-255" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb29-256"><a href="#cb29-256" aria-hidden="true" tabindex="-1"></a>Some configurations do not have enough observations. The <span class="in">`se &gt; 0`</span> filter removes degenerate cases.</span>
 <span id="cb29-257"><a href="#cb29-257" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb29-258"><a href="#cb29-258" aria-hidden="true" tabindex="-1"></a>Reading the estimates against that table: configuration 0 (no treated</span>
-<span id="cb29-259"><a href="#cb29-259" aria-hidden="true" tabindex="-1"></a>neighbors) gives 0.677 against the group average of 1.0, configuration 1 gives 1.572 against</span>
-<span id="cb29-260"><a href="#cb29-260" aria-hidden="true" tabindex="-1"></a>1.5, configuration 3 gives 1.447 against 1.1, and configuration 4 gives 1.870</span>
-<span id="cb29-261"><a href="#cb29-261" aria-hidden="true" tabindex="-1"></a>against 1.6. Single-dataset estimates for individual configurations are noisy,</span>
-<span id="cb29-262"><a href="#cb29-262" aria-hidden="true" tabindex="-1"></a>which is what the Monte Carlo below is for.</span>
+<span id="cb29-258"><a href="#cb29-258" aria-hidden="true" tabindex="-1"></a>Take configuration 0 first. Nobody in the neighborhood is treated. We get 0.677 where the average in the group is 1.0. For configuration 1 we get 1.572, fairly close to 1.5. For 3 and 4 we get 1.447 and 1.870 where we should get 1.1 and 1.6. We have only one sample here. We will see in the Monte Carlo experiment how much the estimate for a given configuration moves around.</span>
+<span id="cb29-259"><a href="#cb29-259" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb29-260"><a href="#cb29-260" aria-hidden="true" tabindex="-1"></a>Read down the same configurations for clustered IPW and we find 0.491, 1.591, 1.404, 1.865 and so on. We are estimating the same effects in two different ways, so we would hardly expect to reproduce the AIPW estimates exactly.</span>
+<span id="cb29-261"><a href="#cb29-261" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb29-262"><a href="#cb29-262" aria-hidden="true" tabindex="-1"></a><span class="fu">## Monte Carlo Validation</span></span>
 <span id="cb29-263"><a href="#cb29-263" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb29-264"><a href="#cb29-264" aria-hidden="true" tabindex="-1"></a>Clustered IPW gives 0.491, 1.591, 1.404, 1.865 and so on across the same</span>
-<span id="cb29-265"><a href="#cb29-265" aria-hidden="true" tabindex="-1"></a>configurations — close to the AIPW numbers but not identical, as expected from</span>
-<span id="cb29-266"><a href="#cb29-266" aria-hidden="true" tabindex="-1"></a>two different estimators of the same quantities.</span>
-<span id="cb29-267"><a href="#cb29-267" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb29-268"><a href="#cb29-268" aria-hidden="true" tabindex="-1"></a><span class="fu">## Monte Carlo Validation</span></span>
-<span id="cb29-269"><a href="#cb29-269" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb29-270"><a href="#cb29-270" aria-hidden="true" tabindex="-1"></a>Now run a small Monte Carlo. Generate data 100 times, estimate $\beta(G)$ each time, and check bias, SE calibration, and coverage.</span>
-<span id="cb29-271"><a href="#cb29-271" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb29-274"><a href="#cb29-274" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
-<span id="cb29-275"><a href="#cb29-275" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: mc_setup</span></span>
-<span id="cb29-276"><a href="#cb29-276" aria-hidden="true" tabindex="-1"></a><span class="co">#| warning: false</span></span>
-<span id="cb29-277"><a href="#cb29-277" aria-hidden="true" tabindex="-1"></a><span class="co">#| cache: true</span></span>
-<span id="cb29-278"><a href="#cb29-278" aria-hidden="true" tabindex="-1"></a><span class="co">#| message: false</span></span>
-<span id="cb29-279"><a href="#cb29-279" aria-hidden="true" tabindex="-1"></a>n_clusters <span class="ot">&lt;-</span> <span class="dv">200</span></span>
-<span id="cb29-280"><a href="#cb29-280" aria-hidden="true" tabindex="-1"></a>group_struct <span class="ot">&lt;-</span> <span class="fu">c</span>(<span class="dv">2</span>, <span class="dv">3</span>)</span>
-<span id="cb29-281"><a href="#cb29-281" aria-hidden="true" tabindex="-1"></a>tau_int <span class="ot">&lt;-</span> <span class="dv">1</span></span>
-<span id="cb29-282"><a href="#cb29-282" aria-hidden="true" tabindex="-1"></a>gamma_int <span class="ot">&lt;-</span> <span class="fu">c</span>(<span class="fl">0.5</span>, <span class="fl">0.1</span>)</span>
-<span id="cb29-283"><a href="#cb29-283" aria-hidden="true" tabindex="-1"></a>n_reps <span class="ot">&lt;-</span> <span class="dv">100</span></span>
-<span id="cb29-284"><a href="#cb29-284" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb29-285"><a href="#cb29-285" aria-hidden="true" tabindex="-1"></a><span class="co"># Population group-average direct effect at fixed g</span></span>
-<span id="cb29-286"><a href="#cb29-286" aria-hidden="true" tabindex="-1"></a>true_beta <span class="ot">&lt;-</span> <span class="cf">function</span>(g) tau_int <span class="sc">+</span> <span class="fu">sum</span>(g <span class="sc">*</span> gamma_int)</span>
-<span id="cb29-287"><a href="#cb29-287" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb29-288"><a href="#cb29-288" aria-hidden="true" tabindex="-1"></a><span class="co"># Track results for group 0 at three neighborhood configurations</span></span>
-<span id="cb29-289"><a href="#cb29-289" aria-hidden="true" tabindex="-1"></a>g_indices <span class="ot">&lt;-</span> <span class="fu">list</span>(<span class="fu">c</span>(<span class="dv">0</span>, <span class="dv">0</span>), <span class="fu">c</span>(<span class="dv">1</span>, <span class="dv">0</span>), <span class="fu">c</span>(<span class="dv">0</span>, <span class="dv">1</span>))</span>
-<span id="cb29-290"><a href="#cb29-290" aria-hidden="true" tabindex="-1"></a>g_encoded <span class="ot">&lt;-</span> <span class="fu">sapply</span>(g_indices, <span class="cf">function</span>(g) {</span>
-<span id="cb29-291"><a href="#cb29-291" aria-hidden="true" tabindex="-1"></a>  g[<span class="dv">1</span>] <span class="sc">+</span> g[<span class="dv">2</span>] <span class="sc">*</span> (group_struct[<span class="dv">1</span>] <span class="sc">+</span> <span class="dv">1</span>) <span class="sc">+</span> <span class="dv">1</span>  <span class="co"># 1-indexed, stride = first group size + 1</span></span>
-<span id="cb29-292"><a href="#cb29-292" aria-hidden="true" tabindex="-1"></a>})</span>
-<span id="cb29-293"><a href="#cb29-293" aria-hidden="true" tabindex="-1"></a>true_values <span class="ot">&lt;-</span> <span class="fu">sapply</span>(g_indices, true_beta)</span>
-<span id="cb29-294"><a href="#cb29-294" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb29-295"><a href="#cb29-295" aria-hidden="true" tabindex="-1"></a>int_results <span class="ot">&lt;-</span> <span class="fu">array</span>(<span class="cn">NA</span>, <span class="at">dim =</span> <span class="fu">c</span>(n_reps, <span class="fu">length</span>(g_indices), <span class="dv">2</span>),</span>
-<span id="cb29-296"><a href="#cb29-296" aria-hidden="true" tabindex="-1"></a>                      <span class="at">dimnames =</span> <span class="fu">list</span>(<span class="cn">NULL</span>, <span class="cn">NULL</span>, <span class="fu">c</span>(<span class="st">"beta"</span>, <span class="st">"se"</span>)))</span>
-<span id="cb29-297"><a href="#cb29-297" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb29-298"><a href="#cb29-298" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb29-301"><a href="#cb29-301" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
-<span id="cb29-302"><a href="#cb29-302" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: mc_run</span></span>
-<span id="cb29-303"><a href="#cb29-303" aria-hidden="true" tabindex="-1"></a><span class="co">#| warning: false</span></span>
-<span id="cb29-304"><a href="#cb29-304" aria-hidden="true" tabindex="-1"></a><span class="co">#| cache: true</span></span>
-<span id="cb29-305"><a href="#cb29-305" aria-hidden="true" tabindex="-1"></a><span class="co">#| message: false</span></span>
-<span id="cb29-306"><a href="#cb29-306" aria-hidden="true" tabindex="-1"></a><span class="co">#| results: hide</span></span>
-<span id="cb29-307"><a href="#cb29-307" aria-hidden="true" tabindex="-1"></a><span class="fu">set.seed</span>(<span class="dv">2024</span>)</span>
-<span id="cb29-308"><a href="#cb29-308" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> (i <span class="cf">in</span> <span class="fu">seq_len</span>(n_reps)) {</span>
-<span id="cb29-309"><a href="#cb29-309" aria-hidden="true" tabindex="-1"></a>  cdata <span class="ot">&lt;-</span> <span class="fu">generate_fixed_cluster</span>(</span>
-<span id="cb29-310"><a href="#cb29-310" aria-hidden="true" tabindex="-1"></a>    <span class="at">clusters =</span> n_clusters, <span class="at">group_struct =</span> group_struct,</span>
-<span id="cb29-311"><a href="#cb29-311" aria-hidden="true" tabindex="-1"></a>    <span class="at">tau =</span> tau_int, <span class="at">gamma =</span> gamma_int</span>
-<span id="cb29-312"><a href="#cb29-312" aria-hidden="true" tabindex="-1"></a>  )</span>
-<span id="cb29-313"><a href="#cb29-313" aria-hidden="true" tabindex="-1"></a>  cl_obj <span class="ot">&lt;-</span> <span class="fu">clustered</span>(</span>
-<span id="cb29-314"><a href="#cb29-314" aria-hidden="true" tabindex="-1"></a>    <span class="at">Y =</span> cdata<span class="sc">$</span>Y, <span class="at">Z =</span> cdata<span class="sc">$</span>Z, <span class="at">X =</span> cdata<span class="sc">$</span>X,</span>
-<span id="cb29-315"><a href="#cb29-315" aria-hidden="true" tabindex="-1"></a>    <span class="at">cluster_labels =</span> cdata<span class="sc">$</span>cluster_labels,</span>
-<span id="cb29-316"><a href="#cb29-316" aria-hidden="true" tabindex="-1"></a>    <span class="at">group_labels =</span> cdata<span class="sc">$</span>group_labels,</span>
-<span id="cb29-317"><a href="#cb29-317" aria-hidden="true" tabindex="-1"></a>    <span class="at">ingroup_labels =</span> cdata<span class="sc">$</span>ingroup_labels,</span>
-<span id="cb29-318"><a href="#cb29-318" aria-hidden="true" tabindex="-1"></a>    <span class="at">n_matches =</span> <span class="dv">50</span></span>
-<span id="cb29-319"><a href="#cb29-319" aria-hidden="true" tabindex="-1"></a>  )</span>
-<span id="cb29-320"><a href="#cb29-320" aria-hidden="true" tabindex="-1"></a>  res <span class="ot">&lt;-</span> <span class="fu">est_via_aipw</span>(cl_obj)</span>
-<span id="cb29-321"><a href="#cb29-321" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb29-322"><a href="#cb29-322" aria-hidden="true" tabindex="-1"></a>  <span class="cf">for</span> (j <span class="cf">in</span> <span class="fu">seq_along</span>(g_indices)) {</span>
-<span id="cb29-323"><a href="#cb29-323" aria-hidden="true" tabindex="-1"></a>    idx <span class="ot">&lt;-</span> g_encoded[j]</span>
-<span id="cb29-324"><a href="#cb29-324" aria-hidden="true" tabindex="-1"></a>    int_results[i, j, <span class="st">"beta"</span>] <span class="ot">&lt;-</span> res[[<span class="dv">1</span>]]<span class="sc">$</span>beta_g[idx]</span>
-<span id="cb29-325"><a href="#cb29-325" aria-hidden="true" tabindex="-1"></a>    int_results[i, j, <span class="st">"se"</span>] <span class="ot">&lt;-</span> res[[<span class="dv">1</span>]]<span class="sc">$</span>se[idx]</span>
-<span id="cb29-326"><a href="#cb29-326" aria-hidden="true" tabindex="-1"></a>  }</span>
-<span id="cb29-327"><a href="#cb29-327" aria-hidden="true" tabindex="-1"></a>}</span>
-<span id="cb29-328"><a href="#cb29-328" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb29-329"><a href="#cb29-329" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb29-332"><a href="#cb29-332" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
-<span id="cb29-333"><a href="#cb29-333" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: mc_table</span></span>
-<span id="cb29-334"><a href="#cb29-334" aria-hidden="true" tabindex="-1"></a><span class="co">#| warning: false</span></span>
-<span id="cb29-335"><a href="#cb29-335" aria-hidden="true" tabindex="-1"></a><span class="co">#| cache: true</span></span>
-<span id="cb29-336"><a href="#cb29-336" aria-hidden="true" tabindex="-1"></a><span class="co">#| message: false</span></span>
-<span id="cb29-337"><a href="#cb29-337" aria-hidden="true" tabindex="-1"></a>int_rows <span class="ot">&lt;-</span> <span class="fu">list</span>()</span>
-<span id="cb29-338"><a href="#cb29-338" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> (j <span class="cf">in</span> <span class="fu">seq_along</span>(g_indices)) {</span>
-<span id="cb29-339"><a href="#cb29-339" aria-hidden="true" tabindex="-1"></a>  betas <span class="ot">&lt;-</span> int_results[, j, <span class="st">"beta"</span>]</span>
-<span id="cb29-340"><a href="#cb29-340" aria-hidden="true" tabindex="-1"></a>  ses <span class="ot">&lt;-</span> int_results[, j, <span class="st">"se"</span>]</span>
-<span id="cb29-341"><a href="#cb29-341" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb29-342"><a href="#cb29-342" aria-hidden="true" tabindex="-1"></a>  valid <span class="ot">&lt;-</span> <span class="sc">!</span><span class="fu">is.nan</span>(betas) <span class="sc">&amp;</span> <span class="sc">!</span><span class="fu">is.nan</span>(ses) <span class="sc">&amp;</span> ses <span class="sc">&gt;</span> <span class="dv">0</span></span>
-<span id="cb29-343"><a href="#cb29-343" aria-hidden="true" tabindex="-1"></a>  betas <span class="ot">&lt;-</span> betas[valid]</span>
-<span id="cb29-344"><a href="#cb29-344" aria-hidden="true" tabindex="-1"></a>  ses <span class="ot">&lt;-</span> ses[valid]</span>
-<span id="cb29-345"><a href="#cb29-345" aria-hidden="true" tabindex="-1"></a>  tv <span class="ot">&lt;-</span> true_values[j]</span>
-<span id="cb29-346"><a href="#cb29-346" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb29-347"><a href="#cb29-347" aria-hidden="true" tabindex="-1"></a>  ci_lo <span class="ot">&lt;-</span> betas <span class="sc">-</span> <span class="fl">1.96</span> <span class="sc">*</span> ses</span>
-<span id="cb29-348"><a href="#cb29-348" aria-hidden="true" tabindex="-1"></a>  ci_hi <span class="ot">&lt;-</span> betas <span class="sc">+</span> <span class="fl">1.96</span> <span class="sc">*</span> ses</span>
-<span id="cb29-349"><a href="#cb29-349" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb29-350"><a href="#cb29-350" aria-hidden="true" tabindex="-1"></a>  int_rows[[j]] <span class="ot">&lt;-</span> <span class="fu">data.frame</span>(</span>
-<span id="cb29-351"><a href="#cb29-351" aria-hidden="true" tabindex="-1"></a>    <span class="at">g =</span> <span class="fu">paste0</span>(<span class="st">"("</span>, <span class="fu">paste</span>(g_indices[[j]], <span class="at">collapse =</span> <span class="st">","</span>), <span class="st">")"</span>),</span>
-<span id="cb29-352"><a href="#cb29-352" aria-hidden="true" tabindex="-1"></a>    <span class="at">Group_effect =</span> tv,</span>
-<span id="cb29-353"><a href="#cb29-353" aria-hidden="true" tabindex="-1"></a>    <span class="at">Mean_est =</span> <span class="fu">mean</span>(betas),</span>
-<span id="cb29-354"><a href="#cb29-354" aria-hidden="true" tabindex="-1"></a>    <span class="at">Bias =</span> <span class="fu">mean</span>(betas) <span class="sc">-</span> tv,</span>
-<span id="cb29-355"><a href="#cb29-355" aria-hidden="true" tabindex="-1"></a>    <span class="at">Emp_SE =</span> <span class="fu">sd</span>(betas),</span>
-<span id="cb29-356"><a href="#cb29-356" aria-hidden="true" tabindex="-1"></a>    <span class="at">Mean_SE =</span> <span class="fu">mean</span>(ses),</span>
-<span id="cb29-357"><a href="#cb29-357" aria-hidden="true" tabindex="-1"></a>    <span class="at">Coverage =</span> <span class="fu">mean</span>(ci_lo <span class="sc">&lt;=</span> tv <span class="sc">&amp;</span> tv <span class="sc">&lt;=</span> ci_hi),</span>
-<span id="cb29-358"><a href="#cb29-358" aria-hidden="true" tabindex="-1"></a>    <span class="at">N_valid =</span> <span class="fu">length</span>(betas)</span>
-<span id="cb29-359"><a href="#cb29-359" aria-hidden="true" tabindex="-1"></a>  )</span>
-<span id="cb29-360"><a href="#cb29-360" aria-hidden="true" tabindex="-1"></a>}</span>
-<span id="cb29-361"><a href="#cb29-361" aria-hidden="true" tabindex="-1"></a>tbl_int <span class="ot">&lt;-</span> <span class="fu">do.call</span>(rbind, int_rows)</span>
-<span id="cb29-362"><a href="#cb29-362" aria-hidden="true" tabindex="-1"></a><span class="fu">kable</span>(tbl_int, <span class="at">digits =</span> <span class="dv">3</span>, <span class="at">row.names =</span> <span class="cn">FALSE</span>,</span>
-<span id="cb29-363"><a href="#cb29-363" aria-hidden="true" tabindex="-1"></a>      <span class="at">caption =</span> <span class="fu">sprintf</span>(<span class="st">"Clustered AIPW (group 0, %d clusters, %d reps)"</span>,</span>
-<span id="cb29-364"><a href="#cb29-364" aria-hidden="true" tabindex="-1"></a>                        n_clusters, n_reps))</span>
-<span id="cb29-365"><a href="#cb29-365" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb29-366"><a href="#cb29-366" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb29-367"><a href="#cb29-367" aria-hidden="true" tabindex="-1"></a>Over 100 replications the picture is mixed, and the failure is informative.</span>
-<span id="cb29-368"><a href="#cb29-368" aria-hidden="true" tabindex="-1"></a>Configuration $(1,0)$ recovers its truth well — mean 1.569 against 1.5, bias</span>
-<span id="cb29-369"><a href="#cb29-369" aria-hidden="true" tabindex="-1"></a>0.069, coverage 89.9% — and $(0,1)$ better still, 1.083 against 1.1 with 93.0%</span>
-<span id="cb29-370"><a href="#cb29-370" aria-hidden="true" tabindex="-1"></a>coverage. But $(0,0)$ is badly behaved: mean 2.107 against a true 1.0, and an</span>
-<span id="cb29-371"><a href="#cb29-371" aria-hidden="true" tabindex="-1"></a>empirical standard deviation of 8.760 against a mean reported standard error of</span>
-<span id="cb29-372"><a href="#cb29-372" aria-hidden="true" tabindex="-1"></a>0.448. The reported intervals cover 82 of the 100 draws.</span>
+<span id="cb29-264"><a href="#cb29-264" aria-hidden="true" tabindex="-1"></a>Now run a small Monte Carlo. Generate data 100 times, estimate $\beta(G)$ each time, and check bias, SE calibration, and coverage.</span>
+<span id="cb29-265"><a href="#cb29-265" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb29-268"><a href="#cb29-268" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb29-269"><a href="#cb29-269" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: mc_setup</span></span>
+<span id="cb29-270"><a href="#cb29-270" aria-hidden="true" tabindex="-1"></a><span class="co">#| warning: false</span></span>
+<span id="cb29-271"><a href="#cb29-271" aria-hidden="true" tabindex="-1"></a><span class="co">#| cache: true</span></span>
+<span id="cb29-272"><a href="#cb29-272" aria-hidden="true" tabindex="-1"></a><span class="co">#| message: false</span></span>
+<span id="cb29-273"><a href="#cb29-273" aria-hidden="true" tabindex="-1"></a>n_clusters <span class="ot">&lt;-</span> <span class="dv">200</span></span>
+<span id="cb29-274"><a href="#cb29-274" aria-hidden="true" tabindex="-1"></a>group_struct <span class="ot">&lt;-</span> <span class="fu">c</span>(<span class="dv">2</span>, <span class="dv">3</span>)</span>
+<span id="cb29-275"><a href="#cb29-275" aria-hidden="true" tabindex="-1"></a>tau_int <span class="ot">&lt;-</span> <span class="dv">1</span></span>
+<span id="cb29-276"><a href="#cb29-276" aria-hidden="true" tabindex="-1"></a>gamma_int <span class="ot">&lt;-</span> <span class="fu">c</span>(<span class="fl">0.5</span>, <span class="fl">0.1</span>)</span>
+<span id="cb29-277"><a href="#cb29-277" aria-hidden="true" tabindex="-1"></a>n_reps <span class="ot">&lt;-</span> <span class="dv">100</span></span>
+<span id="cb29-278"><a href="#cb29-278" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb29-279"><a href="#cb29-279" aria-hidden="true" tabindex="-1"></a><span class="co"># Population group-average direct effect at fixed g</span></span>
+<span id="cb29-280"><a href="#cb29-280" aria-hidden="true" tabindex="-1"></a>true_beta <span class="ot">&lt;-</span> <span class="cf">function</span>(g) tau_int <span class="sc">+</span> <span class="fu">sum</span>(g <span class="sc">*</span> gamma_int)</span>
+<span id="cb29-281"><a href="#cb29-281" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb29-282"><a href="#cb29-282" aria-hidden="true" tabindex="-1"></a><span class="co"># Track results for group 0 at three neighborhood configurations</span></span>
+<span id="cb29-283"><a href="#cb29-283" aria-hidden="true" tabindex="-1"></a>g_indices <span class="ot">&lt;-</span> <span class="fu">list</span>(<span class="fu">c</span>(<span class="dv">0</span>, <span class="dv">0</span>), <span class="fu">c</span>(<span class="dv">1</span>, <span class="dv">0</span>), <span class="fu">c</span>(<span class="dv">0</span>, <span class="dv">1</span>))</span>
+<span id="cb29-284"><a href="#cb29-284" aria-hidden="true" tabindex="-1"></a>g_encoded <span class="ot">&lt;-</span> <span class="fu">sapply</span>(g_indices, <span class="cf">function</span>(g) {</span>
+<span id="cb29-285"><a href="#cb29-285" aria-hidden="true" tabindex="-1"></a>  g[<span class="dv">1</span>] <span class="sc">+</span> g[<span class="dv">2</span>] <span class="sc">*</span> (group_struct[<span class="dv">1</span>] <span class="sc">+</span> <span class="dv">1</span>) <span class="sc">+</span> <span class="dv">1</span>  <span class="co"># 1-indexed, stride = first group size + 1</span></span>
+<span id="cb29-286"><a href="#cb29-286" aria-hidden="true" tabindex="-1"></a>})</span>
+<span id="cb29-287"><a href="#cb29-287" aria-hidden="true" tabindex="-1"></a>true_values <span class="ot">&lt;-</span> <span class="fu">sapply</span>(g_indices, true_beta)</span>
+<span id="cb29-288"><a href="#cb29-288" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb29-289"><a href="#cb29-289" aria-hidden="true" tabindex="-1"></a>int_results <span class="ot">&lt;-</span> <span class="fu">array</span>(<span class="cn">NA</span>, <span class="at">dim =</span> <span class="fu">c</span>(n_reps, <span class="fu">length</span>(g_indices), <span class="dv">2</span>),</span>
+<span id="cb29-290"><a href="#cb29-290" aria-hidden="true" tabindex="-1"></a>                      <span class="at">dimnames =</span> <span class="fu">list</span>(<span class="cn">NULL</span>, <span class="cn">NULL</span>, <span class="fu">c</span>(<span class="st">"beta"</span>, <span class="st">"se"</span>)))</span>
+<span id="cb29-291"><a href="#cb29-291" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb29-292"><a href="#cb29-292" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb29-295"><a href="#cb29-295" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb29-296"><a href="#cb29-296" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: mc_run</span></span>
+<span id="cb29-297"><a href="#cb29-297" aria-hidden="true" tabindex="-1"></a><span class="co">#| warning: false</span></span>
+<span id="cb29-298"><a href="#cb29-298" aria-hidden="true" tabindex="-1"></a><span class="co">#| cache: true</span></span>
+<span id="cb29-299"><a href="#cb29-299" aria-hidden="true" tabindex="-1"></a><span class="co">#| message: false</span></span>
+<span id="cb29-300"><a href="#cb29-300" aria-hidden="true" tabindex="-1"></a><span class="co">#| results: hide</span></span>
+<span id="cb29-301"><a href="#cb29-301" aria-hidden="true" tabindex="-1"></a><span class="fu">set.seed</span>(<span class="dv">2024</span>)</span>
+<span id="cb29-302"><a href="#cb29-302" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> (i <span class="cf">in</span> <span class="fu">seq_len</span>(n_reps)) {</span>
+<span id="cb29-303"><a href="#cb29-303" aria-hidden="true" tabindex="-1"></a>  cdata <span class="ot">&lt;-</span> <span class="fu">generate_fixed_cluster</span>(</span>
+<span id="cb29-304"><a href="#cb29-304" aria-hidden="true" tabindex="-1"></a>    <span class="at">clusters =</span> n_clusters, <span class="at">group_struct =</span> group_struct,</span>
+<span id="cb29-305"><a href="#cb29-305" aria-hidden="true" tabindex="-1"></a>    <span class="at">tau =</span> tau_int, <span class="at">gamma =</span> gamma_int</span>
+<span id="cb29-306"><a href="#cb29-306" aria-hidden="true" tabindex="-1"></a>  )</span>
+<span id="cb29-307"><a href="#cb29-307" aria-hidden="true" tabindex="-1"></a>  cl_obj <span class="ot">&lt;-</span> <span class="fu">clustered</span>(</span>
+<span id="cb29-308"><a href="#cb29-308" aria-hidden="true" tabindex="-1"></a>    <span class="at">Y =</span> cdata<span class="sc">$</span>Y, <span class="at">Z =</span> cdata<span class="sc">$</span>Z, <span class="at">X =</span> cdata<span class="sc">$</span>X,</span>
+<span id="cb29-309"><a href="#cb29-309" aria-hidden="true" tabindex="-1"></a>    <span class="at">cluster_labels =</span> cdata<span class="sc">$</span>cluster_labels,</span>
+<span id="cb29-310"><a href="#cb29-310" aria-hidden="true" tabindex="-1"></a>    <span class="at">group_labels =</span> cdata<span class="sc">$</span>group_labels,</span>
+<span id="cb29-311"><a href="#cb29-311" aria-hidden="true" tabindex="-1"></a>    <span class="at">ingroup_labels =</span> cdata<span class="sc">$</span>ingroup_labels,</span>
+<span id="cb29-312"><a href="#cb29-312" aria-hidden="true" tabindex="-1"></a>    <span class="at">n_matches =</span> <span class="dv">50</span></span>
+<span id="cb29-313"><a href="#cb29-313" aria-hidden="true" tabindex="-1"></a>  )</span>
+<span id="cb29-314"><a href="#cb29-314" aria-hidden="true" tabindex="-1"></a>  res <span class="ot">&lt;-</span> <span class="fu">est_via_aipw</span>(cl_obj)</span>
+<span id="cb29-315"><a href="#cb29-315" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb29-316"><a href="#cb29-316" aria-hidden="true" tabindex="-1"></a>  <span class="cf">for</span> (j <span class="cf">in</span> <span class="fu">seq_along</span>(g_indices)) {</span>
+<span id="cb29-317"><a href="#cb29-317" aria-hidden="true" tabindex="-1"></a>    idx <span class="ot">&lt;-</span> g_encoded[j]</span>
+<span id="cb29-318"><a href="#cb29-318" aria-hidden="true" tabindex="-1"></a>    int_results[i, j, <span class="st">"beta"</span>] <span class="ot">&lt;-</span> res[[<span class="dv">1</span>]]<span class="sc">$</span>beta_g[idx]</span>
+<span id="cb29-319"><a href="#cb29-319" aria-hidden="true" tabindex="-1"></a>    int_results[i, j, <span class="st">"se"</span>] <span class="ot">&lt;-</span> res[[<span class="dv">1</span>]]<span class="sc">$</span>se[idx]</span>
+<span id="cb29-320"><a href="#cb29-320" aria-hidden="true" tabindex="-1"></a>  }</span>
+<span id="cb29-321"><a href="#cb29-321" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb29-322"><a href="#cb29-322" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb29-323"><a href="#cb29-323" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb29-326"><a href="#cb29-326" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb29-327"><a href="#cb29-327" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: mc_table</span></span>
+<span id="cb29-328"><a href="#cb29-328" aria-hidden="true" tabindex="-1"></a><span class="co">#| warning: false</span></span>
+<span id="cb29-329"><a href="#cb29-329" aria-hidden="true" tabindex="-1"></a><span class="co">#| cache: true</span></span>
+<span id="cb29-330"><a href="#cb29-330" aria-hidden="true" tabindex="-1"></a><span class="co">#| message: false</span></span>
+<span id="cb29-331"><a href="#cb29-331" aria-hidden="true" tabindex="-1"></a>int_rows <span class="ot">&lt;-</span> <span class="fu">list</span>()</span>
+<span id="cb29-332"><a href="#cb29-332" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> (j <span class="cf">in</span> <span class="fu">seq_along</span>(g_indices)) {</span>
+<span id="cb29-333"><a href="#cb29-333" aria-hidden="true" tabindex="-1"></a>  betas <span class="ot">&lt;-</span> int_results[, j, <span class="st">"beta"</span>]</span>
+<span id="cb29-334"><a href="#cb29-334" aria-hidden="true" tabindex="-1"></a>  ses <span class="ot">&lt;-</span> int_results[, j, <span class="st">"se"</span>]</span>
+<span id="cb29-335"><a href="#cb29-335" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb29-336"><a href="#cb29-336" aria-hidden="true" tabindex="-1"></a>  valid <span class="ot">&lt;-</span> <span class="sc">!</span><span class="fu">is.nan</span>(betas) <span class="sc">&amp;</span> <span class="sc">!</span><span class="fu">is.nan</span>(ses) <span class="sc">&amp;</span> ses <span class="sc">&gt;</span> <span class="dv">0</span></span>
+<span id="cb29-337"><a href="#cb29-337" aria-hidden="true" tabindex="-1"></a>  betas <span class="ot">&lt;-</span> betas[valid]</span>
+<span id="cb29-338"><a href="#cb29-338" aria-hidden="true" tabindex="-1"></a>  ses <span class="ot">&lt;-</span> ses[valid]</span>
+<span id="cb29-339"><a href="#cb29-339" aria-hidden="true" tabindex="-1"></a>  tv <span class="ot">&lt;-</span> true_values[j]</span>
+<span id="cb29-340"><a href="#cb29-340" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb29-341"><a href="#cb29-341" aria-hidden="true" tabindex="-1"></a>  ci_lo <span class="ot">&lt;-</span> betas <span class="sc">-</span> <span class="fl">1.96</span> <span class="sc">*</span> ses</span>
+<span id="cb29-342"><a href="#cb29-342" aria-hidden="true" tabindex="-1"></a>  ci_hi <span class="ot">&lt;-</span> betas <span class="sc">+</span> <span class="fl">1.96</span> <span class="sc">*</span> ses</span>
+<span id="cb29-343"><a href="#cb29-343" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb29-344"><a href="#cb29-344" aria-hidden="true" tabindex="-1"></a>  int_rows[[j]] <span class="ot">&lt;-</span> <span class="fu">data.frame</span>(</span>
+<span id="cb29-345"><a href="#cb29-345" aria-hidden="true" tabindex="-1"></a>    <span class="at">g =</span> <span class="fu">paste0</span>(<span class="st">"("</span>, <span class="fu">paste</span>(g_indices[[j]], <span class="at">collapse =</span> <span class="st">","</span>), <span class="st">")"</span>),</span>
+<span id="cb29-346"><a href="#cb29-346" aria-hidden="true" tabindex="-1"></a>    <span class="at">Group_effect =</span> tv,</span>
+<span id="cb29-347"><a href="#cb29-347" aria-hidden="true" tabindex="-1"></a>    <span class="at">Mean_est =</span> <span class="fu">mean</span>(betas),</span>
+<span id="cb29-348"><a href="#cb29-348" aria-hidden="true" tabindex="-1"></a>    <span class="at">Bias =</span> <span class="fu">mean</span>(betas) <span class="sc">-</span> tv,</span>
+<span id="cb29-349"><a href="#cb29-349" aria-hidden="true" tabindex="-1"></a>    <span class="at">Emp_SE =</span> <span class="fu">sd</span>(betas),</span>
+<span id="cb29-350"><a href="#cb29-350" aria-hidden="true" tabindex="-1"></a>    <span class="at">Mean_SE =</span> <span class="fu">mean</span>(ses),</span>
+<span id="cb29-351"><a href="#cb29-351" aria-hidden="true" tabindex="-1"></a>    <span class="at">Coverage =</span> <span class="fu">mean</span>(ci_lo <span class="sc">&lt;=</span> tv <span class="sc">&amp;</span> tv <span class="sc">&lt;=</span> ci_hi),</span>
+<span id="cb29-352"><a href="#cb29-352" aria-hidden="true" tabindex="-1"></a>    <span class="at">N_valid =</span> <span class="fu">length</span>(betas)</span>
+<span id="cb29-353"><a href="#cb29-353" aria-hidden="true" tabindex="-1"></a>  )</span>
+<span id="cb29-354"><a href="#cb29-354" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb29-355"><a href="#cb29-355" aria-hidden="true" tabindex="-1"></a>tbl_int <span class="ot">&lt;-</span> <span class="fu">do.call</span>(rbind, int_rows)</span>
+<span id="cb29-356"><a href="#cb29-356" aria-hidden="true" tabindex="-1"></a><span class="fu">kable</span>(tbl_int, <span class="at">digits =</span> <span class="dv">3</span>, <span class="at">row.names =</span> <span class="cn">FALSE</span>,</span>
+<span id="cb29-357"><a href="#cb29-357" aria-hidden="true" tabindex="-1"></a>      <span class="at">caption =</span> <span class="fu">sprintf</span>(<span class="st">"Clustered AIPW (group 0, %d clusters, %d reps)"</span>,</span>
+<span id="cb29-358"><a href="#cb29-358" aria-hidden="true" tabindex="-1"></a>                        n_clusters, n_reps))</span>
+<span id="cb29-359"><a href="#cb29-359" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb29-360"><a href="#cb29-360" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb29-361"><a href="#cb29-361" aria-hidden="true" tabindex="-1"></a>Over 100 replications the picture is mixed, and the failure is informative.</span>
+<span id="cb29-362"><a href="#cb29-362" aria-hidden="true" tabindex="-1"></a>Configuration $(1,0)$ recovers its truth well — mean 1.569 against 1.5, bias</span>
+<span id="cb29-363"><a href="#cb29-363" aria-hidden="true" tabindex="-1"></a>0.069, coverage 89.9% — and $(0,1)$ better still, 1.083 against 1.1 with 93.0%</span>
+<span id="cb29-364"><a href="#cb29-364" aria-hidden="true" tabindex="-1"></a>coverage. But $(0,0)$ is badly behaved: mean 2.107 against a true 1.0, and an</span>
+<span id="cb29-365"><a href="#cb29-365" aria-hidden="true" tabindex="-1"></a>empirical standard deviation of 8.760 against a mean reported standard error of</span>
+<span id="cb29-366"><a href="#cb29-366" aria-hidden="true" tabindex="-1"></a>0.448. The reported intervals cover 82 of the 100 draws.</span>
+<span id="cb29-367"><a href="#cb29-367" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb29-368"><a href="#cb29-368" aria-hidden="true" tabindex="-1"></a>The largest estimate is 85.80 in replication 21. A control with no treated neighbors belongs to a wholly untreated cluster. The 25 control rows in the pooled outcome regression come from just five clusters. The intercept and four group means use all five cluster-level directions. Extrapolating the fitted control regression to group 0 gives a mean prediction of $-84.83$.</span>
+<span id="cb29-369"><a href="#cb29-369" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb29-370"><a href="#cb29-370" aria-hidden="true" tabindex="-1"></a>Since we generated the data we can try replacing one fit at a time. Give the procedure the exact joint probabilities conditional on all the cluster covariates and we still get 86.01. Put back the estimated probabilities and give it the true outcome means instead and we get 1.05. The SDs over 100 draws are 8.78 and 0.51 respectively. In looking for the source of the outliers we would have missed the problem with the fitted outcome regression at rare exposures had we looked only at the large weights.</span>
+<span id="cb29-371"><a href="#cb29-371" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb29-372"><a href="#cb29-372" aria-hidden="true" tabindex="-1"></a>We need not simulate the outcomes again to see the problem. Given the covariates and who got treated, each fitted regression is linear in the outcomes. We can therefore calculate the SD of the contrast directly for independent standard normal errors. Compare the answer, 191.57, with the SE of 0.60 we reported. Now do the same calculation using the true outcome means. We get only 0.446.</span>
 <span id="cb29-373"><a href="#cb29-373" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb29-374"><a href="#cb29-374" aria-hidden="true" tabindex="-1"></a>The largest estimate is 85.80 in replication 21. A control with no treated neighbors belongs to a wholly untreated cluster. The 25 control rows in the pooled outcome regression come from just five clusters. The intercept and four group means use all five cluster-level directions. Extrapolating the fitted control regression to group 0 gives a mean prediction of $-84.83$.</span>
+<span id="cb29-374"><a href="#cb29-374" aria-hidden="true" tabindex="-1"></a>The paper studies a different design <span class="co">[</span><span class="ot">@qu-2021, Table 2</span><span class="co">]</span>. With 5,000 clusters of size four, AIPW's coverage is 94.88% to 95.60%, close to nominal. But its mean squared error, 0.0038 to 0.0039, is larger than a random forest's, 0.0027, for every outcome model, and larger than OLS's, 0.0003, when the outcome model is linear. The text there says AIPW has much smaller MSE. These coverage rates average over six configurations. They do not establish coverage at each one.</span>
 <span id="cb29-375"><a href="#cb29-375" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb29-376"><a href="#cb29-376" aria-hidden="true" tabindex="-1"></a>We can isolate the source of the instability using the known simulation model. Replacing the fitted joint probabilities by the true probabilities given all cluster covariates leaves the estimate at 86.01. Keeping the fitted probabilities and substituting the true outcome means gives 1.05. Across the 100 draws the corresponding standard deviations are 8.78 and 0.51. Sparse exposure matters here through the fitted outcome regression. Extreme weights alone do not explain the outliers.</span>
-<span id="cb29-377"><a href="#cb29-377" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb29-378"><a href="#cb29-378" aria-hidden="true" tabindex="-1"></a>We can also hold the covariates and treatment draws fixed. Both fitted regressions are linear in the outcomes. The resulting contrast has a conditional SD of 191.57 under independent standard normal errors. Its reported SE is 0.60. With the true outcome means the conditional SD falls to 0.446.</span>
-<span id="cb29-379"><a href="#cb29-379" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb29-380"><a href="#cb29-380" aria-hidden="true" tabindex="-1"></a>The paper studies a different design <span class="co">[</span><span class="ot">@qu-2021, Table 2</span><span class="co">]</span>. With 5,000 clusters of size four, AIPW's coverage is 94.88% to 95.60%, close to nominal. But its mean squared error, 0.0038 to 0.0039, is larger than a random forest's, 0.0027, for every outcome model, and larger than OLS's, 0.0003, when the outcome model is linear. The text there says AIPW has much smaller MSE. These coverage rates average over six configurations. They do not establish coverage at each one.</span>
-<span id="cb29-381"><a href="#cb29-381" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb29-384"><a href="#cb29-384" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
-<span id="cb29-385"><a href="#cb29-385" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: mc_hist</span></span>
-<span id="cb29-386"><a href="#cb29-386" aria-hidden="true" tabindex="-1"></a><span class="co">#| warning: false</span></span>
-<span id="cb29-387"><a href="#cb29-387" aria-hidden="true" tabindex="-1"></a><span class="co">#| cache: true</span></span>
-<span id="cb29-388"><a href="#cb29-388" aria-hidden="true" tabindex="-1"></a><span class="co">#| message: false</span></span>
-<span id="cb29-389"><a href="#cb29-389" aria-hidden="true" tabindex="-1"></a><span class="co">#| fig-cap: "Studentized statistics under clustered AIPW"</span></span>
-<span id="cb29-390"><a href="#cb29-390" aria-hidden="true" tabindex="-1"></a><span class="co">#| fig-height: 4</span></span>
-<span id="cb29-391"><a href="#cb29-391" aria-hidden="true" tabindex="-1"></a><span class="fu">par</span>(<span class="at">mfrow =</span> <span class="fu">c</span>(<span class="dv">1</span>, <span class="fu">length</span>(g_indices)), <span class="at">mar =</span> <span class="fu">c</span>(<span class="dv">3</span>, <span class="dv">3</span>, <span class="dv">2</span>, <span class="dv">1</span>))</span>
-<span id="cb29-392"><a href="#cb29-392" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> (j <span class="cf">in</span> <span class="fu">seq_along</span>(g_indices)) {</span>
-<span id="cb29-393"><a href="#cb29-393" aria-hidden="true" tabindex="-1"></a>  betas <span class="ot">&lt;-</span> int_results[, j, <span class="st">"beta"</span>]</span>
-<span id="cb29-394"><a href="#cb29-394" aria-hidden="true" tabindex="-1"></a>  ses <span class="ot">&lt;-</span> int_results[, j, <span class="st">"se"</span>]</span>
-<span id="cb29-395"><a href="#cb29-395" aria-hidden="true" tabindex="-1"></a>  valid <span class="ot">&lt;-</span> <span class="sc">!</span><span class="fu">is.nan</span>(betas) <span class="sc">&amp;</span> <span class="sc">!</span><span class="fu">is.nan</span>(ses) <span class="sc">&amp;</span> ses <span class="sc">&gt;</span> <span class="dv">0</span></span>
-<span id="cb29-396"><a href="#cb29-396" aria-hidden="true" tabindex="-1"></a>  t_stats <span class="ot">&lt;-</span> (betas[valid] <span class="sc">-</span> true_values[j]) <span class="sc">/</span> ses[valid]</span>
-<span id="cb29-397"><a href="#cb29-397" aria-hidden="true" tabindex="-1"></a>  g_label <span class="ot">&lt;-</span> <span class="fu">paste0</span>(<span class="st">"("</span>, <span class="fu">paste</span>(g_indices[[j]], <span class="at">collapse =</span> <span class="st">","</span>), <span class="st">")"</span>)</span>
-<span id="cb29-398"><a href="#cb29-398" aria-hidden="true" tabindex="-1"></a>  <span class="fu">hist</span>(t_stats, <span class="at">breaks =</span> <span class="dv">20</span>, <span class="at">freq =</span> <span class="cn">FALSE</span>, <span class="at">col =</span> <span class="st">"lightblue"</span>,</span>
-<span id="cb29-399"><a href="#cb29-399" aria-hidden="true" tabindex="-1"></a>       <span class="at">main =</span> <span class="fu">sprintf</span>(<span class="st">"g = %s"</span>, g_label),</span>
-<span id="cb29-400"><a href="#cb29-400" aria-hidden="true" tabindex="-1"></a>       <span class="at">xlab =</span> <span class="st">"Studentized error"</span>)</span>
-<span id="cb29-401"><a href="#cb29-401" aria-hidden="true" tabindex="-1"></a>  <span class="fu">curve</span>(<span class="fu">dnorm</span>(x), <span class="at">add =</span> <span class="cn">TRUE</span>, <span class="at">col =</span> <span class="st">"red"</span>, <span class="at">lwd =</span> <span class="dv">2</span>)</span>
-<span id="cb29-402"><a href="#cb29-402" aria-hidden="true" tabindex="-1"></a>  <span class="fu">abline</span>(<span class="at">v =</span> <span class="dv">0</span>, <span class="at">lty =</span> <span class="dv">2</span>)</span>
-<span id="cb29-403"><a href="#cb29-403" aria-hidden="true" tabindex="-1"></a>}</span>
-<span id="cb29-404"><a href="#cb29-404" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb29-378"><a href="#cb29-378" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb29-379"><a href="#cb29-379" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: mc_hist</span></span>
+<span id="cb29-380"><a href="#cb29-380" aria-hidden="true" tabindex="-1"></a><span class="co">#| warning: false</span></span>
+<span id="cb29-381"><a href="#cb29-381" aria-hidden="true" tabindex="-1"></a><span class="co">#| cache: true</span></span>
+<span id="cb29-382"><a href="#cb29-382" aria-hidden="true" tabindex="-1"></a><span class="co">#| message: false</span></span>
+<span id="cb29-383"><a href="#cb29-383" aria-hidden="true" tabindex="-1"></a><span class="co">#| fig-cap: "Studentized statistics under clustered AIPW"</span></span>
+<span id="cb29-384"><a href="#cb29-384" aria-hidden="true" tabindex="-1"></a><span class="co">#| fig-height: 4</span></span>
+<span id="cb29-385"><a href="#cb29-385" aria-hidden="true" tabindex="-1"></a><span class="fu">par</span>(<span class="at">mfrow =</span> <span class="fu">c</span>(<span class="dv">1</span>, <span class="fu">length</span>(g_indices)), <span class="at">mar =</span> <span class="fu">c</span>(<span class="dv">3</span>, <span class="dv">3</span>, <span class="dv">2</span>, <span class="dv">1</span>))</span>
+<span id="cb29-386"><a href="#cb29-386" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> (j <span class="cf">in</span> <span class="fu">seq_along</span>(g_indices)) {</span>
+<span id="cb29-387"><a href="#cb29-387" aria-hidden="true" tabindex="-1"></a>  betas <span class="ot">&lt;-</span> int_results[, j, <span class="st">"beta"</span>]</span>
+<span id="cb29-388"><a href="#cb29-388" aria-hidden="true" tabindex="-1"></a>  ses <span class="ot">&lt;-</span> int_results[, j, <span class="st">"se"</span>]</span>
+<span id="cb29-389"><a href="#cb29-389" aria-hidden="true" tabindex="-1"></a>  valid <span class="ot">&lt;-</span> <span class="sc">!</span><span class="fu">is.nan</span>(betas) <span class="sc">&amp;</span> <span class="sc">!</span><span class="fu">is.nan</span>(ses) <span class="sc">&amp;</span> ses <span class="sc">&gt;</span> <span class="dv">0</span></span>
+<span id="cb29-390"><a href="#cb29-390" aria-hidden="true" tabindex="-1"></a>  t_stats <span class="ot">&lt;-</span> (betas[valid] <span class="sc">-</span> true_values[j]) <span class="sc">/</span> ses[valid]</span>
+<span id="cb29-391"><a href="#cb29-391" aria-hidden="true" tabindex="-1"></a>  g_label <span class="ot">&lt;-</span> <span class="fu">paste0</span>(<span class="st">"("</span>, <span class="fu">paste</span>(g_indices[[j]], <span class="at">collapse =</span> <span class="st">","</span>), <span class="st">")"</span>)</span>
+<span id="cb29-392"><a href="#cb29-392" aria-hidden="true" tabindex="-1"></a>  <span class="fu">hist</span>(t_stats, <span class="at">breaks =</span> <span class="dv">20</span>, <span class="at">freq =</span> <span class="cn">FALSE</span>, <span class="at">col =</span> <span class="st">"lightblue"</span>,</span>
+<span id="cb29-393"><a href="#cb29-393" aria-hidden="true" tabindex="-1"></a>       <span class="at">main =</span> <span class="fu">sprintf</span>(<span class="st">"g = %s"</span>, g_label),</span>
+<span id="cb29-394"><a href="#cb29-394" aria-hidden="true" tabindex="-1"></a>       <span class="at">xlab =</span> <span class="st">"Studentized error"</span>)</span>
+<span id="cb29-395"><a href="#cb29-395" aria-hidden="true" tabindex="-1"></a>  <span class="fu">curve</span>(<span class="fu">dnorm</span>(x), <span class="at">add =</span> <span class="cn">TRUE</span>, <span class="at">col =</span> <span class="st">"red"</span>, <span class="at">lwd =</span> <span class="dv">2</span>)</span>
+<span id="cb29-396"><a href="#cb29-396" aria-hidden="true" tabindex="-1"></a>  <span class="fu">abline</span>(<span class="at">v =</span> <span class="dv">0</span>, <span class="at">lty =</span> <span class="dv">2</span>)</span>
+<span id="cb29-397"><a href="#cb29-397" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb29-398"><a href="#cb29-398" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb29-399"><a href="#cb29-399" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb29-400"><a href="#cb29-400" aria-hidden="true" tabindex="-1"></a>The red curve gives the standard normal reference. Eight of the 100 statistics for zero exposure lie outside $<span class="co">[</span><span class="ot">-4,4</span><span class="co">]</span>$. We show the full range.</span>
+<span id="cb29-401"><a href="#cb29-401" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb29-402"><a href="#cb29-402" aria-hidden="true" tabindex="-1"></a><span class="fu">## What If You Ignore Interference?</span></span>
+<span id="cb29-403"><a href="#cb29-403" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb29-404"><a href="#cb29-404" aria-hidden="true" tabindex="-1"></a>If we omit the neighborhood exposure, what does ordinary AIPW estimate?</span>
 <span id="cb29-405"><a href="#cb29-405" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb29-406"><a href="#cb29-406" aria-hidden="true" tabindex="-1"></a>The red curve gives the standard normal reference. Eight of the 100 statistics for zero exposure lie outside $<span class="co">[</span><span class="ot">-4,4</span><span class="co">]</span>$. We show the full range.</span>
-<span id="cb29-407"><a href="#cb29-407" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb29-408"><a href="#cb29-408" aria-hidden="true" tabindex="-1"></a><span class="fu">## What If You Ignore Interference?</span></span>
-<span id="cb29-409"><a href="#cb29-409" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb29-410"><a href="#cb29-410" aria-hidden="true" tabindex="-1"></a>If we omit the neighborhood exposure, what does ordinary AIPW estimate?</span>
-<span id="cb29-411"><a href="#cb29-411" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb29-414"><a href="#cb29-414" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
-<span id="cb29-415"><a href="#cb29-415" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: ignore_interference</span></span>
-<span id="cb29-416"><a href="#cb29-416" aria-hidden="true" tabindex="-1"></a><span class="co">#| warning: false</span></span>
-<span id="cb29-417"><a href="#cb29-417" aria-hidden="true" tabindex="-1"></a><span class="co">#| cache: true</span></span>
-<span id="cb29-418"><a href="#cb29-418" aria-hidden="true" tabindex="-1"></a><span class="co">#| message: false</span></span>
-<span id="cb29-419"><a href="#cb29-419" aria-hidden="true" tabindex="-1"></a><span class="co"># Generate one dataset with interference</span></span>
-<span id="cb29-420"><a href="#cb29-420" aria-hidden="true" tabindex="-1"></a><span class="fu">set.seed</span>(<span class="dv">42</span>)</span>
-<span id="cb29-421"><a href="#cb29-421" aria-hidden="true" tabindex="-1"></a>cdata <span class="ot">&lt;-</span> <span class="fu">generate_fixed_cluster</span>(</span>
-<span id="cb29-422"><a href="#cb29-422" aria-hidden="true" tabindex="-1"></a>  <span class="at">clusters =</span> <span class="dv">200</span>,</span>
-<span id="cb29-423"><a href="#cb29-423" aria-hidden="true" tabindex="-1"></a>  <span class="at">group_struct =</span> <span class="fu">c</span>(<span class="dv">2</span>, <span class="dv">3</span>),</span>
-<span id="cb29-424"><a href="#cb29-424" aria-hidden="true" tabindex="-1"></a>  <span class="at">tau =</span> <span class="dv">1</span>,</span>
-<span id="cb29-425"><a href="#cb29-425" aria-hidden="true" tabindex="-1"></a>  <span class="at">gamma =</span> <span class="fu">c</span>(<span class="fl">0.5</span>, <span class="fl">0.1</span>)</span>
-<span id="cb29-426"><a href="#cb29-426" aria-hidden="true" tabindex="-1"></a>)</span>
-<span id="cb29-427"><a href="#cb29-427" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb29-428"><a href="#cb29-428" aria-hidden="true" tabindex="-1"></a><span class="co"># Naive: ignore clusters, treat as standard observational data</span></span>
-<span id="cb29-429"><a href="#cb29-429" aria-hidden="true" tabindex="-1"></a>obs_naive <span class="ot">&lt;-</span> <span class="fu">observational</span>(cdata<span class="sc">$</span>Y, cdata<span class="sc">$</span>Z, cdata<span class="sc">$</span>X)</span>
-<span id="cb29-430"><a href="#cb29-430" aria-hidden="true" tabindex="-1"></a>naive_ate <span class="ot">&lt;-</span> <span class="fu">est_via_aipw</span>(obs_naive)</span>
-<span id="cb29-431"><a href="#cb29-431" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb29-432"><a href="#cb29-432" aria-hidden="true" tabindex="-1"></a><span class="fu">cat</span>(<span class="st">"Naive AIPW (ignoring interference):"</span>, <span class="fu">round</span>(naive_ate<span class="sc">$</span>ate, <span class="dv">3</span>), <span class="st">"</span><span class="sc">\n</span><span class="st">"</span>)</span>
-<span id="cb29-433"><a href="#cb29-433" aria-hidden="true" tabindex="-1"></a><span class="fu">cat</span>(<span class="st">"SE:"</span>, <span class="fu">round</span>(naive_ate<span class="sc">$</span>se, <span class="dv">3</span>), <span class="st">"</span><span class="sc">\n\n</span><span class="st">"</span>)</span>
-<span id="cb29-434"><a href="#cb29-434" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb29-435"><a href="#cb29-435" aria-hidden="true" tabindex="-1"></a><span class="co"># Correct: use clustered estimator</span></span>
-<span id="cb29-436"><a href="#cb29-436" aria-hidden="true" tabindex="-1"></a>cl_obj <span class="ot">&lt;-</span> <span class="fu">clustered</span>(</span>
-<span id="cb29-437"><a href="#cb29-437" aria-hidden="true" tabindex="-1"></a>  <span class="at">Y =</span> cdata<span class="sc">$</span>Y, <span class="at">Z =</span> cdata<span class="sc">$</span>Z, <span class="at">X =</span> cdata<span class="sc">$</span>X,</span>
-<span id="cb29-438"><a href="#cb29-438" aria-hidden="true" tabindex="-1"></a>  <span class="at">cluster_labels =</span> cdata<span class="sc">$</span>cluster_labels,</span>
-<span id="cb29-439"><a href="#cb29-439" aria-hidden="true" tabindex="-1"></a>  <span class="at">group_labels =</span> cdata<span class="sc">$</span>group_labels,</span>
-<span id="cb29-440"><a href="#cb29-440" aria-hidden="true" tabindex="-1"></a>  <span class="at">ingroup_labels =</span> cdata<span class="sc">$</span>ingroup_labels,</span>
-<span id="cb29-441"><a href="#cb29-441" aria-hidden="true" tabindex="-1"></a>  <span class="at">n_matches =</span> <span class="dv">50</span></span>
-<span id="cb29-442"><a href="#cb29-442" aria-hidden="true" tabindex="-1"></a>)</span>
-<span id="cb29-443"><a href="#cb29-443" aria-hidden="true" tabindex="-1"></a>result <span class="ot">&lt;-</span> <span class="fu">est_via_aipw</span>(cl_obj)</span>
-<span id="cb29-444"><a href="#cb29-444" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb29-445"><a href="#cb29-445" aria-hidden="true" tabindex="-1"></a><span class="fu">cat</span>(<span class="st">"Clustered AIPW beta_g (group 0):</span><span class="sc">\n</span><span class="st">"</span>)</span>
-<span id="cb29-446"><a href="#cb29-446" aria-hidden="true" tabindex="-1"></a>valid <span class="ot">&lt;-</span> <span class="sc">!</span><span class="fu">is.nan</span>(result[[<span class="dv">1</span>]]<span class="sc">$</span>beta_g) <span class="sc">&amp;</span> result[[<span class="dv">1</span>]]<span class="sc">$</span>se <span class="sc">&gt;</span> <span class="dv">0</span></span>
-<span id="cb29-447"><a href="#cb29-447" aria-hidden="true" tabindex="-1"></a>df <span class="ot">&lt;-</span> <span class="fu">data.frame</span>(</span>
-<span id="cb29-448"><a href="#cb29-448" aria-hidden="true" tabindex="-1"></a>  <span class="at">g_index =</span> <span class="fu">which</span>(valid) <span class="sc">-</span> <span class="dv">1</span>,</span>
-<span id="cb29-449"><a href="#cb29-449" aria-hidden="true" tabindex="-1"></a>  <span class="at">beta_g =</span> <span class="fu">round</span>(result[[<span class="dv">1</span>]]<span class="sc">$</span>beta_g[valid], <span class="dv">3</span>),</span>
-<span id="cb29-450"><a href="#cb29-450" aria-hidden="true" tabindex="-1"></a>  <span class="at">se =</span> <span class="fu">round</span>(result[[<span class="dv">1</span>]]<span class="sc">$</span>se[valid], <span class="dv">3</span>)</span>
-<span id="cb29-451"><a href="#cb29-451" aria-hidden="true" tabindex="-1"></a>)</span>
-<span id="cb29-452"><a href="#cb29-452" aria-hidden="true" tabindex="-1"></a><span class="fu">print</span>(df, <span class="at">row.names =</span> <span class="cn">FALSE</span>)</span>
-<span id="cb29-453"><a href="#cb29-453" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb29-454"><a href="#cb29-454" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb29-455"><a href="#cb29-455" aria-hidden="true" tabindex="-1"></a>With correct nuisance models for the reduced data, the ordinary AIPW target standardizes the two observed conditional means over individual covariates. The means can mix different neighborhood distributions and different cluster covariates. Here ordinary AIPW uses only individual covariates. It omits cluster means that enter treatment and outcome. Adequate adjustment and a common conditional distribution of neighborhoods across arms would suffice for an interpretation as an average of fixed-neighborhood direct effects.</span>
-<span id="cb29-456"><a href="#cb29-456" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb29-457"><a href="#cb29-457" aria-hidden="true" tabindex="-1"></a><span class="fu">## Summary</span></span>
-<span id="cb29-458"><a href="#cb29-458" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb29-459"><a href="#cb29-459" aria-hidden="true" tabindex="-1"></a>Partial interference confines spillovers to clusters. We also chose to summarize other assignments by group counts. A direct effect holds those counts fixed. In small samples we need to count the distinct clusters behind each fitted outcome model as well as check the weights.</span>
+<span id="cb29-408"><a href="#cb29-408" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb29-409"><a href="#cb29-409" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: ignore_interference</span></span>
+<span id="cb29-410"><a href="#cb29-410" aria-hidden="true" tabindex="-1"></a><span class="co">#| warning: false</span></span>
+<span id="cb29-411"><a href="#cb29-411" aria-hidden="true" tabindex="-1"></a><span class="co">#| cache: true</span></span>
+<span id="cb29-412"><a href="#cb29-412" aria-hidden="true" tabindex="-1"></a><span class="co">#| message: false</span></span>
+<span id="cb29-413"><a href="#cb29-413" aria-hidden="true" tabindex="-1"></a><span class="co"># Generate one dataset with interference</span></span>
+<span id="cb29-414"><a href="#cb29-414" aria-hidden="true" tabindex="-1"></a><span class="fu">set.seed</span>(<span class="dv">42</span>)</span>
+<span id="cb29-415"><a href="#cb29-415" aria-hidden="true" tabindex="-1"></a>cdata <span class="ot">&lt;-</span> <span class="fu">generate_fixed_cluster</span>(</span>
+<span id="cb29-416"><a href="#cb29-416" aria-hidden="true" tabindex="-1"></a>  <span class="at">clusters =</span> <span class="dv">200</span>,</span>
+<span id="cb29-417"><a href="#cb29-417" aria-hidden="true" tabindex="-1"></a>  <span class="at">group_struct =</span> <span class="fu">c</span>(<span class="dv">2</span>, <span class="dv">3</span>),</span>
+<span id="cb29-418"><a href="#cb29-418" aria-hidden="true" tabindex="-1"></a>  <span class="at">tau =</span> <span class="dv">1</span>,</span>
+<span id="cb29-419"><a href="#cb29-419" aria-hidden="true" tabindex="-1"></a>  <span class="at">gamma =</span> <span class="fu">c</span>(<span class="fl">0.5</span>, <span class="fl">0.1</span>)</span>
+<span id="cb29-420"><a href="#cb29-420" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb29-421"><a href="#cb29-421" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb29-422"><a href="#cb29-422" aria-hidden="true" tabindex="-1"></a><span class="co"># Naive: ignore clusters, treat as standard observational data</span></span>
+<span id="cb29-423"><a href="#cb29-423" aria-hidden="true" tabindex="-1"></a>obs_naive <span class="ot">&lt;-</span> <span class="fu">observational</span>(cdata<span class="sc">$</span>Y, cdata<span class="sc">$</span>Z, cdata<span class="sc">$</span>X)</span>
+<span id="cb29-424"><a href="#cb29-424" aria-hidden="true" tabindex="-1"></a>naive_ate <span class="ot">&lt;-</span> <span class="fu">est_via_aipw</span>(obs_naive)</span>
+<span id="cb29-425"><a href="#cb29-425" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb29-426"><a href="#cb29-426" aria-hidden="true" tabindex="-1"></a><span class="fu">cat</span>(<span class="st">"Naive AIPW (ignoring interference):"</span>, <span class="fu">round</span>(naive_ate<span class="sc">$</span>ate, <span class="dv">3</span>), <span class="st">"</span><span class="sc">\n</span><span class="st">"</span>)</span>
+<span id="cb29-427"><a href="#cb29-427" aria-hidden="true" tabindex="-1"></a><span class="fu">cat</span>(<span class="st">"SE:"</span>, <span class="fu">round</span>(naive_ate<span class="sc">$</span>se, <span class="dv">3</span>), <span class="st">"</span><span class="sc">\n\n</span><span class="st">"</span>)</span>
+<span id="cb29-428"><a href="#cb29-428" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb29-429"><a href="#cb29-429" aria-hidden="true" tabindex="-1"></a><span class="co"># Correct: use clustered estimator</span></span>
+<span id="cb29-430"><a href="#cb29-430" aria-hidden="true" tabindex="-1"></a>cl_obj <span class="ot">&lt;-</span> <span class="fu">clustered</span>(</span>
+<span id="cb29-431"><a href="#cb29-431" aria-hidden="true" tabindex="-1"></a>  <span class="at">Y =</span> cdata<span class="sc">$</span>Y, <span class="at">Z =</span> cdata<span class="sc">$</span>Z, <span class="at">X =</span> cdata<span class="sc">$</span>X,</span>
+<span id="cb29-432"><a href="#cb29-432" aria-hidden="true" tabindex="-1"></a>  <span class="at">cluster_labels =</span> cdata<span class="sc">$</span>cluster_labels,</span>
+<span id="cb29-433"><a href="#cb29-433" aria-hidden="true" tabindex="-1"></a>  <span class="at">group_labels =</span> cdata<span class="sc">$</span>group_labels,</span>
+<span id="cb29-434"><a href="#cb29-434" aria-hidden="true" tabindex="-1"></a>  <span class="at">ingroup_labels =</span> cdata<span class="sc">$</span>ingroup_labels,</span>
+<span id="cb29-435"><a href="#cb29-435" aria-hidden="true" tabindex="-1"></a>  <span class="at">n_matches =</span> <span class="dv">50</span></span>
+<span id="cb29-436"><a href="#cb29-436" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb29-437"><a href="#cb29-437" aria-hidden="true" tabindex="-1"></a>result <span class="ot">&lt;-</span> <span class="fu">est_via_aipw</span>(cl_obj)</span>
+<span id="cb29-438"><a href="#cb29-438" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb29-439"><a href="#cb29-439" aria-hidden="true" tabindex="-1"></a><span class="fu">cat</span>(<span class="st">"Clustered AIPW beta_g (group 0):</span><span class="sc">\n</span><span class="st">"</span>)</span>
+<span id="cb29-440"><a href="#cb29-440" aria-hidden="true" tabindex="-1"></a>valid <span class="ot">&lt;-</span> <span class="sc">!</span><span class="fu">is.nan</span>(result[[<span class="dv">1</span>]]<span class="sc">$</span>beta_g) <span class="sc">&amp;</span> result[[<span class="dv">1</span>]]<span class="sc">$</span>se <span class="sc">&gt;</span> <span class="dv">0</span></span>
+<span id="cb29-441"><a href="#cb29-441" aria-hidden="true" tabindex="-1"></a>df <span class="ot">&lt;-</span> <span class="fu">data.frame</span>(</span>
+<span id="cb29-442"><a href="#cb29-442" aria-hidden="true" tabindex="-1"></a>  <span class="at">g_index =</span> <span class="fu">which</span>(valid) <span class="sc">-</span> <span class="dv">1</span>,</span>
+<span id="cb29-443"><a href="#cb29-443" aria-hidden="true" tabindex="-1"></a>  <span class="at">beta_g =</span> <span class="fu">round</span>(result[[<span class="dv">1</span>]]<span class="sc">$</span>beta_g[valid], <span class="dv">3</span>),</span>
+<span id="cb29-444"><a href="#cb29-444" aria-hidden="true" tabindex="-1"></a>  <span class="at">se =</span> <span class="fu">round</span>(result[[<span class="dv">1</span>]]<span class="sc">$</span>se[valid], <span class="dv">3</span>)</span>
+<span id="cb29-445"><a href="#cb29-445" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb29-446"><a href="#cb29-446" aria-hidden="true" tabindex="-1"></a><span class="fu">print</span>(df, <span class="at">row.names =</span> <span class="cn">FALSE</span>)</span>
+<span id="cb29-447"><a href="#cb29-447" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb29-448"><a href="#cb29-448" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb29-449"><a href="#cb29-449" aria-hidden="true" tabindex="-1"></a>Suppose we get both nuisance regressions right for the variables we keep. We then average the two observed conditional means over the same distribution of individual covariates. What about the neighbors? Even for two people with identical covariates we may be averaging over different neighborhoods and different cluster covariates in the two treatment arms. In our example we left out the cluster means that enter both treatment and outcome. If we adjusted adequately and the conditional distribution of neighborhoods were the same in both arms, we could interpret the contrast as an average of direct effects at fixed neighborhoods.</span>
+<span id="cb29-450"><a href="#cb29-450" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb29-451"><a href="#cb29-451" aria-hidden="true" tabindex="-1"></a><span class="fu">## Summary</span></span>
+<span id="cb29-452"><a href="#cb29-452" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb29-453"><a href="#cb29-453" aria-hidden="true" tabindex="-1"></a>We allow people to affect others in their own cluster only. We made a further choice when we counted treated neighbors separately for each group. For a direct effect we change a person's treatment and leave those counts alone. How many different clusters did we actually use to fit each outcome regression? In a small sample we would check that along with the weights.</span>
 </code></pre></div><button title="Copy to Clipboard" class="code-copy-button" data-in-quarto-modal=""><i class="bi"></i></button></div>
 </div></div></div></div></div>
 </div> <!-- /content -->

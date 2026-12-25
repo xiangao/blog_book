@@ -598,7 +598,7 @@ window.Quarto = {
 </header><section id="poisson-with-exposure-or-poisson-rate" class="level2" data-number="25.1"><h2 data-number="25.1" class="anchored" data-anchor-id="poisson-with-exposure-or-poisson-rate">
 <span class="header-section-number">25.1</span> Poisson with exposure or Poisson rate</h2>
 <p>Poisson models for count data often arise when units are observed for different lengths of time. A hospital admission count for a patient followed for 30 days is not directly comparable to a count for a patient followed for 365 days. The natural quantity of interest is the <em>rate</em> — admissions per unit time — not the raw count.</p>
-<p>There are three related but distinct specifications, each making a different assumption:</p>
+<p>We can incorporate exposure in a Poisson regression in three ways, with different assumptions.</p>
 <p><strong>Model 1 — Poisson with offset (rate model):</strong></p>
 <p><span id="eq-poisson-exposure-1"><span class="math display">\[\log\!\bigl(E[Y\mid X,t]/t\bigr) = \beta_0 + \beta_1 X \tag{25.1}\]</span></span></p>
 <p>For <span class="math inline">\(t&gt;0\)</span> this fixes the coefficient of <span class="math inline">\(\log t\)</span> at one in the log count mean. Expected counts are proportional to exposure at each <span class="math inline">\(X\)</span>.</p>
@@ -607,7 +607,7 @@ window.Quarto = {
 <p>Conditional on exposure the rate has discrete support <span class="math inline">\(0,1/t,2/t,\ldots\)</span>. Under a Poisson count model with conditional mean <span class="math inline">\(\lambda\)</span> its variance is <span class="math inline">\(\lambda/t^2\)</span>, equal to its mean divided by <span class="math inline">\(t\)</span>. We can use a quasi-likelihood for the rate.</p>
 <p>Let <span class="math inline">\(X_i\)</span> now include the constant. Weighting by exposure gives</p>
 <p><span class="math display">\[ \sum_i t_i X_i\{Y_i/t_i-\exp(X_i'\beta)\}=\sum_i X_i\{Y_i-t_i\exp(X_i'\beta)\}. \]</span></p>
-<p>The weighted rate and offset count fits have identical scores and derivatives. Their sandwich covariance estimates agree with the same observations and corrections. Robust standard errors alone leave the unweighted score unchanged.</p>
+<p>We’ve just canceled the exposure in the denominator against the weight. So we get the very same score and derivatives as we did with the offset. On the same sample, with the same corrections, even the sandwich covariance matrices agree. What if we left off the weights and just asked for robust standard errors? We’d still be solving the unweighted equation.</p>
 <p><strong>Model 3 — Unconstrained log-exposure:</strong></p>
 <p><span id="eq-poisson-exposure-3"><span class="math display">\[\log E[Y\mid X,t] = \beta_0 + \beta_1 X + \gamma \log t \tag{25.3}\]</span></span></p>
 <p>We test <span class="math inline">\(H_0:\gamma=1\)</span>. Counts grow sublinearly when <span class="math inline">\(0&lt;\gamma&lt;1\)</span>. A negative elasticity implies a declining mean count.</p>
@@ -805,7 +805,7 @@ window.Quarto = {
 </tr>
 </tbody>
 </table>
-<p>Base the exposure model on how counts accumulate over time. The default coefficient test in Model 3 uses a null of zero. For the offset restriction, compare the estimate and its uncertainty with one. Failure to reject leaves other elasticities possible.</p>
+<p>Do we expect twice as many admissions if we follow somebody twice as long? Look at the test for the exposure coefficient in Model 3. What’s being tested there is whether the coefficient is zero. For the offset we want to see how far the estimate is from one given its standard error. Of course we could fail to reject one and still have room for other elasticities.</p>
 <!-- see-also-footer -->
 <p><em>Systematic treatment: <a href="https://xiangao.github.io/causal_econometrics_guide/poisson-iv.html">R</a> · <a href="https://xiangao.github.io/causal_econometrics_julia/poisson-iv.html">Julia</a>.</em></p>
 
@@ -1286,185 +1286,184 @@ window.Quarto = {
 <span id="cb15-11"><a href="#cb15-11" aria-hidden="true" tabindex="-1"></a>natural quantity of interest is the *rate* — admissions per unit time — not</span>
 <span id="cb15-12"><a href="#cb15-12" aria-hidden="true" tabindex="-1"></a>the raw count.</span>
 <span id="cb15-13"><a href="#cb15-13" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb15-14"><a href="#cb15-14" aria-hidden="true" tabindex="-1"></a>There are three related but distinct specifications, each making a different</span>
-<span id="cb15-15"><a href="#cb15-15" aria-hidden="true" tabindex="-1"></a>assumption:</span>
-<span id="cb15-16"><a href="#cb15-16" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb15-17"><a href="#cb15-17" aria-hidden="true" tabindex="-1"></a>**Model 1 — Poisson with offset (rate model):**</span>
-<span id="cb15-18"><a href="#cb15-18" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb15-19"><a href="#cb15-19" aria-hidden="true" tabindex="-1"></a>$$\log<span class="sc">\!</span>\bigl(E<span class="co">[</span><span class="ot">Y\mid X,t</span><span class="co">]</span>/t\bigr) = \beta_0 + \beta_1 X$$ {#eq-poisson-exposure-1}</span>
-<span id="cb15-20"><a href="#cb15-20" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb15-21"><a href="#cb15-21" aria-hidden="true" tabindex="-1"></a>For $t&gt;0$ this fixes the coefficient of $\log t$ at one in the log count mean. Expected counts are proportional to exposure at each $X$.</span>
-<span id="cb15-22"><a href="#cb15-22" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb15-23"><a href="#cb15-23" aria-hidden="true" tabindex="-1"></a>**Model 2 — Poisson on the ratio $Y/t$:**</span>
-<span id="cb15-24"><a href="#cb15-24" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb15-25"><a href="#cb15-25" aria-hidden="true" tabindex="-1"></a>$$\log E<span class="co">[</span><span class="ot">Y/t\mid X,t</span><span class="co">]</span> = \beta_0 + \beta_1 X$$ {#eq-poisson-exposure-2}</span>
-<span id="cb15-26"><a href="#cb15-26" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb15-27"><a href="#cb15-27" aria-hidden="true" tabindex="-1"></a>Conditional on exposure the rate has discrete support $0,1/t,2/t,\ldots$. Under a Poisson count model with conditional mean $\lambda$ its variance is $\lambda/t^2$, equal to its mean divided by $t$. We can use a quasi-likelihood for the rate.</span>
-<span id="cb15-28"><a href="#cb15-28" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb15-29"><a href="#cb15-29" aria-hidden="true" tabindex="-1"></a>Let $X_i$ now include the constant. Weighting by exposure gives</span>
-<span id="cb15-30"><a href="#cb15-30" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb15-31"><a href="#cb15-31" aria-hidden="true" tabindex="-1"></a>$$ \sum_i t_i X_i<span class="sc">\{</span>Y_i/t_i-\exp(X_i'\beta)<span class="sc">\}</span>=\sum_i X_i<span class="sc">\{</span>Y_i-t_i\exp(X_i'\beta)<span class="sc">\}</span>. $$</span>
-<span id="cb15-32"><a href="#cb15-32" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb15-33"><a href="#cb15-33" aria-hidden="true" tabindex="-1"></a>The weighted rate and offset count fits have identical scores and derivatives. Their sandwich covariance estimates agree with the same observations and corrections. Robust standard errors alone leave the unweighted score unchanged.</span>
-<span id="cb15-34"><a href="#cb15-34" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb15-35"><a href="#cb15-35" aria-hidden="true" tabindex="-1"></a>**Model 3 — Unconstrained log-exposure:**</span>
-<span id="cb15-36"><a href="#cb15-36" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb15-37"><a href="#cb15-37" aria-hidden="true" tabindex="-1"></a>$$\log E<span class="co">[</span><span class="ot">Y\mid X,t</span><span class="co">]</span> = \beta_0 + \beta_1 X + \gamma \log t$$ {#eq-poisson-exposure-3}</span>
-<span id="cb15-38"><a href="#cb15-38" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb15-39"><a href="#cb15-39" aria-hidden="true" tabindex="-1"></a>We test $H_0:\gamma=1$. Counts grow sublinearly when $0&lt;\gamma&lt;1$. A negative elasticity implies a declining mean count.</span>
-<span id="cb15-40"><a href="#cb15-40" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb15-41"><a href="#cb15-41" aria-hidden="true" tabindex="-1"></a><span class="fu">## Simulation</span></span>
-<span id="cb15-42"><a href="#cb15-42" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb15-45"><a href="#cb15-45" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
-<span id="cb15-46"><a href="#cb15-46" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: sim-data</span></span>
-<span id="cb15-47"><a href="#cb15-47" aria-hidden="true" tabindex="-1"></a><span class="co">#| cache: true</span></span>
-<span id="cb15-48"><a href="#cb15-48" aria-hidden="true" tabindex="-1"></a><span class="co">#| warning: false</span></span>
-<span id="cb15-49"><a href="#cb15-49" aria-hidden="true" tabindex="-1"></a><span class="co">#| message: false</span></span>
-<span id="cb15-50"><a href="#cb15-50" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb15-51"><a href="#cb15-51" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(tidyverse)</span>
-<span id="cb15-52"><a href="#cb15-52" aria-hidden="true" tabindex="-1"></a><span class="fu">set.seed</span>(<span class="dv">42</span>)</span>
-<span id="cb15-53"><a href="#cb15-53" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb15-54"><a href="#cb15-54" aria-hidden="true" tabindex="-1"></a>n <span class="ot">&lt;-</span> <span class="dv">800</span></span>
-<span id="cb15-55"><a href="#cb15-55" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb15-56"><a href="#cb15-56" aria-hidden="true" tabindex="-1"></a><span class="co"># Simulate a health study: count of adverse events</span></span>
-<span id="cb15-57"><a href="#cb15-57" aria-hidden="true" tabindex="-1"></a><span class="co"># Covariate: age group (0 = younger, 1 = older)</span></span>
-<span id="cb15-58"><a href="#cb15-58" aria-hidden="true" tabindex="-1"></a>age_old <span class="ot">&lt;-</span> <span class="fu">rbinom</span>(n, <span class="dv">1</span>, <span class="fl">0.45</span>)</span>
-<span id="cb15-59"><a href="#cb15-59" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb15-60"><a href="#cb15-60" aria-hidden="true" tabindex="-1"></a><span class="co"># Exposure in days, in weekly steps from 7 through 364</span></span>
-<span id="cb15-61"><a href="#cb15-61" aria-hidden="true" tabindex="-1"></a>exposure <span class="ot">&lt;-</span> <span class="fu">sample</span>(<span class="fu">seq</span>(<span class="dv">7</span>, <span class="dv">365</span>, <span class="at">by =</span> <span class="dv">7</span>), n, <span class="at">replace =</span> <span class="cn">TRUE</span>)</span>
-<span id="cb15-62"><a href="#cb15-62" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb15-63"><a href="#cb15-63" aria-hidden="true" tabindex="-1"></a><span class="co"># True model: rate = exp(-3 + 1.2 * age_old)</span></span>
-<span id="cb15-64"><a href="#cb15-64" aria-hidden="true" tabindex="-1"></a><span class="co"># Count ~ Poisson(rate * exposure)</span></span>
-<span id="cb15-65"><a href="#cb15-65" aria-hidden="true" tabindex="-1"></a>true_rate <span class="ot">&lt;-</span> <span class="fu">exp</span>(<span class="sc">-</span><span class="dv">3</span> <span class="sc">+</span> <span class="fl">1.2</span> <span class="sc">*</span> age_old)</span>
-<span id="cb15-66"><a href="#cb15-66" aria-hidden="true" tabindex="-1"></a>count <span class="ot">&lt;-</span> <span class="fu">rpois</span>(n, <span class="at">lambda =</span> true_rate <span class="sc">*</span> exposure)</span>
-<span id="cb15-67"><a href="#cb15-67" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb15-68"><a href="#cb15-68" aria-hidden="true" tabindex="-1"></a>df <span class="ot">&lt;-</span> <span class="fu">data.frame</span>(count, age_old, exposure, <span class="at">log_exposure =</span> <span class="fu">log</span>(exposure))</span>
-<span id="cb15-69"><a href="#cb15-69" aria-hidden="true" tabindex="-1"></a><span class="fu">summary</span>(df[, <span class="fu">c</span>(<span class="st">"count"</span>, <span class="st">"exposure"</span>)])</span>
-<span id="cb15-70"><a href="#cb15-70" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb15-71"><a href="#cb15-71" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb15-72"><a href="#cb15-72" aria-hidden="true" tabindex="-1"></a>We simulate $n = 800$ patients. Age group is</span>
-<span id="cb15-73"><a href="#cb15-73" aria-hidden="true" tabindex="-1"></a>$\text{age<span class="sc">\_</span>old} \sim \text{Bernoulli}(0.45)$, and exposure is days under</span>
-<span id="cb15-74"><a href="#cb15-74" aria-hidden="true" tabindex="-1"></a>observation, drawn uniformly from the weekly grid 7 to 364 and independently of</span>
-<span id="cb15-75"><a href="#cb15-75" aria-hidden="true" tabindex="-1"></a>age. The event rate is $\exp(-3 + 1.2\,\text{age<span class="sc">\_</span>old})$ per day and the count</span>
-<span id="cb15-76"><a href="#cb15-76" aria-hidden="true" tabindex="-1"></a>is $\text{Poisson}(\text{rate} \times \text{exposure})$, so the true intercept</span>
-<span id="cb15-77"><a href="#cb15-77" aria-hidden="true" tabindex="-1"></a>is $-3$, the true age effect is 1.2, and the true exposure elasticity is</span>
-<span id="cb15-78"><a href="#cb15-78" aria-hidden="true" tabindex="-1"></a>$\gamma = 1$ by construction.</span>
-<span id="cb15-79"><a href="#cb15-79" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb15-80"><a href="#cb15-80" aria-hidden="true" tabindex="-1"></a>The data has a wide range of exposure times --- 7 to 364 days, median 196, with</span>
-<span id="cb15-81"><a href="#cb15-81" aria-hidden="true" tabindex="-1"></a>counts from 0 to 71 and a mean of 19. Exposure is drawn independently of age,</span>
-<span id="cb15-82"><a href="#cb15-82" aria-hidden="true" tabindex="-1"></a>so $E<span class="co">[</span><span class="ot">Y \mid \text{age\_old}</span><span class="co">]</span> = E<span class="co">[</span><span class="ot">t</span><span class="co">]</span>\exp(\beta_0 + \beta_1 \text{age<span class="sc">\_</span>old})$:</span>
-<span id="cb15-83"><a href="#cb15-83" aria-hidden="true" tabindex="-1"></a>omitting exposure changes the population intercept and conditional variance. The age slope still converges to 1.2. In this sample mean exposure is 193.91 days for younger patients and 191.55 for older patients. Omitting exposure adds the log of the older-to-younger ratio, about $-0.01225$, to the fitted offset slope.</span>
-<span id="cb15-84"><a href="#cb15-84" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb15-85"><a href="#cb15-85" aria-hidden="true" tabindex="-1"></a><span class="fu">## Fitting the three models</span></span>
-<span id="cb15-86"><a href="#cb15-86" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb15-89"><a href="#cb15-89" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
-<span id="cb15-90"><a href="#cb15-90" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: fit-models</span></span>
-<span id="cb15-91"><a href="#cb15-91" aria-hidden="true" tabindex="-1"></a><span class="co">#| cache: true</span></span>
-<span id="cb15-92"><a href="#cb15-92" aria-hidden="true" tabindex="-1"></a><span class="co">#| warning: false</span></span>
-<span id="cb15-93"><a href="#cb15-93" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb15-94"><a href="#cb15-94" aria-hidden="true" tabindex="-1"></a><span class="co"># Model 1: offset — coefficient on log(exposure) constrained to 1</span></span>
-<span id="cb15-95"><a href="#cb15-95" aria-hidden="true" tabindex="-1"></a>m1 <span class="ot">&lt;-</span> <span class="fu">glm</span>(count <span class="sc">~</span> age_old <span class="sc">+</span> <span class="fu">offset</span>(<span class="fu">log</span>(exposure)),</span>
-<span id="cb15-96"><a href="#cb15-96" aria-hidden="true" tabindex="-1"></a>          <span class="at">family =</span> poisson, <span class="at">data =</span> df)</span>
-<span id="cb15-97"><a href="#cb15-97" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb15-98"><a href="#cb15-98" aria-hidden="true" tabindex="-1"></a><span class="co"># Model 2 and its exposure-weighted version</span></span>
-<span id="cb15-99"><a href="#cb15-99" aria-hidden="true" tabindex="-1"></a>df<span class="sc">$</span>rate <span class="ot">&lt;-</span> df<span class="sc">$</span>count <span class="sc">/</span> df<span class="sc">$</span>exposure</span>
-<span id="cb15-100"><a href="#cb15-100" aria-hidden="true" tabindex="-1"></a>m2 <span class="ot">&lt;-</span> <span class="fu">glm</span>(rate <span class="sc">~</span> age_old, <span class="at">family =</span> <span class="fu">quasipoisson</span>(), <span class="at">data =</span> df)</span>
-<span id="cb15-101"><a href="#cb15-101" aria-hidden="true" tabindex="-1"></a>mw <span class="ot">&lt;-</span> <span class="fu">update</span>(m2, <span class="at">weights =</span> exposure)</span>
-<span id="cb15-102"><a href="#cb15-102" aria-hidden="true" tabindex="-1"></a><span class="fu">stopifnot</span>(<span class="fu">isTRUE</span>(<span class="fu">all.equal</span>(<span class="fu">coef</span>(mw), <span class="fu">coef</span>(m1), <span class="at">tolerance =</span> <span class="fl">1e-7</span>)))</span>
-<span id="cb15-103"><a href="#cb15-103" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb15-104"><a href="#cb15-104" aria-hidden="true" tabindex="-1"></a><span class="co"># Model 3: log(exposure) as a free covariate</span></span>
-<span id="cb15-105"><a href="#cb15-105" aria-hidden="true" tabindex="-1"></a>m3 <span class="ot">&lt;-</span> <span class="fu">glm</span>(count <span class="sc">~</span> age_old <span class="sc">+</span> log_exposure,</span>
-<span id="cb15-106"><a href="#cb15-106" aria-hidden="true" tabindex="-1"></a>          <span class="at">family =</span> poisson, <span class="at">data =</span> df)</span>
-<span id="cb15-107"><a href="#cb15-107" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb15-108"><a href="#cb15-108" aria-hidden="true" tabindex="-1"></a><span class="co"># Collect coefficients</span></span>
-<span id="cb15-109"><a href="#cb15-109" aria-hidden="true" tabindex="-1"></a>results <span class="ot">&lt;-</span> <span class="fu">data.frame</span>(</span>
-<span id="cb15-110"><a href="#cb15-110" aria-hidden="true" tabindex="-1"></a>  <span class="at">Model =</span> <span class="fu">c</span>(<span class="st">"1. Offset (constrained γ=1)"</span>,</span>
-<span id="cb15-111"><a href="#cb15-111" aria-hidden="true" tabindex="-1"></a>            <span class="st">"2. Rate Y/t as response"</span>,</span>
-<span id="cb15-112"><a href="#cb15-112" aria-hidden="true" tabindex="-1"></a>            <span class="st">"3. Unconstrained log(t)"</span>),</span>
-<span id="cb15-113"><a href="#cb15-113" aria-hidden="true" tabindex="-1"></a>  <span class="at">Intercept =</span> <span class="fu">c</span>(<span class="fu">coef</span>(m1)[<span class="dv">1</span>], <span class="fu">coef</span>(m2)[<span class="dv">1</span>], <span class="fu">coef</span>(m3)[<span class="dv">1</span>]),</span>
-<span id="cb15-114"><a href="#cb15-114" aria-hidden="true" tabindex="-1"></a>  <span class="at">age_old   =</span> <span class="fu">c</span>(<span class="fu">coef</span>(m1)[<span class="dv">2</span>], <span class="fu">coef</span>(m2)[<span class="dv">2</span>], <span class="fu">coef</span>(m3)[<span class="dv">2</span>]),</span>
-<span id="cb15-115"><a href="#cb15-115" aria-hidden="true" tabindex="-1"></a>  <span class="at">gamma_log_t =</span> <span class="fu">c</span>(<span class="dv">1</span>, <span class="cn">NA</span>, <span class="fu">coef</span>(m3)[<span class="dv">3</span>])</span>
-<span id="cb15-116"><a href="#cb15-116" aria-hidden="true" tabindex="-1"></a>)</span>
-<span id="cb15-117"><a href="#cb15-117" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb15-118"><a href="#cb15-118" aria-hidden="true" tabindex="-1"></a>knitr<span class="sc">::</span><span class="fu">kable</span>(results, <span class="at">digits =</span> <span class="dv">3</span>,</span>
-<span id="cb15-119"><a href="#cb15-119" aria-hidden="true" tabindex="-1"></a>  <span class="at">caption =</span> <span class="st">"Coefficient estimates: true intercept = −3, true age effect = 1.2, true γ = 1"</span>)</span>
-<span id="cb15-120"><a href="#cb15-120" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb15-121"><a href="#cb15-121" aria-hidden="true" tabindex="-1"></a>exposure_test <span class="ot">&lt;-</span> <span class="cf">function</span>(fit) {</span>
-<span id="cb15-122"><a href="#cb15-122" aria-hidden="true" tabindex="-1"></a>  g <span class="ot">&lt;-</span> <span class="fu">coef</span>(fit)[[<span class="st">"log_exposure"</span>]]</span>
-<span id="cb15-123"><a href="#cb15-123" aria-hidden="true" tabindex="-1"></a>  se <span class="ot">&lt;-</span> <span class="fu">summary</span>(fit)<span class="sc">$</span>coefficients[<span class="st">"log_exposure"</span>, <span class="dv">2</span>]</span>
-<span id="cb15-124"><a href="#cb15-124" aria-hidden="true" tabindex="-1"></a>  <span class="fu">c</span>(<span class="at">gamma =</span> g, <span class="at">se =</span> se, <span class="at">lower =</span> g <span class="sc">-</span> <span class="fu">qnorm</span>(.<span class="dv">975</span>)<span class="sc">*</span>se,</span>
-<span id="cb15-125"><a href="#cb15-125" aria-hidden="true" tabindex="-1"></a>    <span class="at">upper =</span> g <span class="sc">+</span> <span class="fu">qnorm</span>(.<span class="dv">975</span>)<span class="sc">*</span>se, <span class="at">p =</span> <span class="dv">2</span><span class="sc">*</span><span class="fu">pnorm</span>(<span class="sc">-</span><span class="fu">abs</span>((g<span class="dv">-1</span>)<span class="sc">/</span>se)))</span>
-<span id="cb15-126"><a href="#cb15-126" aria-hidden="true" tabindex="-1"></a>}</span>
-<span id="cb15-127"><a href="#cb15-127" aria-hidden="true" tabindex="-1"></a><span class="fu">exposure_test</span>(m3)</span>
-<span id="cb15-128"><a href="#cb15-128" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb15-129"><a href="#cb15-129" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb15-130"><a href="#cb15-130" aria-hidden="true" tabindex="-1"></a>The offset and weighted rate slopes are both 1.212. The unweighted rate fit gives 1.176 because each row gets the same weight. The unrestricted elasticity is 0.9618 with standard error 0.01684. The 95% interval is <span class="co">[</span><span class="ot">0.9288, 0.9948</span><span class="co">]</span>. We reject the true null of proportionality at 5% in this draw ($p=0.0232$).</span>
-<span id="cb15-131"><a href="#cb15-131" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb15-132"><a href="#cb15-132" aria-hidden="true" tabindex="-1"></a>For a fixed exposure coefficient $s$ the age slope is the difference in the logs of total counts divided by total $t^s$ in each group. Its derivative is the younger group's weighted mean of $\log t$ minus the older group's, with weights $t^s$. At $s=1$ these means are 5.42967 and 5.42504. This explains the small change in the fitted age coefficient when we free the exposure coefficient.</span>
-<span id="cb15-133"><a href="#cb15-133" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb15-134"><a href="#cb15-134" aria-hidden="true" tabindex="-1"></a><span class="fu">## When $\gamma \ne 1$</span></span>
-<span id="cb15-135"><a href="#cb15-135" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb15-136"><a href="#cb15-136" aria-hidden="true" tabindex="-1"></a>We keep age and exposure fixed and draw new counts with elasticity $\gamma=0.6$. Doubling exposure now multiplies the conditional mean by $2^{0.6}\simeq1.516$.</span>
-<span id="cb15-137"><a href="#cb15-137" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb15-140"><a href="#cb15-140" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
-<span id="cb15-141"><a href="#cb15-141" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: nonlinear-exposure</span></span>
-<span id="cb15-142"><a href="#cb15-142" aria-hidden="true" tabindex="-1"></a><span class="co">#| cache: true</span></span>
-<span id="cb15-143"><a href="#cb15-143" aria-hidden="true" tabindex="-1"></a><span class="co">#| warning: false</span></span>
-<span id="cb15-144"><a href="#cb15-144" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb15-145"><a href="#cb15-145" aria-hidden="true" tabindex="-1"></a>count2 <span class="ot">&lt;-</span> <span class="fu">rpois</span>(n, <span class="at">lambda =</span> true_rate <span class="sc">*</span> exposure<span class="sc">^</span><span class="fl">0.6</span>)</span>
-<span id="cb15-146"><a href="#cb15-146" aria-hidden="true" tabindex="-1"></a>df2 <span class="ot">&lt;-</span> <span class="fu">data.frame</span>(count2, age_old, exposure, <span class="at">log_exposure =</span> <span class="fu">log</span>(exposure))</span>
-<span id="cb15-147"><a href="#cb15-147" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb15-148"><a href="#cb15-148" aria-hidden="true" tabindex="-1"></a>m1b <span class="ot">&lt;-</span> <span class="fu">glm</span>(count2 <span class="sc">~</span> age_old <span class="sc">+</span> <span class="fu">offset</span>(<span class="fu">log</span>(exposure)),</span>
-<span id="cb15-149"><a href="#cb15-149" aria-hidden="true" tabindex="-1"></a>           <span class="at">family =</span> poisson, <span class="at">data =</span> df2)</span>
-<span id="cb15-150"><a href="#cb15-150" aria-hidden="true" tabindex="-1"></a>m3b <span class="ot">&lt;-</span> <span class="fu">glm</span>(count2 <span class="sc">~</span> age_old <span class="sc">+</span> log_exposure,</span>
-<span id="cb15-151"><a href="#cb15-151" aria-hidden="true" tabindex="-1"></a>           <span class="at">family =</span> poisson, <span class="at">data =</span> df2)</span>
-<span id="cb15-152"><a href="#cb15-152" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb15-153"><a href="#cb15-153" aria-hidden="true" tabindex="-1"></a><span class="fu">cat</span>(<span class="st">"Offset model age coefficient:      "</span>, <span class="fu">round</span>(<span class="fu">coef</span>(m1b)[<span class="dv">2</span>], <span class="dv">3</span>), <span class="st">"</span><span class="sc">\n</span><span class="st">"</span>)</span>
-<span id="cb15-154"><a href="#cb15-154" aria-hidden="true" tabindex="-1"></a><span class="fu">cat</span>(<span class="st">"Unconstrained model age coefficient:"</span>, <span class="fu">round</span>(<span class="fu">coef</span>(m3b)[<span class="dv">2</span>], <span class="dv">3</span>), <span class="st">"</span><span class="sc">\n</span><span class="st">"</span>)</span>
-<span id="cb15-155"><a href="#cb15-155" aria-hidden="true" tabindex="-1"></a><span class="fu">cat</span>(<span class="st">"Estimated gamma (log-exposure):    "</span>, <span class="fu">round</span>(<span class="fu">coef</span>(m3b)[<span class="dv">3</span>], <span class="dv">3</span>),</span>
-<span id="cb15-156"><a href="#cb15-156" aria-hidden="true" tabindex="-1"></a>    <span class="st">" (true = 0.6)</span><span class="sc">\n</span><span class="st">"</span>)</span>
-<span id="cb15-157"><a href="#cb15-157" aria-hidden="true" tabindex="-1"></a><span class="fu">exposure_test</span>(m3b)</span>
-<span id="cb15-158"><a href="#cb15-158" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb15-159"><a href="#cb15-159" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb15-160"><a href="#cb15-160" aria-hidden="true" tabindex="-1"></a>The offset and unrestricted age slopes are 1.171 and 1.168. The estimated elasticity is 0.5662 with standard error 0.03905. We reject proportionality ($p\simeq1.16\times10^{-28}$).</span>
-<span id="cb15-161"><a href="#cb15-161" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb15-162"><a href="#cb15-162" aria-hidden="true" tabindex="-1"></a>To explain the similar age slopes, let $M_g=E<span class="co">[</span><span class="ot">t^\gamma\mid X=g</span><span class="co">]</span>$ and $T_g=E<span class="co">[</span><span class="ot">t\mid X=g</span><span class="co">]</span>$ for each age group. Equating fitted and population totals gives the offset slope</span>
-<span id="cb15-163"><a href="#cb15-163" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb15-164"><a href="#cb15-164" aria-hidden="true" tabindex="-1"></a>$$ \beta_1^*=\beta_1+\log(M_1/T_1)-\log(M_0/T_0). $$</span>
-<span id="cb15-165"><a href="#cb15-165" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb15-166"><a href="#cb15-166" aria-hidden="true" tabindex="-1"></a>Here exposure is independent of age. The population ratios coincide and the intercept absorbs the shift. Under $\gamma=0.6$ the offset intercept targets $-5.140$, while the unweighted rate fit targets $-4.908$. Each age slope converges to 1.2. This statement concerns the probability limits. Zero correlation alone is insufficient. If exposure is equally likely to be 1 or 9 in one group and always 5 in the other, both means are 5 but the mean square roots are 2 and $\sqrt5$.</span>
-<span id="cb15-167"><a href="#cb15-167" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb15-168"><a href="#cb15-168" aria-hidden="true" tabindex="-1"></a><span class="fu">## Stata equivalent</span></span>
-<span id="cb15-169"><a href="#cb15-169" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb15-170"><a href="#cb15-170" aria-hidden="true" tabindex="-1"></a><span class="in">```stata</span></span>
-<span id="cb15-171"><a href="#cb15-171" aria-hidden="true" tabindex="-1"></a><span class="in">* Model 1: offset</span></span>
-<span id="cb15-172"><a href="#cb15-172" aria-hidden="true" tabindex="-1"></a><span class="in">poisson count age_old, exposure(exposure)</span></span>
-<span id="cb15-173"><a href="#cb15-173" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb15-174"><a href="#cb15-174" aria-hidden="true" tabindex="-1"></a><span class="in">* Model 2: rate as response</span></span>
-<span id="cb15-175"><a href="#cb15-175" aria-hidden="true" tabindex="-1"></a><span class="in">gen rate = count / exposure</span></span>
-<span id="cb15-176"><a href="#cb15-176" aria-hidden="true" tabindex="-1"></a><span class="in">* Unweighted rate score with robust inference</span></span>
-<span id="cb15-177"><a href="#cb15-177" aria-hidden="true" tabindex="-1"></a><span class="in">poisson rate age_old, vce(robust)</span></span>
-<span id="cb15-178"><a href="#cb15-178" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb15-179"><a href="#cb15-179" aria-hidden="true" tabindex="-1"></a><span class="in">* Model 3: unconstrained log(t)</span></span>
-<span id="cb15-180"><a href="#cb15-180" aria-hidden="true" tabindex="-1"></a><span class="in">gen log_exposure = log(exposure)</span></span>
-<span id="cb15-181"><a href="#cb15-181" aria-hidden="true" tabindex="-1"></a><span class="in">poisson count age_old log_exposure</span></span>
-<span id="cb15-182"><a href="#cb15-182" aria-hidden="true" tabindex="-1"></a><span class="in">test log_exposure = 1</span></span>
-<span id="cb15-183"><a href="#cb15-183" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb15-184"><a href="#cb15-184" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb15-185"><a href="#cb15-185" aria-hidden="true" tabindex="-1"></a><span class="fu">## Which model to use?</span></span>
-<span id="cb15-186"><a href="#cb15-186" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb15-187"><a href="#cb15-187" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> Situation <span class="pp">|</span> Recommended model <span class="pp">|</span></span>
-<span id="cb15-188"><a href="#cb15-188" aria-hidden="true" tabindex="-1"></a><span class="pp">|---|---|</span></span>
-<span id="cb15-189"><a href="#cb15-189" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> Counts grow proportionally with time <span class="pp">|</span> Model 1 (offset) <span class="pp">|</span></span>
-<span id="cb15-190"><a href="#cb15-190" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> Uncertain about proportionality <span class="pp">|</span> Fit Model 3 and test $\gamma = 1$ <span class="pp">|</span></span>
-<span id="cb15-191"><a href="#cb15-191" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> Rate is the natural estimand <span class="pp">|</span> Model 1 or the exposure-weighted rate equation under proportionality <span class="pp">|</span></span>
-<span id="cb15-192"><a href="#cb15-192" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> Long follow-up with declining event rate <span class="pp">|</span> Model 3, or a flexible function of follow-up time; a negative binomial with offset still assumes counts proportional to $t$ <span class="pp">|</span></span>
-<span id="cb15-193"><a href="#cb15-193" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> Overdispersion <span class="pp">|</span> Negative binomial with offset, or Model 1 with robust standard errors <span class="pp">|</span></span>
-<span id="cb15-194"><a href="#cb15-194" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb15-195"><a href="#cb15-195" aria-hidden="true" tabindex="-1"></a>Base the exposure model on how counts accumulate over time. The default coefficient test in Model 3 uses a null of zero. For the offset restriction, compare the estimate and its uncertainty with one. Failure to reject leaves other elasticities possible.</span>
-<span id="cb15-196"><a href="#cb15-196" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb15-197"><a href="#cb15-197" aria-hidden="true" tabindex="-1"></a><span class="co">&lt;!-- see-also-footer --&gt;</span></span>
-<span id="cb15-198"><a href="#cb15-198" aria-hidden="true" tabindex="-1"></a>*Systematic treatment: [R](https://xiangao.github.io/causal_econometrics_guide/poisson-iv.html) · [Julia](https://xiangao.github.io/causal_econometrics_julia/poisson-iv.html).*</span>
+<span id="cb15-14"><a href="#cb15-14" aria-hidden="true" tabindex="-1"></a>We can incorporate exposure in a Poisson regression in three ways, with different assumptions.</span>
+<span id="cb15-15"><a href="#cb15-15" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-16"><a href="#cb15-16" aria-hidden="true" tabindex="-1"></a>**Model 1 — Poisson with offset (rate model):**</span>
+<span id="cb15-17"><a href="#cb15-17" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-18"><a href="#cb15-18" aria-hidden="true" tabindex="-1"></a>$$\log<span class="sc">\!</span>\bigl(E<span class="co">[</span><span class="ot">Y\mid X,t</span><span class="co">]</span>/t\bigr) = \beta_0 + \beta_1 X$$ {#eq-poisson-exposure-1}</span>
+<span id="cb15-19"><a href="#cb15-19" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-20"><a href="#cb15-20" aria-hidden="true" tabindex="-1"></a>For $t&gt;0$ this fixes the coefficient of $\log t$ at one in the log count mean. Expected counts are proportional to exposure at each $X$.</span>
+<span id="cb15-21"><a href="#cb15-21" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-22"><a href="#cb15-22" aria-hidden="true" tabindex="-1"></a>**Model 2 — Poisson on the ratio $Y/t$:**</span>
+<span id="cb15-23"><a href="#cb15-23" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-24"><a href="#cb15-24" aria-hidden="true" tabindex="-1"></a>$$\log E<span class="co">[</span><span class="ot">Y/t\mid X,t</span><span class="co">]</span> = \beta_0 + \beta_1 X$$ {#eq-poisson-exposure-2}</span>
+<span id="cb15-25"><a href="#cb15-25" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-26"><a href="#cb15-26" aria-hidden="true" tabindex="-1"></a>Conditional on exposure the rate has discrete support $0,1/t,2/t,\ldots$. Under a Poisson count model with conditional mean $\lambda$ its variance is $\lambda/t^2$, equal to its mean divided by $t$. We can use a quasi-likelihood for the rate.</span>
+<span id="cb15-27"><a href="#cb15-27" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-28"><a href="#cb15-28" aria-hidden="true" tabindex="-1"></a>Let $X_i$ now include the constant. Weighting by exposure gives</span>
+<span id="cb15-29"><a href="#cb15-29" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-30"><a href="#cb15-30" aria-hidden="true" tabindex="-1"></a>$$ \sum_i t_i X_i<span class="sc">\{</span>Y_i/t_i-\exp(X_i'\beta)<span class="sc">\}</span>=\sum_i X_i<span class="sc">\{</span>Y_i-t_i\exp(X_i'\beta)<span class="sc">\}</span>. $$</span>
+<span id="cb15-31"><a href="#cb15-31" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-32"><a href="#cb15-32" aria-hidden="true" tabindex="-1"></a>We’ve just canceled the exposure in the denominator against the weight. So we get the very same score and derivatives as we did with the offset. On the same sample, with the same corrections, even the sandwich covariance matrices agree. What if we left off the weights and just asked for robust standard errors? We’d still be solving the unweighted equation.</span>
+<span id="cb15-33"><a href="#cb15-33" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-34"><a href="#cb15-34" aria-hidden="true" tabindex="-1"></a>**Model 3 — Unconstrained log-exposure:**</span>
+<span id="cb15-35"><a href="#cb15-35" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-36"><a href="#cb15-36" aria-hidden="true" tabindex="-1"></a>$$\log E<span class="co">[</span><span class="ot">Y\mid X,t</span><span class="co">]</span> = \beta_0 + \beta_1 X + \gamma \log t$$ {#eq-poisson-exposure-3}</span>
+<span id="cb15-37"><a href="#cb15-37" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-38"><a href="#cb15-38" aria-hidden="true" tabindex="-1"></a>We test $H_0:\gamma=1$. Counts grow sublinearly when $0&lt;\gamma&lt;1$. A negative elasticity implies a declining mean count.</span>
+<span id="cb15-39"><a href="#cb15-39" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-40"><a href="#cb15-40" aria-hidden="true" tabindex="-1"></a><span class="fu">## Simulation</span></span>
+<span id="cb15-41"><a href="#cb15-41" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-44"><a href="#cb15-44" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb15-45"><a href="#cb15-45" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: sim-data</span></span>
+<span id="cb15-46"><a href="#cb15-46" aria-hidden="true" tabindex="-1"></a><span class="co">#| cache: true</span></span>
+<span id="cb15-47"><a href="#cb15-47" aria-hidden="true" tabindex="-1"></a><span class="co">#| warning: false</span></span>
+<span id="cb15-48"><a href="#cb15-48" aria-hidden="true" tabindex="-1"></a><span class="co">#| message: false</span></span>
+<span id="cb15-49"><a href="#cb15-49" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-50"><a href="#cb15-50" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(tidyverse)</span>
+<span id="cb15-51"><a href="#cb15-51" aria-hidden="true" tabindex="-1"></a><span class="fu">set.seed</span>(<span class="dv">42</span>)</span>
+<span id="cb15-52"><a href="#cb15-52" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-53"><a href="#cb15-53" aria-hidden="true" tabindex="-1"></a>n <span class="ot">&lt;-</span> <span class="dv">800</span></span>
+<span id="cb15-54"><a href="#cb15-54" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-55"><a href="#cb15-55" aria-hidden="true" tabindex="-1"></a><span class="co"># Simulate a health study: count of adverse events</span></span>
+<span id="cb15-56"><a href="#cb15-56" aria-hidden="true" tabindex="-1"></a><span class="co"># Covariate: age group (0 = younger, 1 = older)</span></span>
+<span id="cb15-57"><a href="#cb15-57" aria-hidden="true" tabindex="-1"></a>age_old <span class="ot">&lt;-</span> <span class="fu">rbinom</span>(n, <span class="dv">1</span>, <span class="fl">0.45</span>)</span>
+<span id="cb15-58"><a href="#cb15-58" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-59"><a href="#cb15-59" aria-hidden="true" tabindex="-1"></a><span class="co"># Exposure in days, in weekly steps from 7 through 364</span></span>
+<span id="cb15-60"><a href="#cb15-60" aria-hidden="true" tabindex="-1"></a>exposure <span class="ot">&lt;-</span> <span class="fu">sample</span>(<span class="fu">seq</span>(<span class="dv">7</span>, <span class="dv">365</span>, <span class="at">by =</span> <span class="dv">7</span>), n, <span class="at">replace =</span> <span class="cn">TRUE</span>)</span>
+<span id="cb15-61"><a href="#cb15-61" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-62"><a href="#cb15-62" aria-hidden="true" tabindex="-1"></a><span class="co"># True model: rate = exp(-3 + 1.2 * age_old)</span></span>
+<span id="cb15-63"><a href="#cb15-63" aria-hidden="true" tabindex="-1"></a><span class="co"># Count ~ Poisson(rate * exposure)</span></span>
+<span id="cb15-64"><a href="#cb15-64" aria-hidden="true" tabindex="-1"></a>true_rate <span class="ot">&lt;-</span> <span class="fu">exp</span>(<span class="sc">-</span><span class="dv">3</span> <span class="sc">+</span> <span class="fl">1.2</span> <span class="sc">*</span> age_old)</span>
+<span id="cb15-65"><a href="#cb15-65" aria-hidden="true" tabindex="-1"></a>count <span class="ot">&lt;-</span> <span class="fu">rpois</span>(n, <span class="at">lambda =</span> true_rate <span class="sc">*</span> exposure)</span>
+<span id="cb15-66"><a href="#cb15-66" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-67"><a href="#cb15-67" aria-hidden="true" tabindex="-1"></a>df <span class="ot">&lt;-</span> <span class="fu">data.frame</span>(count, age_old, exposure, <span class="at">log_exposure =</span> <span class="fu">log</span>(exposure))</span>
+<span id="cb15-68"><a href="#cb15-68" aria-hidden="true" tabindex="-1"></a><span class="fu">summary</span>(df[, <span class="fu">c</span>(<span class="st">"count"</span>, <span class="st">"exposure"</span>)])</span>
+<span id="cb15-69"><a href="#cb15-69" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb15-70"><a href="#cb15-70" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-71"><a href="#cb15-71" aria-hidden="true" tabindex="-1"></a>We simulate $n = 800$ patients. Age group is</span>
+<span id="cb15-72"><a href="#cb15-72" aria-hidden="true" tabindex="-1"></a>$\text{age<span class="sc">\_</span>old} \sim \text{Bernoulli}(0.45)$, and exposure is days under</span>
+<span id="cb15-73"><a href="#cb15-73" aria-hidden="true" tabindex="-1"></a>observation, drawn uniformly from the weekly grid 7 to 364 and independently of</span>
+<span id="cb15-74"><a href="#cb15-74" aria-hidden="true" tabindex="-1"></a>age. The event rate is $\exp(-3 + 1.2\,\text{age<span class="sc">\_</span>old})$ per day and the count</span>
+<span id="cb15-75"><a href="#cb15-75" aria-hidden="true" tabindex="-1"></a>is $\text{Poisson}(\text{rate} \times \text{exposure})$, so the true intercept</span>
+<span id="cb15-76"><a href="#cb15-76" aria-hidden="true" tabindex="-1"></a>is $-3$, the true age effect is 1.2, and the true exposure elasticity is</span>
+<span id="cb15-77"><a href="#cb15-77" aria-hidden="true" tabindex="-1"></a>$\gamma = 1$ by construction.</span>
+<span id="cb15-78"><a href="#cb15-78" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-79"><a href="#cb15-79" aria-hidden="true" tabindex="-1"></a>The data has a wide range of exposure times --- 7 to 364 days, median 196, with</span>
+<span id="cb15-80"><a href="#cb15-80" aria-hidden="true" tabindex="-1"></a>counts from 0 to 71 and a mean of 19. Exposure is drawn independently of age,</span>
+<span id="cb15-81"><a href="#cb15-81" aria-hidden="true" tabindex="-1"></a>so $E<span class="co">[</span><span class="ot">Y \mid \text{age\_old}</span><span class="co">]</span> = E<span class="co">[</span><span class="ot">t</span><span class="co">]</span>\exp(\beta_0 + \beta_1 \text{age<span class="sc">\_</span>old})$:</span>
+<span id="cb15-82"><a href="#cb15-82" aria-hidden="true" tabindex="-1"></a>omitting exposure changes the population intercept and conditional variance. The age slope still converges to 1.2. In this sample mean exposure is 193.91 days for younger patients and 191.55 for older patients. Omitting exposure adds the log of the older-to-younger ratio, about $-0.01225$, to the fitted offset slope.</span>
+<span id="cb15-83"><a href="#cb15-83" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-84"><a href="#cb15-84" aria-hidden="true" tabindex="-1"></a><span class="fu">## Fitting the three models</span></span>
+<span id="cb15-85"><a href="#cb15-85" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-88"><a href="#cb15-88" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb15-89"><a href="#cb15-89" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: fit-models</span></span>
+<span id="cb15-90"><a href="#cb15-90" aria-hidden="true" tabindex="-1"></a><span class="co">#| cache: true</span></span>
+<span id="cb15-91"><a href="#cb15-91" aria-hidden="true" tabindex="-1"></a><span class="co">#| warning: false</span></span>
+<span id="cb15-92"><a href="#cb15-92" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-93"><a href="#cb15-93" aria-hidden="true" tabindex="-1"></a><span class="co"># Model 1: offset — coefficient on log(exposure) constrained to 1</span></span>
+<span id="cb15-94"><a href="#cb15-94" aria-hidden="true" tabindex="-1"></a>m1 <span class="ot">&lt;-</span> <span class="fu">glm</span>(count <span class="sc">~</span> age_old <span class="sc">+</span> <span class="fu">offset</span>(<span class="fu">log</span>(exposure)),</span>
+<span id="cb15-95"><a href="#cb15-95" aria-hidden="true" tabindex="-1"></a>          <span class="at">family =</span> poisson, <span class="at">data =</span> df)</span>
+<span id="cb15-96"><a href="#cb15-96" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-97"><a href="#cb15-97" aria-hidden="true" tabindex="-1"></a><span class="co"># Model 2 and its exposure-weighted version</span></span>
+<span id="cb15-98"><a href="#cb15-98" aria-hidden="true" tabindex="-1"></a>df<span class="sc">$</span>rate <span class="ot">&lt;-</span> df<span class="sc">$</span>count <span class="sc">/</span> df<span class="sc">$</span>exposure</span>
+<span id="cb15-99"><a href="#cb15-99" aria-hidden="true" tabindex="-1"></a>m2 <span class="ot">&lt;-</span> <span class="fu">glm</span>(rate <span class="sc">~</span> age_old, <span class="at">family =</span> <span class="fu">quasipoisson</span>(), <span class="at">data =</span> df)</span>
+<span id="cb15-100"><a href="#cb15-100" aria-hidden="true" tabindex="-1"></a>mw <span class="ot">&lt;-</span> <span class="fu">update</span>(m2, <span class="at">weights =</span> exposure)</span>
+<span id="cb15-101"><a href="#cb15-101" aria-hidden="true" tabindex="-1"></a><span class="fu">stopifnot</span>(<span class="fu">isTRUE</span>(<span class="fu">all.equal</span>(<span class="fu">coef</span>(mw), <span class="fu">coef</span>(m1), <span class="at">tolerance =</span> <span class="fl">1e-7</span>)))</span>
+<span id="cb15-102"><a href="#cb15-102" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-103"><a href="#cb15-103" aria-hidden="true" tabindex="-1"></a><span class="co"># Model 3: log(exposure) as a free covariate</span></span>
+<span id="cb15-104"><a href="#cb15-104" aria-hidden="true" tabindex="-1"></a>m3 <span class="ot">&lt;-</span> <span class="fu">glm</span>(count <span class="sc">~</span> age_old <span class="sc">+</span> log_exposure,</span>
+<span id="cb15-105"><a href="#cb15-105" aria-hidden="true" tabindex="-1"></a>          <span class="at">family =</span> poisson, <span class="at">data =</span> df)</span>
+<span id="cb15-106"><a href="#cb15-106" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-107"><a href="#cb15-107" aria-hidden="true" tabindex="-1"></a><span class="co"># Collect coefficients</span></span>
+<span id="cb15-108"><a href="#cb15-108" aria-hidden="true" tabindex="-1"></a>results <span class="ot">&lt;-</span> <span class="fu">data.frame</span>(</span>
+<span id="cb15-109"><a href="#cb15-109" aria-hidden="true" tabindex="-1"></a>  <span class="at">Model =</span> <span class="fu">c</span>(<span class="st">"1. Offset (constrained γ=1)"</span>,</span>
+<span id="cb15-110"><a href="#cb15-110" aria-hidden="true" tabindex="-1"></a>            <span class="st">"2. Rate Y/t as response"</span>,</span>
+<span id="cb15-111"><a href="#cb15-111" aria-hidden="true" tabindex="-1"></a>            <span class="st">"3. Unconstrained log(t)"</span>),</span>
+<span id="cb15-112"><a href="#cb15-112" aria-hidden="true" tabindex="-1"></a>  <span class="at">Intercept =</span> <span class="fu">c</span>(<span class="fu">coef</span>(m1)[<span class="dv">1</span>], <span class="fu">coef</span>(m2)[<span class="dv">1</span>], <span class="fu">coef</span>(m3)[<span class="dv">1</span>]),</span>
+<span id="cb15-113"><a href="#cb15-113" aria-hidden="true" tabindex="-1"></a>  <span class="at">age_old   =</span> <span class="fu">c</span>(<span class="fu">coef</span>(m1)[<span class="dv">2</span>], <span class="fu">coef</span>(m2)[<span class="dv">2</span>], <span class="fu">coef</span>(m3)[<span class="dv">2</span>]),</span>
+<span id="cb15-114"><a href="#cb15-114" aria-hidden="true" tabindex="-1"></a>  <span class="at">gamma_log_t =</span> <span class="fu">c</span>(<span class="dv">1</span>, <span class="cn">NA</span>, <span class="fu">coef</span>(m3)[<span class="dv">3</span>])</span>
+<span id="cb15-115"><a href="#cb15-115" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb15-116"><a href="#cb15-116" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-117"><a href="#cb15-117" aria-hidden="true" tabindex="-1"></a>knitr<span class="sc">::</span><span class="fu">kable</span>(results, <span class="at">digits =</span> <span class="dv">3</span>,</span>
+<span id="cb15-118"><a href="#cb15-118" aria-hidden="true" tabindex="-1"></a>  <span class="at">caption =</span> <span class="st">"Coefficient estimates: true intercept = −3, true age effect = 1.2, true γ = 1"</span>)</span>
+<span id="cb15-119"><a href="#cb15-119" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-120"><a href="#cb15-120" aria-hidden="true" tabindex="-1"></a>exposure_test <span class="ot">&lt;-</span> <span class="cf">function</span>(fit) {</span>
+<span id="cb15-121"><a href="#cb15-121" aria-hidden="true" tabindex="-1"></a>  g <span class="ot">&lt;-</span> <span class="fu">coef</span>(fit)[[<span class="st">"log_exposure"</span>]]</span>
+<span id="cb15-122"><a href="#cb15-122" aria-hidden="true" tabindex="-1"></a>  se <span class="ot">&lt;-</span> <span class="fu">summary</span>(fit)<span class="sc">$</span>coefficients[<span class="st">"log_exposure"</span>, <span class="dv">2</span>]</span>
+<span id="cb15-123"><a href="#cb15-123" aria-hidden="true" tabindex="-1"></a>  <span class="fu">c</span>(<span class="at">gamma =</span> g, <span class="at">se =</span> se, <span class="at">lower =</span> g <span class="sc">-</span> <span class="fu">qnorm</span>(.<span class="dv">975</span>)<span class="sc">*</span>se,</span>
+<span id="cb15-124"><a href="#cb15-124" aria-hidden="true" tabindex="-1"></a>    <span class="at">upper =</span> g <span class="sc">+</span> <span class="fu">qnorm</span>(.<span class="dv">975</span>)<span class="sc">*</span>se, <span class="at">p =</span> <span class="dv">2</span><span class="sc">*</span><span class="fu">pnorm</span>(<span class="sc">-</span><span class="fu">abs</span>((g<span class="dv">-1</span>)<span class="sc">/</span>se)))</span>
+<span id="cb15-125"><a href="#cb15-125" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb15-126"><a href="#cb15-126" aria-hidden="true" tabindex="-1"></a><span class="fu">exposure_test</span>(m3)</span>
+<span id="cb15-127"><a href="#cb15-127" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb15-128"><a href="#cb15-128" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-129"><a href="#cb15-129" aria-hidden="true" tabindex="-1"></a>The offset and weighted rate slopes are both 1.212. The unweighted rate fit gives 1.176 because each row gets the same weight. The unrestricted elasticity is 0.9618 with standard error 0.01684. The 95% interval is <span class="co">[</span><span class="ot">0.9288, 0.9948</span><span class="co">]</span>. We reject the true null of proportionality at 5% in this draw ($p=0.0232$).</span>
+<span id="cb15-130"><a href="#cb15-130" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-131"><a href="#cb15-131" aria-hidden="true" tabindex="-1"></a>For a fixed exposure coefficient $s$ the age slope is the difference in the logs of total counts divided by total $t^s$ in each group. Its derivative is the younger group's weighted mean of $\log t$ minus the older group's, with weights $t^s$. At $s=1$ these means are 5.42967 and 5.42504. This explains the small change in the fitted age coefficient when we free the exposure coefficient.</span>
+<span id="cb15-132"><a href="#cb15-132" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-133"><a href="#cb15-133" aria-hidden="true" tabindex="-1"></a><span class="fu">## When $\gamma \ne 1$</span></span>
+<span id="cb15-134"><a href="#cb15-134" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-135"><a href="#cb15-135" aria-hidden="true" tabindex="-1"></a>We keep age and exposure fixed and draw new counts with elasticity $\gamma=0.6$. Doubling exposure now multiplies the conditional mean by $2^{0.6}\simeq1.516$.</span>
+<span id="cb15-136"><a href="#cb15-136" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-139"><a href="#cb15-139" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb15-140"><a href="#cb15-140" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: nonlinear-exposure</span></span>
+<span id="cb15-141"><a href="#cb15-141" aria-hidden="true" tabindex="-1"></a><span class="co">#| cache: true</span></span>
+<span id="cb15-142"><a href="#cb15-142" aria-hidden="true" tabindex="-1"></a><span class="co">#| warning: false</span></span>
+<span id="cb15-143"><a href="#cb15-143" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-144"><a href="#cb15-144" aria-hidden="true" tabindex="-1"></a>count2 <span class="ot">&lt;-</span> <span class="fu">rpois</span>(n, <span class="at">lambda =</span> true_rate <span class="sc">*</span> exposure<span class="sc">^</span><span class="fl">0.6</span>)</span>
+<span id="cb15-145"><a href="#cb15-145" aria-hidden="true" tabindex="-1"></a>df2 <span class="ot">&lt;-</span> <span class="fu">data.frame</span>(count2, age_old, exposure, <span class="at">log_exposure =</span> <span class="fu">log</span>(exposure))</span>
+<span id="cb15-146"><a href="#cb15-146" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-147"><a href="#cb15-147" aria-hidden="true" tabindex="-1"></a>m1b <span class="ot">&lt;-</span> <span class="fu">glm</span>(count2 <span class="sc">~</span> age_old <span class="sc">+</span> <span class="fu">offset</span>(<span class="fu">log</span>(exposure)),</span>
+<span id="cb15-148"><a href="#cb15-148" aria-hidden="true" tabindex="-1"></a>           <span class="at">family =</span> poisson, <span class="at">data =</span> df2)</span>
+<span id="cb15-149"><a href="#cb15-149" aria-hidden="true" tabindex="-1"></a>m3b <span class="ot">&lt;-</span> <span class="fu">glm</span>(count2 <span class="sc">~</span> age_old <span class="sc">+</span> log_exposure,</span>
+<span id="cb15-150"><a href="#cb15-150" aria-hidden="true" tabindex="-1"></a>           <span class="at">family =</span> poisson, <span class="at">data =</span> df2)</span>
+<span id="cb15-151"><a href="#cb15-151" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-152"><a href="#cb15-152" aria-hidden="true" tabindex="-1"></a><span class="fu">cat</span>(<span class="st">"Offset model age coefficient:      "</span>, <span class="fu">round</span>(<span class="fu">coef</span>(m1b)[<span class="dv">2</span>], <span class="dv">3</span>), <span class="st">"</span><span class="sc">\n</span><span class="st">"</span>)</span>
+<span id="cb15-153"><a href="#cb15-153" aria-hidden="true" tabindex="-1"></a><span class="fu">cat</span>(<span class="st">"Unconstrained model age coefficient:"</span>, <span class="fu">round</span>(<span class="fu">coef</span>(m3b)[<span class="dv">2</span>], <span class="dv">3</span>), <span class="st">"</span><span class="sc">\n</span><span class="st">"</span>)</span>
+<span id="cb15-154"><a href="#cb15-154" aria-hidden="true" tabindex="-1"></a><span class="fu">cat</span>(<span class="st">"Estimated gamma (log-exposure):    "</span>, <span class="fu">round</span>(<span class="fu">coef</span>(m3b)[<span class="dv">3</span>], <span class="dv">3</span>),</span>
+<span id="cb15-155"><a href="#cb15-155" aria-hidden="true" tabindex="-1"></a>    <span class="st">" (true = 0.6)</span><span class="sc">\n</span><span class="st">"</span>)</span>
+<span id="cb15-156"><a href="#cb15-156" aria-hidden="true" tabindex="-1"></a><span class="fu">exposure_test</span>(m3b)</span>
+<span id="cb15-157"><a href="#cb15-157" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb15-158"><a href="#cb15-158" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-159"><a href="#cb15-159" aria-hidden="true" tabindex="-1"></a>The offset and unrestricted age slopes are 1.171 and 1.168. The estimated elasticity is 0.5662 with standard error 0.03905. We reject proportionality ($p\simeq1.16\times10^{-28}$).</span>
+<span id="cb15-160"><a href="#cb15-160" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-161"><a href="#cb15-161" aria-hidden="true" tabindex="-1"></a>To explain the similar age slopes, let $M_g=E<span class="co">[</span><span class="ot">t^\gamma\mid X=g</span><span class="co">]</span>$ and $T_g=E<span class="co">[</span><span class="ot">t\mid X=g</span><span class="co">]</span>$ for each age group. Equating fitted and population totals gives the offset slope</span>
+<span id="cb15-162"><a href="#cb15-162" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-163"><a href="#cb15-163" aria-hidden="true" tabindex="-1"></a>$$ \beta_1^*=\beta_1+\log(M_1/T_1)-\log(M_0/T_0). $$</span>
+<span id="cb15-164"><a href="#cb15-164" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-165"><a href="#cb15-165" aria-hidden="true" tabindex="-1"></a>Here exposure is independent of age. The population ratios coincide and the intercept absorbs the shift. Under $\gamma=0.6$ the offset intercept targets $-5.140$, while the unweighted rate fit targets $-4.908$. Each age slope converges to 1.2. This statement concerns the probability limits. Zero correlation alone is insufficient. If exposure is equally likely to be 1 or 9 in one group and always 5 in the other, both means are 5 but the mean square roots are 2 and $\sqrt5$.</span>
+<span id="cb15-166"><a href="#cb15-166" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-167"><a href="#cb15-167" aria-hidden="true" tabindex="-1"></a><span class="fu">## Stata equivalent</span></span>
+<span id="cb15-168"><a href="#cb15-168" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-169"><a href="#cb15-169" aria-hidden="true" tabindex="-1"></a><span class="in">```stata</span></span>
+<span id="cb15-170"><a href="#cb15-170" aria-hidden="true" tabindex="-1"></a><span class="in">* Model 1: offset</span></span>
+<span id="cb15-171"><a href="#cb15-171" aria-hidden="true" tabindex="-1"></a><span class="in">poisson count age_old, exposure(exposure)</span></span>
+<span id="cb15-172"><a href="#cb15-172" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-173"><a href="#cb15-173" aria-hidden="true" tabindex="-1"></a><span class="in">* Model 2: rate as response</span></span>
+<span id="cb15-174"><a href="#cb15-174" aria-hidden="true" tabindex="-1"></a><span class="in">gen rate = count / exposure</span></span>
+<span id="cb15-175"><a href="#cb15-175" aria-hidden="true" tabindex="-1"></a><span class="in">* Unweighted rate score with robust inference</span></span>
+<span id="cb15-176"><a href="#cb15-176" aria-hidden="true" tabindex="-1"></a><span class="in">poisson rate age_old, vce(robust)</span></span>
+<span id="cb15-177"><a href="#cb15-177" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-178"><a href="#cb15-178" aria-hidden="true" tabindex="-1"></a><span class="in">* Model 3: unconstrained log(t)</span></span>
+<span id="cb15-179"><a href="#cb15-179" aria-hidden="true" tabindex="-1"></a><span class="in">gen log_exposure = log(exposure)</span></span>
+<span id="cb15-180"><a href="#cb15-180" aria-hidden="true" tabindex="-1"></a><span class="in">poisson count age_old log_exposure</span></span>
+<span id="cb15-181"><a href="#cb15-181" aria-hidden="true" tabindex="-1"></a><span class="in">test log_exposure = 1</span></span>
+<span id="cb15-182"><a href="#cb15-182" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb15-183"><a href="#cb15-183" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-184"><a href="#cb15-184" aria-hidden="true" tabindex="-1"></a><span class="fu">## Which model to use?</span></span>
+<span id="cb15-185"><a href="#cb15-185" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-186"><a href="#cb15-186" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> Situation <span class="pp">|</span> Recommended model <span class="pp">|</span></span>
+<span id="cb15-187"><a href="#cb15-187" aria-hidden="true" tabindex="-1"></a><span class="pp">|---|---|</span></span>
+<span id="cb15-188"><a href="#cb15-188" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> Counts grow proportionally with time <span class="pp">|</span> Model 1 (offset) <span class="pp">|</span></span>
+<span id="cb15-189"><a href="#cb15-189" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> Uncertain about proportionality <span class="pp">|</span> Fit Model 3 and test $\gamma = 1$ <span class="pp">|</span></span>
+<span id="cb15-190"><a href="#cb15-190" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> Rate is the natural estimand <span class="pp">|</span> Model 1 or the exposure-weighted rate equation under proportionality <span class="pp">|</span></span>
+<span id="cb15-191"><a href="#cb15-191" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> Long follow-up with declining event rate <span class="pp">|</span> Model 3, or a flexible function of follow-up time; a negative binomial with offset still assumes counts proportional to $t$ <span class="pp">|</span></span>
+<span id="cb15-192"><a href="#cb15-192" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> Overdispersion <span class="pp">|</span> Negative binomial with offset, or Model 1 with robust standard errors <span class="pp">|</span></span>
+<span id="cb15-193"><a href="#cb15-193" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-194"><a href="#cb15-194" aria-hidden="true" tabindex="-1"></a>Do we expect twice as many admissions if we follow somebody twice as long? Look at the test for the exposure coefficient in Model 3. What’s being tested there is whether the coefficient is zero. For the offset we want to see how far the estimate is from one given its standard error. Of course we could fail to reject one and still have room for other elasticities.</span>
+<span id="cb15-195"><a href="#cb15-195" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-196"><a href="#cb15-196" aria-hidden="true" tabindex="-1"></a><span class="co">&lt;!-- see-also-footer --&gt;</span></span>
+<span id="cb15-197"><a href="#cb15-197" aria-hidden="true" tabindex="-1"></a>*Systematic treatment: [R](https://xiangao.github.io/causal_econometrics_guide/poisson-iv.html) · [Julia](https://xiangao.github.io/causal_econometrics_julia/poisson-iv.html).*</span>
 </code></pre></div><button title="Copy to Clipboard" class="code-copy-button" data-in-quarto-modal=""><i class="bi"></i></button></div>
 </div></div></div></div></div>
 </div> <!-- /content -->

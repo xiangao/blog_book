@@ -8,7 +8,7 @@ This chapter follows R's `WeightIt` package [@greifer-weightit]. The assumptions
 
 ## Weighting methods
 
-Weighting aims to represent a common covariate distribution in both arms. How closely we achieve that goal depends on the sample, overlap and the weighting method.
+In matching we try to find a control similar to each treated person. In weighting we would like the distribution of the covariates to be the same in the two groups after we apply the weights. We may or may not get a good balance, depending on our sample, overlap and how we do the weighting.
 
 ### Inverse probability of treatment weighting (IPTW)
 
@@ -16,28 +16,28 @@ For the ATE, use $1/p$ on treated rows and $1/(1-p)$ on control rows. For the AT
 
 ### Covariate balancing propensity score (CBPS)
 
-The same idea, but with a different way to estimate the propensity score.  CBPS [@imai-ratkovic-2014] is a form of logistic regression where balance constraints are incorporated into a generalized method of moments estimation of the model coefficients.
+With CBPS [@imai-ratkovic-2014] we still run a logit. The difference is we incorporate the balance conditions in estimating the coefficients by generalized method of moments.
 
 ### Entropy balancing
 
-For a binary treatment and the ATT, we choose control weights that minimize relative entropy subject to the treated totals of the specified balance functions, including a constant. These constraints must be feasible. For example, strictly positive weights cannot balance a binary feature observed among controls but absent among treated units. With several treatment groups we can balance each group against a common target. For a continuous treatment we can impose zero weighted covariances with selected functions of the covariates.
+Suppose I am interested in the ATT for a binary treatment. I can specify a set of functions of the covariates including a constant. I want the totals in the weighted control group to be the same as in the treated group. Among the weights satisfying these conditions we minimize relative entropy. Sometimes there is no solution. For example if a dummy is zero for all treated observations and one for some controls, we can’t do it with strictly positive weights. With several treatments we can use a common target. With continuous treatment we can specify zero weighted covariances between treatment and selected functions of the covariates.
 
-Under the causal assumptions above, entropy balancing for the ATT is doubly robust under regularity conditions. Consider iid observations with finitely many covariate strata, positive probability in both arms of each stratum, integrable outcomes and an exact solution. Consistency follows if either the true log odds of treatment or the untreated conditional mean belongs to the linear span of the balance functions. When both conditions hold and second moments are finite, the estimator attains the influence-function variance bound in the unrestricted finite observed-data model. Exact balance of the selected means still allows other features of the distributions to differ.
+Entropy balancing for the ATT also has a double robustness property. To see what it means, assume iid observations, finitely many covariate strata with both arms possible in each, integrable outcomes and an exact solution. Keep the causal assumptions above and the usual regularity conditions. If the true log odds of treatment is linear in the functions we used, we get consistency. The same is true if the conditional mean without treatment is linear in these functions. With both conditions and finite second moments we attain the influence-function variance bound in the unrestricted finite observed-data model. Of course we only balanced the means we specified. The distributions can still differ.
 
 ### Energy balancing
 
-Energy balancing is a method of estimating weights using optimization without a propensity score.
+Here we use optimization to get the weights without estimating the propensity score.
 
-Energy balancing minimizes a discrepancy between empirical distributions. Exact agreement on every function of the covariates is generally impossible. If one arm has a covariate value absent in the other, the indicator of that value cannot have the same weighted mean under positive weights.
+Here the objective function measures the distance between the two empirical distributions. We can’t expect to balance every function of the covariates. For example, say there is an age at which I have a trainee but no control. If I make a dummy for that age and give everybody positive weights I’ll have a positive mean for the trainees and zero for the controls.
 
 ### SuperLearner
 
-SuperLearner works by fitting several machine learning models to the treatment and covariates and then taking a weighted combination of the generated predicted values to use as the propensity scores, which are then used to construct weights.
+We can fit several different machine learning models for the same dependent variable, in this case the training dummy. SuperLearner gives a weighted average of the estimated probabilities. I can then use this as the propensity score to do the weighting.
 
 
 ## Example
 
-Here is an example with Lalonde data, we are interested in the effect of treatment on "re78" (real earnings 1978).
+I’ll use the same LaLonde data as in the matching chapter. We are interested in the effect of training on “re78” (real earnings 1978).
 
 ### IPW
 ```{r}
@@ -74,7 +74,7 @@ bal.tab(w.out2, stats = c("m", "v"), thresholds = c(m = .05))
 ```
 All nine differences round to zero at three decimals. The effective control sample sizes are 98.46 for entropy balancing and 99.82 for IPTW. Their similarity alone does not determine precision. The variance ratios are 0.410 for age and 1.327 for `re74`.
 
-We fit separate weighted linear regressions in the two arms and average the predicted contrasts over trainees. Since the balanced features include every regressor in each arm, the estimate agrees with the difference of weighted means up to numerical error.
+Here I use a weighted regression with the treatment dummy interacted with all the covariates. This is the same as running the two weighted linear regressions separately. I then average the predicted differences over the trainees. Since I included all these covariates in the balancing I get the same estimate as the difference in weighted means up to numerical error.
 
 ```{r}
 
@@ -124,9 +124,9 @@ For a comparison at fixed target, changing only `estimand` to `"ATT"` in the ene
 
 ## Comparing matching and weighting
 
-We can keep every observation with either full matching or weighting. The target depends on how we weight the groups. We check support, remaining covariate differences and the concentration of the weights.
+With full matching we can keep all the observations too. In both cases how we weight the groups determines whose effect we are estimating. We check support, how well we balanced the covariates and whether a few observations get most of the weight.
 
-We choose the design using covariates and treatment status before comparing outcomes.
+We do the matching or weighting using the covariates and the treatment indicator before we compare the outcomes.
 
 Full matching in the [previous chapter](matching-part1.qmd) gives an ATT of \$1,976.65 with a standard error of \$704.32. Entropy balancing gives \$1,273.26 with a standard error of \$770.15. The estimates differ by \$703.39. Because both use the same people, the variance of their difference includes their covariance. Comparing the two marginal intervals does not test the difference.
 
@@ -134,9 +134,9 @@ Entropy balancing reproduces the selected means to numerical precision. Full mat
 
 ## Summary
 
-We choose the target population, then compare covariate balance, weight concentration and uncertainty for that target. Entropy balancing constrains selected moments. Energy balancing targets a distributional discrepancy.
+In entropy balancing we specify which moments to balance and in energy balancing we minimize a distance between distributions. To compare the methods I would first specify whose effect I am interested in, then look at the balance, concentration of the weights and standard errors for that population.
 
-In the LaLonde data, IPTW passes the threshold on eight of nine covariate contrasts. Entropy balancing matches all nine means to numerical precision. Its estimated ATT is \$1,273 (770), compared with \$1,977 (704) after full matching. We would need their covariance to test the difference.
+In the LaLonde data, with IPTW I have one out of nine differences above the cutoff. With entropy balancing I get the same nine means in both groups up to numerical error. This gives me an ATT of \$1,273 (770). With full matching I got \$1,977 (704). Again we need to know the covariance to test the difference between the two.
 
 ---
 
